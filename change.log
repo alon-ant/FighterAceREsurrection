@@ -15916,3 +15916,191 @@ v968f9v-stable  (2026-11-19)  THE ARENA-CLICK CRASHES: AN ARENA COPIED FROM ONE 
     test_9u, 9t, 9s, 9r, 9r_e2e, 9q, 9p, 9o, 9n, 9g_e2e pass.
   Files: server.py. Backup _scratch/server.py.bak_v968f9u. Patches _scratch/patch_9v.py, patch_9v2.py.
     Live server = v968f9u (since 17:23 UTC). NOT deployed, NOT banked (bank = v968f9q). server.py 2,723,205 B.
+
+v968f9w-stable  (2026-11-22)  RUNTIME ERROR 'JUST FLYING ALONG': A TROOP CHUTE SENT TO A PILOT WHO HAS NO STATION FOR THE TRANSPORT
+  REPORT: Meno 11-21, messages42: flying along, runtime error. Last lines of his log (22:33:46 his clock = 22:33:42 UTC):
+      in 13'40 { in 3'11 'Server require delete object 1748' / in 2'24 'Receive create object 1748' }
+      Create NetParachuter. St=5, ONumber=1748
+      Assertion failed (o->Number()>=0 && o->Client()!=0)   Network.cpp, line 440
+  WHAT HAPPENED (server log, room 134):
+      22:17:36  RADAR  Taurus@HQ off Meno's radar at 61.8 km -> hidden.  From then on the relay never sent Meno Taurus's
+                plane - and the NET::CLIENT station (St 5) reaches a peer ONLY inside the first plane create. Meno's log
+                agrees: the only 'Create client' lines of his session are 2 (CHARGER) and the AI; 'PlayerIndex=5 not
+                found' twelve times.
+      22:33:42.065  Taurus releases troopers: CREW chute -> object 0x06d4 (1748)
+      22:33:42.102  create-crew-parachuter Taurus@HQ St=5 ONumber=0x06d4 -> Meno     <- object-only, to EVERY flying pilot
+      22:33:42.318  CREATE-FULL Taurus@HQ -> Meno 'CLIENT+OBJECT create long after both were established'  (0.2 s too late:
+                    raised by the chute's first frame, see change 3)
+      22:33:48  FREEZE Meno: GAME THREAD STALLED ... transport went silent.
+    The chute record names owner St 5; his game had no client 5; the object factory asserts.
+  SAME FAMILY AS v968f5w (Alon 10-24: the PILOT's canopy on a peer without the station, VNet.cpp:474 - cured there with
+    the 2009 client+canopy create). The crew / troop chute path was not given that cure. The radar gate (v949f5) is what
+    makes 'a flying pilot who has never been sent this plane' an everyday state.
+  HOW OFTEN: in this run (v968f9v, 11-19 17:36 -> 11-22) the signature 'chute to P, CLIENT+OBJECT to P within 3 s after'
+    occurs twice, and both pilots' clients died: _Skyyr_ 11-21 00:13:42 (Taurus's chute 0x076c; 'left while AIRBORNE - dead
+    client' 73 s later) and Meno 11-21 22:33:42.
+  CHANGE 1 - the chute create carries the station until it is confirmed (send_crew_parachuter_create_for):
+    _station_confirmed(src, dst) = a create with src's client record was ACKed by dst and nothing has taken the station
+    away since (leave / world teardown). Until then every crew-chute create for dst is [3 delete chute][2 client record
+    41 B + chute record 23 B] in one msg-13 - the 2009 'in 2'65' form, pre-delete first as for the plane. A second client
+    record for a station he has is harmless: handler 0x7e4f4b logs 'Client N already exist' (FUN_007cb1d0 = the ERROR
+    logger, no throw) and goes on. The chute path does not claim the station: the plane create still brings its own, so
+    an object-only plane create can never run ahead of a station that only a chute message carries.
+    This also closes an ORDER hole in the relay hook: the plane's client+object create and the transport's crew chutes
+    went to the send pool as separate jobs, and the plane's job does two DB reads before it sends.
+    Acked marks: send_create_object_for (with_client), send_parachuter_create_for (client+canopy form). Dropped with the
+    station at: peer's leave / teardown (broadcast_object_delete_3 clear_peer_created), own leave, the unused claim.
+  CHANGE 2 - no troop / crew chutes onto a pilot who has the transport off his radar (out-4 handler; CREW_CHUTE_SKIP_HIDDEN,
+    console `chute hidden on|off`, default off = skip): he is beyond visual range of it and of his side's installations and
+    outside his radars; the chutes would hang in his world without the plane that positions them. If the transport comes
+    onto his radar while they are in the air the relay hook creates the plane, then the chutes he lacks (tested).
+    PARA line, once per drop: '<pilot>: chute 0x.... (and the rest of this drop) NOT created on N pilot(s) who have him off
+    their radar: [...]'.
+  CHANGE 3 - a chute frame no longer raises a hidden plane (relay_telemetry create hook): chute frames are not radar-
+    gated, so for a pilot who had the transport off his radar every chute frame re-created the PLANE on him and the plane's
+    next frame deleted it again - for the whole descent. Live: Meno 22:33:50..54, 'ATOMIC predel+create obj 0x06c9' and
+    'DELETE3 off-radar Taurus@HQ 0x06c9' alternating every 0.25 s. A plane flickering where the radar rules say there is
+    none, and two reliable messages per chute frame per such pilot. Such a frame now skips the hook and goes to the chute
+    gate (a chute he already holds keeps its frames).
+  VERIFY (two clients on opposite sides, radar gate on, more than 8 km apart and away from each other's bases; A in a
+    transport): A drops troopers. B keeps flying; B's messages log has no 'Create NetParachuter. St=<A>' and no 'in 2'42'
+    / 'in 3'11' pairs for A's plane during the drop; server: the PARA '... NOT created on 1 pilot(s) who have him off
+    their radar: [B]' line. Then `chute hidden on` and repeat: B's log shows 'Create client <A>' directly before the
+    first 'Create NetParachuter. St=<A>' (in 13 { in 3'11, in 2'65 }), server PARA line ends '[client+chute form: his
+    station for the transport is not confirmed]'. Near each other (inside 8 km): chutes as before, 'in 2'24'.
+  Tests: _scratch/test_9w.py (the wire forms 3'11 2'65 / 3'11 2'24, client record fields, confirm / forget, the out-4
+    loop, and relay_telemetry end to end with the server's own session class: hidden transport + chute frames -> no plane
+    create, no delete, held chute keeps its frames, back on radar -> plane with station then the missing chute)
+    ALL PASS; with --old _scratch/server.py.bak_v968f9v the same frames give 6 plane creates + 6 deletes and the
+    object-only chute to the hidden pilot (the live pattern). test_9v, repro_copy, 9u, 9t, 9s, 9r, 9r_e2e, 9q, 9p, 9o,
+    9n, 9g_e2e pass.
+  ALSO SEEN, NOT CHANGED: (a) FREEZE 'GAME THREAD STALLED' fires for a pilot who bailed out and died on the canopy
+    (flak 11-19 18:45, 11-20 01:32 / 01:56, 11-22 00:53; SeanTB1 11-21 23:29; Taurus 11-20 14:46) - he is on the HQ
+    screen, not frozen: false alarm of the watch. (b) Meno 11-20 21:33-21:47: seven logins - a second FA.exe of his was
+    still running (ports 50000 and 50001), both sent time-pings and PORTMOVE moved the session between them every 2 s.
+    (c) RELAY-GAP counts the time a plane was off the viewer's radar as a delivery gap (SeanTB1 -> _Skyyr_ 295.9 s).
+  LIVE CHECKS OF 11-22 (v968f9v): Death Bowl event 01:01-02:11 UTC in arena 232 - five starts (first one stopped by the
+    host at FIGHT), winners Bama / FG_BoogDog / _Skyyr_ / BZRD_Scraps_wCw; 0 damage messages in both 3-min holds, 228 /
+    132 / 128 / 104 in the fights; no arena-click crash, no copied-table line, 19 sessions / 15 flying at the peak, RX
+    thread 4.6 % busy. SpUn: one login 11-20 15:05:08 -> 11-22 02:28:57 (35 h 24 min), NET clock +2..+6 ms against
+    entry after 34 h; four input-queue slips (2.8-3.1 s) on 11-22, each padded within ~10 s to 0.01-0.05 s. Meno: 83.5
+    lagging minutes in 9.8 flying hours on 11-15..17, 0 in 10.6 h on 11-18..22 (late p95 2.4-10.5 s -> 25-30 ms).
+  Files: server.py (2,730,104 B). Backup _scratch/server.py.bak_v968f9v. Patches _scratch/patch_9w.py, patch_9w2.py.
+    Live server = v968f9v (since 11-19 17:36 UTC). NOT deployed, NOT banked (bank = v968f9q).
+
+NOTE 2026-11-22 (no code change) - MENO'S vcncNet.ini [CLIENT] ProcessAffinityMask=1: Meno reports the edit at 11-18 20:58 UTC.
+  lagperf: his last lagging row is 11-17 23:46:42 (8.4 s late); first login after the edit 11-18 21:27:56; since then
+  11.3 h connected / 10.5 h flying, 0 lagging rows, one row over 200 ms (9.0 s on the HQ screen 90 s after the 21:56
+  server restart). Sessions of 3 h 15 min (11-20) and 2 h 43 min (11-21/22) passed the ~2 h mark his lag used to start at.
+  No session straddles the edit. NOT YET PROOF OF THE INI ALONE: his last laggy session ran on v968f9e, every session
+  after the edit on v968f9q or later - the server changed in the same 21 hours. For the ini: before the edit he was the
+  only pilot with a queue seconds late (83.5 min in 9.8 flying hours against 0 min in 96.3 h of everybody else on the
+  same builds) - a fault of one PC. Open test: a second slip-prone pilot (flak, FOX@FA, Celt, SpUn) with the same line,
+  or Meno one evening without it.
+
+v968f9x-stable  (2026-11-22)  AIR-DROPPED CARGO: A STICK OF 7 NEVER REACHED THE HANDLER, AND THE HANDLER READ THE MESSAGE ONE BYTE OFF
+  REPORT (Taurus 11-21, messages76): 'Dropped 3k metal on a damaged tank factory at 92AK. No message that cargo was dropped
+    or received by the tank factory. Damage still at 80%.'
+  WHAT THE LOGS SHOW (server 22:31-22:35 UTC, his clock +14.9 s):
+    22:31:04  CARGO PICK-UP at Bomber Airfield 30: 1400 kg metal (the aircraft's whole load - not 3000)
+    22:32:09  the Tank Factory at 92,AK (scene 55) is captured by the US
+    22:33:42-44 and 22:34:27-29  two sticks of 7 cargo chutes (0x06d4..0x06e1) - the same drop that crashed Meno (v968f9w)
+    22:34:34-53  'chute ... landed with no troops aboard -> cargo chute (msg 105 will credit it)'
+    his log: 'out 105'81' at 22:34:56.075 and 22:35:13.417 (= 22:34:41 and 22:34:58 UTC). Server: no CARGO line, nothing.
+  CAUSE 1 - THE LENGTH RULE (why nothing happened at all). The frame's type byte encodes its size. msg 105 is
+    11 + 10 x chutes bytes; 7 chutes = 81 = 5*16 + 1 -> T=0x12, the type of the lobby / spawn block in handle_post_auth,
+    which has no case for 0x69 and ends in a silent catch-all return. Same hole as the hangar catalogue (v392f5) and the
+    3-record damage burst (v412f5). 7, 15, 23 chutes -> T=0x12; 1, 9, 17 chutes -> T=0x52 ('accepted (not echoed)', debug).
+    7 is half a C-47 load: one pass.
+  CAUSE 2 - THE LAYOUT (why the drops that did arrive repaired nothing). Read again from the host's handler FUN_004f7aa0
+    (VNet_Rcv.cpp:0x78a, 'ONE_GIVE_RSC_TO_SCENE'): n = (Length - 11) / 10 exactly, records from message offset 11,
+    record = 7-byte position (FUN_007ccb20: s24 X * 0.032, s24 Y * 0.032, u8 Z * 25 - 500) + bytes [7] [8] [9] which its
+    own line 'DELIV_BONUS_PARA(m, f, a)' prints from [9], [8], [7] = AMMO, FUEL, METAL. The server read from one byte
+    further on, as METAL, FUEL, AMMO, with the scale 0.016: the last chute cut off, positions made of bytes of two
+    numbers (only the release-point fallback ever found a scene), 'metal' = the fuel byte, 'fuel' = the METAL byte,
+    'ammo' = a position byte. The three air-drops booked in two months: 10-06 AA_VENOM_CO '9 chute(s) ... m0/f900/a657,
+    900kg fuel' (10 chutes of metal), 10-08 Goofy, 10-25 Meno - metal never booked as metal by air since v609.
+    Proof on a captured frame (09-26, GibsonXXI, 13 chutes): the bytes after the 11-byte header repeat every 10 as
+    '.. .. .. .. .. .. 1d 00 00 64' = Z 225 m, ammo 0, fuel 0, metal 100.
+  CHANGED:
+    - handle_post_auth: LENGTH_RULE_LATE_SUBS = {0x69}; an in-game message on it skips the T=0x12 and T=0x52 blocks and
+      reaches its own handler. Both catch-alls now call _length_rule_note: INFO 'LENGTH-RULE <pilot>: in-game message
+      sub=0x.. (N B) carries type byte 0x.. only because of its length ... swallowed', once per message type per session
+      - the next victim of this rule shows itself instead of vanishing.
+    - _handle_give_rsc_105: records from frame offset 15 (GIVE_RSC_HEADER), position scale 0.032 (GIVE_RSC_POS_SCALE),
+      bytes ammo / fuel / metal; a 105 too short for one chute or with left-over bytes gets a CARGO line; the 107 for
+      undelivered cargo carries its three amounts in the slot order (CARGO_ANSWER_ORDER); 'first chute decoded at' now
+      really is the first chute.
+  NOT CHANGED: what metal does when it lands - craters first, then destroyed buildings cheapest first while the kilograms
+    of THIS message last (5 kg per value point, at least 50: Fuel Tank 200-250, Metal Factory 1000, Tank / Ammo Factory
+    1500, Fuel Factory 2250), storage first (v968f8w), the rest into the scene's metal stock. Two sticks of 7 are two
+    deliveries of 700 kg: neither can pay for a building over 700 kg. One pass of 14 is one delivery of 1400 kg.
+  VERIFY: load metal in a transport, drop exactly 7 chutes on a damaged friendly base, wait about 5 s after the last one
+    lands. Arena line 'AI: <pilot> air-dropped 700kg metal to <side> <scene> at <grid> - N building(s) rebuilt', the game's
+    own 'You have delivered supply' line, buildings back. Server: 'CARGO <pilot> AIR-DROP -> scene N ...: 700kg metal,
+    repaired N obj(s) (K kg metal)' and 'msg 105: 7 chute(s), 0 out of range; total m700/f0/a0 ... first chute decoded at
+    x,y = <the base's grid>'. A grid far from the base in that line would mean the position is still read wrong.
+  Tests: _scratch/test_9x.py - the message through handle_post_auth itself with the server's own session class, on the
+    Tank Factory at 92,AK (terrain 2, scene 55): 7 / 9 / 15 / 1 / 14 / 10 chutes all booked as metal, positions on 92,AK,
+    buildings rebuilt, arena line, byte order, missed chutes + 107 order, short message, LENGTH-RULE note: ALL PASS.
+    With --old _scratch/server.py.bak_v968f9w: 7 chutes = no CARGO line at all (the live case); 14 chutes of metal =
+    '13 chute(s), 13 out of range; total m0/f1300/a1710 ... decoded at -100773,31346 = 49,O'. All earlier tests pass.
+  Files: server.py (2,734,472 B). Backup _scratch/server.py.bak_v968f9w. Patch _scratch/patch_9x.py.
+    Contains v968f9w (not deployed either). Live server = v968f9v. NOT deployed, NOT banked (bank = v968f9q).
+
+NOTE 2026-11-22 (no code change) - DECISION, Alon 23:50 local: the metal rule stays as described in the v968f9x entry
+  ('agreed'): each delivery message is spent on its own - craters, then destroyed buildings cheapest first while that
+  message's kilograms last (5 kg per value point), the rest into the scene's metal stock. A delivery does NOT draw on
+  the metal already stocked at the scene; two sticks of 7 remain two deliveries of 700 kg.
+
+v968f9y-stable  (2026-11-22)  AIR-DROPPED SUPPLIES: ONE DELIVERY PER BASE, SPENT WHEN THE LOAD IS DOWN OR A TIMER RUNS OUT
+  DECISION (Alon 23:52 / 23:54 local, replacing the 'agreed' note above): 'this isn't how real world supplies would work.
+    so we need to wait some time until all supplies are dropped or until a timer expires. I think that 1 minute should be
+    enough.' On fuel and ammo going into the stock at once: 'true unless the metal hasn't repaired the storage yet.'
+  WHY: the client sends one msg 105 per stick; each was spent alone, so Taurus's 1400 kg in two sticks of 7 were two
+    deliveries of 700 kg and no building over 700 kg could be paid for. His two messages came 17 s apart, the two passes
+    45 s apart (the second stick was dropped lower: 25 s down against 52 s).
+  RULE (AIRDROP_POOL, per base = (room, scene)):
+    - metal of every air-drop message -> the base's pool, nothing spent yet;
+    - fuel / ammo -> the stock at once as far as it has room; what finds no room (storage destroyed or full) waits in
+      the same pool, because the metal may be about to rebuild that storage;
+    - the pool is spent as ONE delivery (storage first, craters, destroyed buildings cheapest first, the rest of the
+      metal and the waiting fuel / ammo into the stock) when
+        a) every pilot who contributed has nothing left aboard and none of his cargo chutes is in the air
+           ('everything loaded is down'), or
+        b) 60 s (AIRDROP_POOL_QUIET_S) passed since the last drop on this base and no contributor's cargo chute is in
+           the air - every new stick restarts the 60 s, or
+        c) 180 s (AIRDROP_POOL_MAX_S) passed since the first drop.
+    - 'aboard' = the pick-up the server answered (msg 106) minus what his 105 messages carried; a landed unload sets
+      what stayed aboard; a new aircraft, a death or leaving the arena = nothing aboard; a load the server never saw
+      (loaded before a restart) = unknown -> rule b decides. A mixed load does not divide into whole chutes: 100 kg or
+      5 % left counts as empty. 'cargo chute in the air' = his chute records with body[9] >= 2, not reported down, at
+      most 240 s old.
+    - when the pool is spent: one arena line naming everybody who contributed ('AI: Alpha and Bravo air-dropped 2100kg
+      metal to US Tank Factory at 92,AK - 2 building(s) rebuilt'), the game's 'helps to repair building' line to the
+      contributors still there, a personal line with the reason if something found no room and was lost.
+    - while it waits the pilot gets, once per pool: 'AI: <base> at <grid>: your supplies are on the ground - the base
+      uses them when the rest of the drop is down (at the latest 60 s after the last chute).' and the game's own
+      'You have delivered supply' line at each message.
+    - POINTS: booked when the pool is spent, to each pilot BY NAME, for the share of his cargo the base could use (only
+      then is it known what was used). He gets them if he has died or left meanwhile. (Proposed to Alon as 'at
+      delivery'; changed while building - same guarantee for the pilot, and metal that ends up lost earns nothing, as
+      before.)
+    - a landed unload (msg 106) is one message and is handled at once, unchanged. `cargo pool off` = every stick on
+      its own (v968f9x); `cargo pool <seconds>` sets the 60; `cargo pool` lists the open pools.
+  Log: 'CARGO <pilot> AIR-DROP -> scene N ...: metal K kg into the base's delivery pool (now M kg from [...])',
+    'CARGO <pilot> msg 105: ...; still aboard: X kg, his cargo chutes in the air: N',
+    'CARGO AIR-DROP POOL scene N "..." spent - <why>: n message(s) from <pilot (m/f/a)> in T s -> metal M kg: repaired
+     K obj(s) (S kg), stocked G kg[; waiting fuel F / ammo A kg: stocked ..] [| LOST ...]'.
+  VERIFY: (1) load 1400 kg metal, drop 7 chutes on a damaged friendly base, turn, drop the other 7. After the first
+    stick: the personal 'your supplies are on the ground' line, nothing rebuilt. About 5 s after the second stick lands:
+    one arena line with 1400kg and the buildings rebuilt; log 'spent - everything loaded is down'. (2) drop 7 and fly
+    away with the rest: the base uses the 700 kg 60 s later ('60 s without another drop'). (3) destroy a base's fuel
+    storage, drop fuel, then metal: the fuel is not announced as lost; when the pool is spent the storage is rebuilt
+    and the fuel stocked.
+  Tests: _scratch/test_9y.py (Taurus's two sticks = one delivery of 1400 kg and the 1000 kg building rebuilt; pool off
+    = only the cheap one; the 60 s, its restart, chutes in the air, the 180 s limit; fuel waiting for its storage;
+    fuel lost with a reason; two transports pooled and paid by share; a pilot who left; the load record) ALL PASS.
+    test_9x adapted (whole load in one message = spent at once) ALL PASS; all earlier tests pass.
+  Files: server.py. Backup _scratch/server.py.bak_v968f9x. Patch _scratch/patch_9y.py.
+    Contains v968f9w and v968f9x (neither deployed). Live server = v968f9v. NOT deployed, NOT banked (bank = v968f9q).

@@ -353,7 +353,7 @@ for _stream in (sys.stdout, sys.stderr):
 # what a session log is read against when reconstructing which code served a run - so it must never
 # drift from the docstring again. v286 shipped with the banner still hardcoded to 'v285', which made
 # a live log claim the wrong build and sent a diagnosis down the wrong path. Bump VERSION only.
-VERSION = 'v968f9v-stable'
+VERSION = 'v968f9y-stable'
 
 HOST = "0.0.0.0"; PORT = 38999
 FA_EPOCH = 0x7C558180; STATUS_INDEX = 0x1FF
@@ -8774,7 +8774,7 @@ def console_handler():
                 # server-driven descent, frame-after-create, delete settle) as one switch
                 _a = (parts[1].split() if len(parts) > 1 else [])
                 global CHUTE_DRIVE_ENABLED, CHUTE_NO_PARENT, CHUTE_NEAR_HZ, CHUTE_NEAR_M, \
-                    CHUTE_DESCENT_MPS, CHUTE_DRIVE_WRITE_VEL, CHUTE_VEL_UNIT_MPS
+                    CHUTE_DESCENT_MPS, CHUTE_DRIVE_WRITE_VEL, CHUTE_VEL_UNIT_MPS, CREW_CHUTE_SKIP_HIDDEN
                 if _a and _a[0] == 'sink' and len(_a) > 1:
                     # v921f5: chute sink <m/s> - the driven descent rate (also the velocity written
                     # into the driven frames since v920, so the client's dead reckoning matches)
@@ -8810,13 +8810,33 @@ def console_handler():
                 elif _a and _a[0] == 'drive' and len(_a) > 1:
                     CHUTE_DRIVE_ENABLED = _a[1].lower() in ('on', '1', 'true', 'yes')
                     log('CONSOLE', f'chute drive = {CHUTE_DRIVE_ENABLED}')
+                elif _a and _a[0] == 'hidden':
+                    # v968f9w: chute hidden on|off - on = troop / crew chutes are created even on pilots who have the
+                    # transport off their radar (as before v968f9w, but with the transport's station in the create)
+                    if len(_a) > 1:
+                        CREW_CHUTE_SKIP_HIDDEN = _a[1].lower() not in ('on', '1', 'true', 'yes')
+                    log('CONSOLE', f'chute hidden = {"off" if CREW_CHUTE_SKIP_HIDDEN else "on"}: off = the troop / crew chutes of a transport are not '
+                                   f'created on pilots who have it off their radar (v968f9w default); on = they are, with its station. `chute hidden on|off`')
                 else:
-                    log('CONSOLE', f'usage: chute drive on|off   (now {CHUTE_DRIVE_ENABLED})')
+                    log('CONSOLE', f'usage: chute drive on|off   (now {CHUTE_DRIVE_ENABLED})  |  chute hidden on|off   (now {"off" if CREW_CHUTE_SKIP_HIDDEN else "on"})')
             elif cmd == 'cargo':
                 # v772f5: cargo order <fam|mfa|...>  - the resource each 107 answer field carries
                 _a = (parts[1].split() if len(parts) > 1 else [])
                 try:
-                    global CARGO_ANSWER_ORDER, CARGO_DROP_SILENT_ON_FULL, CARGO_REFUSAL_LINE, CARGO_STORAGE_FIRST
+                    global CARGO_ANSWER_ORDER, CARGO_DROP_SILENT_ON_FULL, CARGO_REFUSAL_LINE, CARGO_STORAGE_FIRST, AIRDROP_POOL, AIRDROP_POOL_QUIET_S
+                    if _a and _a[0].lower() == 'pool':                                   # v968f9y
+                        if len(_a) > 1 and _a[1].lower() in ('on', 'off'):
+                            AIRDROP_POOL = (_a[1].lower() == 'on')
+                            if not AIRDROP_POOL:
+                                for _k9y in list(_AIRDROP_POOLS):
+                                    _airdrop_pool_close(_k9y, 'pool switched off')
+                        elif len(_a) > 1:
+                            AIRDROP_POOL_QUIET_S = max(5.0, min(AIRDROP_POOL_MAX_S, float(_a[1])))
+                        log('CONSOLE', f'cargo pool = {"ON" if AIRDROP_POOL else "off"}: air-dropped supplies are spent per base when the whole load is down or '
+                                       f'{AIRDROP_POOL_QUIET_S:.0f} s after the last drop (limit {AIRDROP_POOL_MAX_S:.0f} s); off = every stick on its own. Open now: '
+                                       + (', '.join(f'room {k[0]} scene {k[1]}: m{v["m"]} + waiting f{v["hf"]}/a{v["ha"]} from {sorted(v["by"])}, {time.time() - v["first"]:.0f} s'
+                                                    for k, v in list(_AIRDROP_POOLS.items())) or 'none') + '. `cargo pool on|off|<seconds>`')
+                        raise StopIteration
                     if len(_a) >= 2 and _a[0].lower() in ('explain', 'storagefirst') and _a[1].lower() in ('on', 'off'):   # v968f8w
                         if _a[0].lower() == 'explain':
                             CARGO_REFUSAL_LINE = (_a[1].lower() == 'on')
@@ -8832,8 +8852,10 @@ def console_handler():
                         log('CONSOLE', f'cargo: 107 answer field order now {CARGO_ANSWER_ORDER} (field1={CARGO_ANSWER_ORDER[0]} field2={CARGO_ANSWER_ORDER[1]} field3={CARGO_ANSWER_ORDER[2]})')
                     else:
                         raise IndexError
+                except StopIteration:
+                    pass
                 except (IndexError, ValueError):
-                    log('CONSOLE', f'usage: cargo order <three of f,a,m>   (now {CARGO_ANSWER_ORDER}) | cargo silent on|off | '
+                    log('CONSOLE', f'usage: cargo pool on|off|<seconds> | cargo order <three of f,a,m>   (now {CARGO_ANSWER_ORDER}) | cargo silent on|off | '
                                    f'cargo explain on|off (now {"on" if CARGO_REFUSAL_LINE else "off"}) | '
                                    f'cargo storagefirst on|off (now {"on" if CARGO_STORAGE_FIRST else "off"})')
             elif cmd == 'groups':
@@ -23072,6 +23094,7 @@ def _handle_cargo_request_106(s, pl):
                          f'm{metal}/f{fuel}/a{ammo} kg -> given m{gm}/f{gf}/a{ga} (dist {dist * 100} m, {ftime}s)')
             if gm or gf or ga:
                 s.__dict__['_cargo_origin'] = (int(sidx), txy[0], txy[1])     # v774f5: where it was loaded
+                _cargo_load_note(s, gm, gf, ga)                               # v968f9y: what he carries (the air-drop pool waits for all of it)
         else:
             # v774f5: METAL REPAIRS FIRST, from the DELIVERED kilograms - not from the store. A field
             # with its metal storage dead has capacity 0, so v754's store-funded repair had nothing to
@@ -23102,6 +23125,7 @@ def _handle_cargo_request_106(s, pl):
                          + ('' if _haul_ok else ', same base as the pick-up - no points') + ')'
                          + (f' | NOT TAKEN m{short[0]}/f{short[1]}/a{short[2]}: {_why} - kept on board' if _why else ''))
             s.__dict__.pop('_cargo_origin', None)
+            _cargo_load_left(s, short[0], short[1], short[2])                 # v968f9y
             if gm + gf + ga > 0:
                 send_scene_event_79(s, 3, label='(cargo drop)')                                       # v968f7q 'You have delivered supply'
             if repaired:
@@ -23158,31 +23182,276 @@ def _handle_cargo_request_106(s, pl):
 #   ParachuteResourceRadius); the 2009 AI then answered 107 (zeros = all delivered, negative
 #   amounts = nothing delivered), 108 [ident][ok][total] when some missed, and the bonus.
 # Live 09-09 19:15: 14 chutes x 100 kg ammo at (-30636,-16749) = 150 m from the GB Tank Factory.
+# v968f9x [THE AIR-DROP WAS READ ONE BYTE OFF, AND A STICK OF 7 NEVER ARRIVED] (Taurus 11-21 22:34, 1400 kg metal
+# in two sticks of 7 on the Tank Factory at 92,AK: 'no message, damage still at 80 %'; his log 'out 105'81' twice,
+# no CARGO line on the server). Read again from the host's own handler, FUN_004f7aa0 (VNet_Rcv.cpp:0x78a):
+#     n = (Length - 0xB) / 10, asserted exact; the first record is at message offset 0xB = frame offset 15
+#     record = FUN_007ccb20 7-byte position (s24 X * 0.032, s24 Y * 0.032, u8 Z * 25 - 500) + [7] [8] [9]
+#     its own log line 'DELIV_BONUS_PARA(m=%i, f=%i, a=%i)' takes m from [9], f from [8], a from [7]
+#   so the three bytes are AMMO, FUEL, METAL - the slot order of msg 106 (v773f5) - and there is no count byte.
+#   The handler below read from offset 16 as METAL, FUEL, AMMO with the plane scale 0.016: the last chute was cut
+#   off, the positions were three bytes of two different numbers (only the release-point fallback found a scene),
+#   'metal' was the fuel byte, 'fuel' was the METAL byte and 'ammo' the first byte of the next position. Every
+#   metal drop since v609 was booked as FUEL and repaired nothing (10-06 AA_VENOM_CO '900kg fuel', 9 of 10 chutes).
+#   Taurus's two messages did not even get that far - see LENGTH_RULE_LATE_SUBS in handle_post_auth.
+GIVE_RSC_HEADER = 15            # 4-byte frame header + [0x69][ident u16][flight s u16][dist/100 u16][PI u32]
+GIVE_RSC_POS_SCALE = 0.032      # FUN_007ccb20: double at 0xa46770
 MSG_GIVE_RSC_105 = 0x69
 PARA_RESOURCE_RADIUS = 2000.0
+
+# --- v968f9y [AIR-DROPPED SUPPLIES ARE ONE DELIVERY PER BASE, NOT ONE PER STICK] ---------------------------------
+# Alon 11-22 23:52: 'this isn't how real world supplies would work. so we need to wait some time until all supplies
+# are dropped or until a timer expires. I think that 1 minute should be enough.' and 23:54, on fuel and ammo going
+# into the stock at once: 'true unless the metal hasn't repaired the storage yet.'
+# The client sends one msg 105 per stick (5 s after its last chute lands); until v968f9x each message was spent on its
+# own, so Taurus's 1400 kg in two sticks of 7 (11-21) were two deliveries of 700 kg and could not pay for any building
+# over 700 kg. Now each BASE has a delivery pool:
+#   - METAL of every air-drop message goes into the pool, nothing is spent yet;
+#   - FUEL and AMMO go into the base's stock at once as far as it has room; what does not fit (storage destroyed or
+#     full) waits in the same pool - the metal may be about to rebuild that storage;
+#   - the pool is spent as ONE delivery - storage first, craters, destroyed buildings cheapest first, the rest of the
+#     metal and the waiting fuel / ammo into the stock - when
+#       a) every pilot who contributed has nothing left aboard and none of his cargo chutes is still in the air, or
+#       b) AIRDROP_POOL_QUIET_S passed since the last drop on this base (and no contributor's cargo chute is in the air), or
+#       c) AIRDROP_POOL_MAX_S passed since the first drop;
+#   - points are booked when the pool is spent, to each pilot BY NAME for the share of his cargo the base could use (he
+#     gets them if he has died or left meanwhile); the arena line names everybody who contributed.
+# A landed unload (msg 106) is one message with the whole load and is handled at once, as before.
+AIRDROP_POOL         = True      # console: cargo pool on|off
+AIRDROP_POOL_QUIET_S = 60.0      # console: cargo pool <seconds>
+AIRDROP_POOL_MAX_S   = 180.0
+AIRDROP_CHUTE_AIR_S  = 240.0     # a cargo chute older than this no longer counts as 'in the air' (its landing was not reported)
+_AIRDROP_POOLS = {}              # (room, scene) -> pool
+_AIRDROP_LOCK = threading.Lock()
+_AIRDROP_THREAD = [None]
+
+def _cargo_load_note(s, m, f, a):
+    """a pick-up: what this aircraft carries (added to what it already had)"""
+    try:
+        rec = s.__dict__.get('_cargo_load')
+        if not rec or rec.get('obj') != getattr(s, 'my_obj_number', None):
+            rec = {'obj': getattr(s, 'my_obj_number', None), 'm': 0, 'f': 0, 'a': 0, 'total': 0}
+        rec['m'] += int(m); rec['f'] += int(f); rec['a'] += int(a); rec['total'] += int(m) + int(f) + int(a)
+        s.__dict__['_cargo_load'] = rec
+    except Exception:
+        pass
+
+def _cargo_load_left(s, m, f, a):
+    """a landed unload: this is what stayed aboard"""
+    try:
+        rec = s.__dict__.get('_cargo_load')
+        if rec and rec.get('obj') == getattr(s, 'my_obj_number', None):
+            rec['m'], rec['f'], rec['a'] = max(0, int(m)), max(0, int(f)), max(0, int(a))
+    except Exception:
+        pass
+
+def _cargo_load_sub(s, m, f, a):
+    try:
+        rec = s.__dict__.get('_cargo_load')
+        if rec and rec.get('obj') == getattr(s, 'my_obj_number', None):
+            rec['m'] = max(0, rec['m'] - int(m)); rec['f'] = max(0, rec['f'] - int(f)); rec['a'] = max(0, rec['a'] - int(a))
+    except Exception:
+        pass
+
+def _cargo_hold_left(s):
+    """kg of cargo still aboard this pilot's aircraft: 0 when that aircraft is gone, None when the server never saw the load."""
+    rec = s.__dict__.get('_cargo_load')
+    if not rec:
+        return None
+    if rec.get('obj') != getattr(s, 'my_obj_number', None) or not getattr(s, 'flying', False):
+        return 0
+    left = rec['m'] + rec['f'] + rec['a']
+    return 0 if left <= max(100, 0.05 * rec.get('total', 0)) else left     # a mixed load does not divide evenly into chutes
+
+def _cargo_chutes_in_air(s):
+    """cargo chutes of this pilot that have left the aircraft and not been reported down (record body[9] >= 2 = cargo)"""
+    try:
+        now = time.time(); c = 0
+        for e in (s.__dict__.get('crew_para_objs') or {}).values():
+            b = e.get('body') or b''
+            if len(b) > 9 and b[9] >= 2 and now - float(e.get('at') or 0.0) < AIRDROP_CHUTE_AIR_S:
+                c += 1
+        return c
+    except Exception:
+        return 0
+
+def _airdrop_sess_live(sess, rid):
+    return (sess is not None and getattr(sess, 'entered_game', False) and not getattr(sess, 'closing', False)
+            and getattr(sess, 'current_room', None) == rid)
+
+def _airdrop_pool_add(rid, terrain, sidx, s, m, held_f, held_a, now_f, now_a, now=None):
+    now = time.time() if now is None else now
+    key = (rid, int(sidx))
+    with _AIRDROP_LOCK:
+        pool = _AIRDROP_POOLS.get(key)
+        if pool is None:
+            pool = _AIRDROP_POOLS[key] = {'rid': rid, 'terrain': terrain, 'sidx': int(sidx), 'm': 0, 'hf': 0, 'ha': 0, 'sf': 0, 'sa': 0,
+                                          'first': now, 'last': now, 'by': {}, 'msgs': 0}
+        pool['m'] += int(m); pool['hf'] += int(held_f); pool['ha'] += int(held_a); pool['sf'] += int(now_f); pool['sa'] += int(now_a)
+        pool['last'] = now; pool['msgs'] += 1
+        c = pool['by'].setdefault(str(s.current_pilot), {'m': 0, 'hf': 0, 'ha': 0, 'sf': 0, 'sa': 0, 'sess': s, 'told': False})
+        c['m'] += int(m); c['hf'] += int(held_f); c['ha'] += int(held_a); c['sf'] += int(now_f); c['sa'] += int(now_a); c['sess'] = s
+    if _AIRDROP_THREAD[0] is None:
+        try:
+            _t = threading.Thread(target=_airdrop_pool_loop, daemon=True, name='airdrop-pool'); _AIRDROP_THREAD[0] = _t; _t.start()
+        except Exception:
+            _AIRDROP_THREAD[0] = None
+    return key
+
+def _airdrop_pool_due(key, now=None):
+    """why this pool is to be spent now, or None"""
+    now = time.time() if now is None else now
+    pool = _AIRDROP_POOLS.get(key)
+    if pool is None:
+        return None
+    if pool['m'] <= 0 and pool['hf'] <= 0 and pool['ha'] <= 0:
+        return 'nothing is waiting'
+    if now - pool['first'] >= AIRDROP_POOL_MAX_S:
+        return f'{AIRDROP_POOL_MAX_S:.0f} s since the first drop'
+    live = [c['sess'] for c in pool['by'].values() if _airdrop_sess_live(c['sess'], pool['rid'])]
+    if any(_cargo_chutes_in_air(x) for x in live):
+        return None
+    if all(_cargo_hold_left(x) == 0 for x in live):          # a pilot who left the arena has nothing more to drop
+        return 'everything loaded is down'
+    if now - pool['last'] >= AIRDROP_POOL_QUIET_S:
+        return f'{AIRDROP_POOL_QUIET_S:.0f} s without another drop'
+    return None
+
+def _airdrop_pool_close(key, why):
+    with _AIRDROP_LOCK:
+        pool = _AIRDROP_POOLS.pop(key, None)
+    if pool is None:
+        return
+    try:
+        rid, terrain, sidx = pool['rid'], pool['terrain'], pool['sidx']
+        txy = tc_scene_xy(terrain, sidx) or (0.0, 0.0, 'scene')
+        scamp = scene_camp(terrain, sidx)
+        names = sorted(pool['by'], key=lambda k: -(pool['by'][k]['m'] + pool['by'][k]['hf'] + pool['by'][k]['ha'] + pool['by'][k]['sf'] + pool['by'][k]['sa']))
+        M, HF, HA = pool['m'], pool['hf'], pool['ha']
+        repaired, spent = ([], 0)
+        if M > 0:
+            repaired, spent = cargo_repair_scene(rid, sidx, M, reason=f'air-drop by {", ".join(names)}', from_delivery=True,
+                                                 priority=_cargo_storage_first(rid, terrain, sidx))
+        gm, gf, ga = _scene_store_add(rid, terrain, sidx, max(0, M - spent), HF, HA)     # after the repairs: a rebuilt storage has room again
+        used_m = min(M, spent + gm)
+        lost = (M - used_m, HF - gf, HA - ga)
+        _why = ''
+        if any(v > 0 for v in lost):
+            for nm in names:
+                c = pool['by'][nm]
+                if _airdrop_sess_live(c['sess'], rid) and (c['m'] if lost[0] else 0) + (c['hf'] if lost[1] else 0) + (c['ha'] if lost[2] else 0) > 0:
+                    _why = _cargo_explain_refusal(c['sess'], rid, terrain, sidx, txy, {'metal': M, 'fuel': HF, 'ammo': HA},
+                                                  {'metal': used_m, 'fuel': gf, 'ammo': ga}, lost_cargo=True) or _why
+        tot_f, tot_a = pool['sf'] + gf, pool['sa'] + ga
+        parts = [f'{v}kg {k}' for k, v in (('metal', used_m), ('fuel', tot_f), ('ammo', tot_a)) if v]
+        log('CARGO', f'AIR-DROP POOL scene {sidx} "{txy[2].strip()}" (camp {scamp}) spent - {why}: {pool["msgs"]} message(s) from '
+                     + ', '.join(f'{nm} (m{pool["by"][nm]["m"]}/f{pool["by"][nm]["sf"] + pool["by"][nm]["hf"]}/a{pool["by"][nm]["sa"] + pool["by"][nm]["ha"]})' for nm in names)
+                     + f' in {pool["last"] - pool["first"]:.0f} s -> metal {M} kg: repaired {len(repaired)} obj(s) ({spent} kg), stocked {gm} kg'
+                     + (f'; waiting fuel {HF} / ammo {HA} kg: stocked {gf} / {ga}' if (HF or HA) else '')
+                     + (f' | LOST m{lost[0]}/f{lost[1]}/a{lost[2]}: {_why or "no room"}' if any(v > 0 for v in lost) else ''))
+        if parts:
+            tc_say(rid, f'AI: {" and ".join(names)} air-dropped {", ".join(parts)} to {tc_camp_tag(scamp) if scamp is not None else ""} '
+                        f'{txy[2].strip()} at {tc_grid(txy[0], txy[1])}' + (f' - {len(repaired)} building(s) rebuilt' if repaired else ''))
+        _mode = None
+        try:
+            _mode = scoring_mode_for_room(rid) if GROUND_KILL_SCORE else None
+        except Exception:
+            _mode = None
+        for i, nm in enumerate(names):
+            c = pool['by'][nm]
+            um = (used_m * c['m'] / M) if M else 0.0
+            uf = c['sf'] + ((gf * c['hf'] / HF) if HF else 0.0)
+            ua = c['sa'] + ((ga * c['ha'] / HA) if HA else 0.0)
+            pts = int(round(um * CARGO_SCORE_PER_KG_METAL + uf * CARGO_SCORE_PER_KG_FUEL + ua * CARGO_SCORE_PER_KG_AMMO))
+            live = _airdrop_sess_live(c['sess'], rid)
+            if pts > 0 and _mode is not None:
+                try:
+                    _sc, _rk, _old = db_apply_score_delta(nm, pts, bomber=True, mode=_mode)
+                    log('SCORE', f'{nm} +{pts} = air-dropped cargo used by scene {sidx} (m{um:.0f}/f{uf:.0f}/a{ua:.0f} kg) | total {_sc} rank {_old}->{_rk}')
+                    if live:
+                        send_stat_block_25(c['sess'], reason='(air-drop bonus)')
+                except Exception:
+                    logx('CARGO', 'air-drop bonus failed')
+            if live:
+                if repaired and c['m'] > 0:
+                    send_scene_event_79(c['sess'], 4, label='(air-drop repaired)')        # 'Your supply delivery helps to repair building'
+                evs_on_supply(rid, c['sess'], sidx, int(um + uf + ua), len(repaired) if i == 0 else 0, True, txy[2].strip())
+    except Exception:
+        logx('CARGO', 'air-drop pool close failed')
+
+def _airdrop_pool_tick(now=None):
+    for key in list(_AIRDROP_POOLS):
+        try:
+            why = _airdrop_pool_due(key, now)
+            if why:
+                _airdrop_pool_close(key, why)
+        except Exception:
+            logx('CARGO', 'air-drop pool tick failed')
+
+def _airdrop_pool_loop():
+    while True:
+        time.sleep(1.0)
+        _airdrop_pool_tick()
+
+def _airdrop_105_pooled(s, rid, terrain, per_scene, per_scene_raw, tot, n, missed, ftime, dist, first_xy):
+    now = time.time()
+    _cargo_load_sub(s, tot[0], tot[1], tot[2])
+    keys = []
+    for sidx, raw in per_scene_raw.items():
+        st = per_scene.get(sidx, [0, 0, 0])
+        key = _airdrop_pool_add(rid, terrain, sidx, s, raw[0], raw[1] - st[1], raw[2] - st[2], st[1], st[2], now)
+        keys.append(key)
+        pool = _AIRDROP_POOLS.get(key) or {}
+        txy = tc_scene_xy(terrain, sidx) or (0.0, 0.0, 'scene')
+        log('CARGO', f'{s.current_pilot} AIR-DROP -> scene {sidx} "{txy[2].strip()}" (camp {scene_camp(terrain, sidx)}): metal {raw[0]} kg into the base\'s '
+                     f'delivery pool (now {pool.get("m", 0)} kg from {sorted(pool.get("by", {}))}); fuel {st[1]} / ammo {st[2]} kg stocked at once'
+                     + (f', fuel {raw[1] - st[1]} / ammo {raw[2] - st[2]} kg wait for room' if (raw[1] - st[1] or raw[2] - st[2]) else ''))
+    if per_scene_raw:
+        send_scene_event_79(s, 3, label='(air-drop)')                                            # 'You have delivered supply', once per message
+    _left = _cargo_hold_left(s)
+    log('CARGO', f'{s.current_pilot} msg 105: {n} chute(s), {missed} out of range; total m{tot[0]}/f{tot[1]}/a{tot[2]} kg (flight {ftime}s, dist {dist * 100} m'
+                 + (f', first chute decoded at {first_xy[0]:.0f},{first_xy[1]:.0f} = {tc_grid(first_xy[0], first_xy[1])}' if n else '')
+                 + f'); still aboard: {"not known" if _left is None else str(_left) + " kg"}, his cargo chutes in the air: {_cargo_chutes_in_air(s)}')
+    for key in keys:
+        why = _airdrop_pool_due(key, now)
+        if why:
+            _airdrop_pool_close(key, why)
+            continue
+        pool = _AIRDROP_POOLS.get(key)
+        c = (pool or {}).get('by', {}).get(str(s.current_pilot))
+        if pool and c and not c['told']:
+            c['told'] = True
+            txy = tc_scene_xy(terrain, key[1]) or (0.0, 0.0, 'scene')
+            tc_say(rid, f'AI: {txy[2].strip()} at {tc_grid(txy[0], txy[1])}: your supplies are on the ground - the base uses them when the rest of '
+                        f'the drop is down (at the latest {AIRDROP_POOL_QUIET_S:.0f} s after the last chute).', to=s)
 
 def _handle_give_rsc_105(s, pl):
     if not CARGO_MODEL:
         return
     try:
         body = bytes(pl)
-        if len(body) < 5 + 11 or body[4] != MSG_GIVE_RSC_105:
+        if len(body) < GIVE_RSC_HEADER + 10 or body[4] != MSG_GIVE_RSC_105:
+            if len(body) > 4 and body[4] == MSG_GIVE_RSC_105:
+                log('CARGO', f'{s.current_pilot} msg 105 of {len(body)} B is too short for one chute - ignored')
             return
         ident, ftime, dist, pi = struct.unpack_from('<HHHI', body, 5)
-        n = (len(body) - 16) // 10
+        n = (len(body) - GIVE_RSC_HEADER) // 10
+        if (len(body) - GIVE_RSC_HEADER) % 10:
+            log('CARGO', f'{s.current_pilot} msg 105: {len(body)} B is not 15 + 10 x chutes - reading {n} chute(s), '
+                         f'{(len(body) - GIVE_RSC_HEADER) % 10} byte(s) left over')
         rid = s.current_room
         terrain = _probe_terrain_for_room(rid)
         tot = [0, 0, 0]; deliv = [0, 0, 0]; per_scene = {}; per_scene_raw = {}; missed = 0
         s.__dict__.pop('_79_drop_sent', None); s.__dict__.pop('_79_repair_sent', None)   # v968f7q: one native line per drop
         for i in range(n):
-            e = body[16 + i * 10: 26 + i * 10]
-            # v777f5: a parachute is a PLANE-family object - its packed position uses PLANE_POS_SCALE
-            # (0.016), not the tank scale (0.032, which put the 09-20 09:53 stick 15 km off and
-            # '13 out of range': 429 metal / 429 fuel / 1,487 ammo written off).
-            _sc = PLANE_POS_SCALE or TANK_POS_XY_SCALE
-            x = int.from_bytes(e[0:3], 'little', signed=True) * _sc
-            y = int.from_bytes(e[3:6], 'little', signed=True) * _sc
-            m, f, a = e[7], e[8], e[9]
+            e = body[GIVE_RSC_HEADER + i * 10: GIVE_RSC_HEADER + 10 + i * 10]
+            # v968f9x: offset, scale and order from FUN_004f7aa0 / FUN_007ccb20 (see GIVE_RSC_HEADER). The v777f5
+            # note (0.016 'because 0.032 put the stick 15 km off') was a scale fitted to bytes read one off.
+            x = int.from_bytes(e[0:3], 'little', signed=True) * GIVE_RSC_POS_SCALE
+            y = int.from_bytes(e[3:6], 'little', signed=True) * GIVE_RSC_POS_SCALE
+            a, f, m = e[7], e[8], e[9]
+            if i == 0:
+                _fx9x, _fy9x = x, y
             tot[0] += m; tot[1] += f; tot[2] += a
             near = tc_nearest_scene_any(terrain, x, y)
             if not near or near[1] > PARA_RESOURCE_RADIUS:
@@ -23194,65 +23463,75 @@ def _handle_give_rsc_105(s, pl):
                 else:
                     missed += 1; continue
             sidx = near[0]
-            gm, gf, ga = _scene_store_add(rid, terrain, sidx, m, f, a)
-            deliv[0] += gm; deliv[1] += gf; deliv[2] += ga
+            if AIRDROP_POOL:                                   # v968f9y: metal waits in the base's pool; fuel / ammo that find no room wait with it
+                _z9y, gf, ga = _scene_store_add(rid, terrain, sidx, 0, f, a)
+                gm = 0
+                deliv[0] += m; deliv[1] += f; deliv[2] += a    # in range = accepted; what is lost in the end is told when the pool is spent
+            else:
+                gm, gf, ga = _scene_store_add(rid, terrain, sidx, m, f, a)
+                deliv[0] += gm; deliv[1] += gf; deliv[2] += ga
             ps = per_scene.setdefault(sidx, [0, 0, 0]); ps[0] += gm; ps[1] += gf; ps[2] += ga
             pr = per_scene_raw.setdefault(sidx, [0, 0, 0]); pr[0] += m; pr[1] += f; pr[2] += a   # v777f5: what actually came down
-        pts = 0
-        for sidx, (gm, gf, ga) in per_scene.items():
-            txy = tc_scene_xy(terrain, sidx) or (0.0, 0.0, 'scene')
-            scamp = scene_camp(terrain, sidx)
-            # v777f5: air-dropped metal repairs from the DELIVERED kilograms (v774 rule), so a dead
-            # metal storage can be rebuilt by air; the stock was added above, so undo the repaired
-            # part from the store to keep the metal single-counted
-            _dm = per_scene_raw.get(sidx, [0, 0, 0])[0]
-            repaired, spent = cargo_repair_scene(rid, sidx, _dm, reason=f'air-drop by {s.current_pilot}', from_delivery=True,
-                                                 priority=_cargo_storage_first(rid, terrain, sidx))          # v968f8w
-            _raw = per_scene_raw.get(sidx, [0, 0, 0])
-            _gm_eff = max(int(gm), min(int(_raw[0]), int(spent)))          # metal spent on repairs was delivered too
-            _why = ''
-            if _raw[0] > _gm_eff or _raw[1] > gf or _raw[2] > ga:            # v968f8w
-                _why = _cargo_explain_refusal(s, rid, terrain, sidx, txy, {'metal': _raw[0], 'fuel': _raw[1], 'ammo': _raw[2]},
-                                              {'metal': _gm_eff, 'fuel': gf, 'ammo': ga}, lost_cargo=True)
-            if spent:
+        if AIRDROP_POOL:
+            _airdrop_105_pooled(s, rid, terrain, per_scene, per_scene_raw, tot, n, missed, ftime, dist, (_fx9x, _fy9x) if n else (0.0, 0.0))
+        else:
+            pts = 0
+            for sidx, (gm, gf, ga) in per_scene.items():
+                txy = tc_scene_xy(terrain, sidx) or (0.0, 0.0, 'scene')
+                scamp = scene_camp(terrain, sidx)
+                # v777f5: air-dropped metal repairs from the DELIVERED kilograms (v774 rule), so a dead
+                # metal storage can be rebuilt by air; the stock was added above, so undo the repaired
+                # part from the store to keep the metal single-counted
+                _dm = per_scene_raw.get(sidx, [0, 0, 0])[0]
+                repaired, spent = cargo_repair_scene(rid, sidx, _dm, reason=f'air-drop by {s.current_pilot}', from_delivery=True,
+                                                     priority=_cargo_storage_first(rid, terrain, sidx))          # v968f8w
+                _raw = per_scene_raw.get(sidx, [0, 0, 0])
+                _gm_eff = max(int(gm), min(int(_raw[0]), int(spent)))          # metal spent on repairs was delivered too
+                _why = ''
+                if _raw[0] > _gm_eff or _raw[1] > gf or _raw[2] > ga:            # v968f8w
+                    _why = _cargo_explain_refusal(s, rid, terrain, sidx, txy, {'metal': _raw[0], 'fuel': _raw[1], 'ammo': _raw[2]},
+                                                  {'metal': _gm_eff, 'fuel': gf, 'ammo': ga}, lost_cargo=True)
+                if spent:
+                    try:
+                        _st2, _p2 = supply_state(rid, terrain, sidx)
+                        if _st2 is not None:
+                            with _SUPPLY_LOCK:
+                                _st2['metal'] = max(0, int(_st2.get('metal', 0)) - min(int(spent), int(gm)))
+                    except Exception:
+                        pass
+                pts += int(round(gm * CARGO_SCORE_PER_KG_METAL + gf * CARGO_SCORE_PER_KG_FUEL + ga * CARGO_SCORE_PER_KG_AMMO))
+                parts = [f'{v}kg {k}' for k, v in (('metal', gm), ('fuel', gf), ('ammo', ga)) if v]
+                log('CARGO', f'{s.current_pilot} AIR-DROP -> scene {sidx} "{txy[2].strip()}" (camp {scamp}): '
+                             f'{", ".join(parts) or "nothing"}, repaired {len(repaired)} obj(s) ({spent} kg metal)'
+                             + (f' | NOT TAKEN: {_why} - lost' if _why else ''))
+                evs_on_supply(rid, s, sidx, gm + gf + ga, len(repaired), True, txy[2].strip())           # v958f5b
+                if gm + gf + ga > 0 and not s.__dict__.get('_79_drop_sent'):
+                    s.__dict__['_79_drop_sent'] = True; send_scene_event_79(s, 3, label='(air-drop)')     # v968f7q once per drop
+                if repaired and not s.__dict__.get('_79_repair_sent'):
+                    s.__dict__['_79_repair_sent'] = True; send_scene_event_79(s, 4, label='(air-drop repaired)')
+                if parts:
+                    tc_say(rid, f'AI: {s.current_pilot} air-dropped {", ".join(parts)} to {tc_camp_tag(scamp) if scamp is not None else ""} '
+                                f'{txy[2].strip()} at {tc_grid(txy[0], txy[1])}' + (f' - {len(repaired)} building(s) rebuilt' if repaired else ''))
+            log('CARGO', f'{s.current_pilot} msg 105: {n} chute(s), {missed} out of range; total m{tot[0]}/f{tot[1]}/a{tot[2]} kg, '
+                         f'delivered m{deliv[0]}/f{deliv[1]}/a{deliv[2]} (flight {ftime}s, dist {dist * 100} m'
+                         + (f', first chute decoded at {_fx9x:.0f},{_fy9x:.0f} = {tc_grid(_fx9x, _fy9x)}' if n else '') + f') -> bonus {pts}')
+            if pts > 0 and GROUND_KILL_SCORE and s.current_pilot:
                 try:
-                    _st2, _p2 = supply_state(rid, terrain, sidx)
-                    if _st2 is not None:
-                        with _SUPPLY_LOCK:
-                            _st2['metal'] = max(0, int(_st2.get('metal', 0)) - min(int(spent), int(gm)))
+                    _mode = scoring_mode_for_room(rid)
+                    if _mode is not None:
+                        _sc, _rk, _old = db_apply_score_delta(s.current_pilot, pts, bomber=True, mode=_mode)
+                        log('SCORE', f'{s.current_pilot} +{pts} = air-dropped cargo | total {_sc} rank {_old}->{_rk}')
+                        send_stat_block_25(s, reason='(air-drop bonus)')
                 except Exception:
-                    pass
-            pts += int(round(gm * CARGO_SCORE_PER_KG_METAL + gf * CARGO_SCORE_PER_KG_FUEL + ga * CARGO_SCORE_PER_KG_AMMO))
-            parts = [f'{v}kg {k}' for k, v in (('metal', gm), ('fuel', gf), ('ammo', ga)) if v]
-            log('CARGO', f'{s.current_pilot} AIR-DROP -> scene {sidx} "{txy[2].strip()}" (camp {scamp}): '
-                         f'{", ".join(parts) or "nothing"}, repaired {len(repaired)} obj(s) ({spent} kg metal)'
-                         + (f' | NOT TAKEN: {_why} - lost' if _why else ''))
-            evs_on_supply(rid, s, sidx, gm + gf + ga, len(repaired), True, txy[2].strip())           # v958f5b
-            if gm + gf + ga > 0 and not s.__dict__.get('_79_drop_sent'):
-                s.__dict__['_79_drop_sent'] = True; send_scene_event_79(s, 3, label='(air-drop)')     # v968f7q once per drop
-            if repaired and not s.__dict__.get('_79_repair_sent'):
-                s.__dict__['_79_repair_sent'] = True; send_scene_event_79(s, 4, label='(air-drop repaired)')
-            if parts:
-                tc_say(rid, f'AI: {s.current_pilot} air-dropped {", ".join(parts)} to {tc_camp_tag(scamp) if scamp is not None else ""} '
-                            f'{txy[2].strip()} at {tc_grid(txy[0], txy[1])}' + (f' - {len(repaired)} building(s) rebuilt' if repaired else ''))
-        log('CARGO', f'{s.current_pilot} msg 105: {n} chute(s), {missed} out of range; total m{tot[0]}/f{tot[1]}/a{tot[2]} kg, '
-                     f'delivered m{deliv[0]}/f{deliv[1]}/a{deliv[2]} (flight {ftime}s, dist {dist * 100} m'
-                     + (f', first chute decoded at {x:.0f},{y:.0f} = {tc_grid(x, y)}' if n else '') + f') -> bonus {pts}')
-        if pts > 0 and GROUND_KILL_SCORE and s.current_pilot:
-            try:
-                _mode = scoring_mode_for_room(rid)
-                if _mode is not None:
-                    _sc, _rk, _old = db_apply_score_delta(s.current_pilot, pts, bomber=True, mode=_mode)
-                    log('SCORE', f'{s.current_pilot} +{pts} = air-dropped cargo | total {_sc} rank {_old}->{_rk}')
-                    send_stat_block_25(s, reason='(air-drop bonus)')
-            except Exception:
-                logx('CARGO', 'air-drop bonus failed')
+                    logx('CARGO', 'air-drop bonus failed')
         # answer: zeros = everything delivered; negatives = what did not reach a scene
         und = [-(tot[i] - deliv[i]) for i in range(3)]
         if CARGO_DROP_SILENT_ON_FULL and all(v == 0 for v in und):
             log('CARGO', f'{s.current_pilot}: air-drop fully delivered - no 107 sent (CARGO_DROP_SILENT_ON_FULL)')   # v778f5
             return
-        pkt = build_ingame_pkt(bytes([MSG_CARGO_ANSWER_107]) + struct.pack('<Hhhh', ident, und[0], und[1], und[2]))
+        _u9x = {'m': und[0], 'f': und[1], 'a': und[2]}       # v968f9x: the answer's fields are in the client's slot order too
+        _o9x = CARGO_ANSWER_ORDER if sorted(CARGO_ANSWER_ORDER) == ['a', 'f', 'm'] else 'afm'
+        pkt = build_ingame_pkt(bytes([MSG_CARGO_ANSWER_107]) + struct.pack('<Hhhh', ident, _u9x[_o9x[0]], _u9x[_o9x[1]], _u9x[_o9x[2]]))
         _submit_send(send_rel, s, pkt, f'<- CARGO_ANSWER 107 (air-drop) ident={ident} undelivered m{und[0]}/f{und[1]}/a{und[2]}', to=3.0)
         if 0 < missed < n:
             pkt8 = build_ingame_pkt(bytes([0x6c]) + struct.pack('<HBB', ident, n - missed, n))
@@ -27040,6 +27319,35 @@ def preload_squadron_list(s, reason=''):
     except Exception as e:
         log('CE', f'squadron-list preload failed: {e}')
 
+# v968f9w [A TROOP / CREW CHUTE ON A PEER WHO HAS NO STATION FOR THE TRANSPORT -> Network.cpp:440]
+# (Meno 11-21 22:33:46, messages42: 'Server require delete object 1748' / 'Receive create object 1748' /
+# 'Create NetParachuter. St=5, ONumber=1748' -> 'Assertion failed (o->Number()>=0 && o->Client()!=0)').
+# Taurus (St 5) had been off Meno's radar since 22:17:36, so the relay never sent Meno his plane - and the
+# NET::CLIENT station reaches a peer only inside that first plane create. Then Taurus released troopers, and
+# the out-4 handler sent every chute object-only to EVERY flying pilot of the room: the first one built an
+# object for a client Meno's game did not have. v968f5w cured exactly this for the PILOT's canopy (Alon
+# 10-24, VNet.cpp:474); the crew / troop chute path was left as it was.
+#   _station_confirmed(src, dst): dst is known to hold src's station - a create carrying the client record was
+#     ACKed by him and nothing has taken the station away since. Until then every crew-chute create for him
+#     carries the client record itself (the 2009 'in 2'65' form: client 41 B + chute 23 B). A second client
+#     record for a station he already has is harmless: the handler (0x7e4f4b) logs 'Client N already exist'
+#     and goes on. That also closes the ORDER hole in the relay hook, where the plane's client+object create
+#     and the crew chutes of a transport go to the send pool as separate jobs (the plane's does two DB reads
+#     before it sends, the chute's none).
+def _station_confirmed(src, dst):
+    a = getattr(dst, 'addr', None)
+    return (a in (src.__dict__.get('_client_created_peers') or ())
+            and a in (src.__dict__.get('_station_acked_peers') or ()))
+
+def _station_mark_acked(src, dst):
+    src.__dict__.setdefault('_station_acked_peers', set()).add(dst.addr)
+
+def _station_forget(owner, viewer_addr):
+    """viewer's client no longer holds owner's station (he left the arena / tore his world down)."""
+    _s = owner.__dict__.get('_station_acked_peers')
+    if _s is not None:
+        _s.discard(viewer_addr)
+
 def send_create_object_for(src, dst, with_client=True):
     """Tell dst to spawn a NetPlane bound to src's object Number, so src's relayed
     telemetry (same Number) has a 3D object to drive. First create per peer sends the
@@ -27104,8 +27412,10 @@ def send_create_object_for(src, dst, with_client=True):
                                f'his created-set entry was lost somewhere; sent ATOMIC (predel first) so a duplicate cannot CTD him')
     except Exception:
         pass
-    send_rel(dst, pkt, f'<- CreateObject 2 ({_form}: {src.current_pilot} St={src.client_number} '
-                       f'PI={src.player_index} ONumber={src.my_obj_number} -> {dst.current_pilot})', to=3.0)
+    _ack9w = send_rel(dst, pkt, f'<- CreateObject 2 ({_form}: {src.current_pilot} St={src.client_number} '
+                                f'PI={src.player_index} ONumber={src.my_obj_number} -> {dst.current_pilot})', to=3.0)
+    if with_client and _ack9w:
+        _station_mark_acked(src, dst)                         # v968f9w
     log('CREATE2', f'create-object({_form}) {src.current_pilot} St={src.client_number} '
                    f'ONumber=0x{src.my_obj_number:04x} plane={getattr(src, "plane_type", PLANE_TYPE_ID)} -> {dst.current_pilot}')
     return True
@@ -27257,8 +27567,10 @@ def send_parachuter_create_for(src, dst, predel=False, with_client=False):
     else:
         pkt = build_msg13(bytes([0x02]) + rec)      # -> the client logs  in 2'24
         _how = 'CreateObject 2 (PARACHUTER'
-    send_rel(dst, pkt, f'<- {_how}: {src.current_pilot} '
-                       f'ONumber=0x{src.para_obj_number:04x} -> {dst.current_pilot})', to=3.0)
+    _ack9w = send_rel(dst, pkt, f'<- {_how}: {src.current_pilot} '
+                                f'ONumber=0x{src.para_obj_number:04x} -> {dst.current_pilot})', to=3.0)
+    if with_client and _ack9w:
+        _station_mark_acked(src, dst)                         # v968f9w
     src.__dict__.setdefault('_para_created_peers', {}).setdefault(src.para_obj_number, set()).add(dst.addr)   # v547f5
     if PARA_PRIME_SCORE and with_client:
         # v554f5: 2009 order for the client+parachuter form - the msg-25 follows the create
@@ -27274,6 +27586,8 @@ def send_parachuter_create_for(src, dst, predel=False, with_client=False):
                 + (' [client+canopy form: peer had no station for him]' if with_client else ''))   # v968f5w
     return True
 
+CREW_CHUTE_CARRY_STATION = True   # v968f9w: a crew / troop chute create carries the transport's client record until the peer is known to hold the station
+CREW_CHUTE_SKIP_HIDDEN = True     # v968f9w: no crew / troop chutes onto a pilot who has the transport off his radar (console: chute hidden on|off)
 CREW_CHUTE_STALE_S = 40.0    # v796f5: a crew chute unseen for this long is down; never re-create it
 CREW_CHUTE_DELETE_SETTLE_S = 1.5   # v801f5: a delete of a chute younger than this waits, so it cannot beat its own create
 CHUTE_CAPTURE_N = 60               # v802f5: raw chute frames logged per chute (CHUTEFRAME tag); 0 = off
@@ -27485,8 +27799,21 @@ def send_crew_parachuter_create_for(src, dst, onum):
     if CHUTE_NO_PARENT and len(rec) >= 4:
         rec = bytearray(rec); rec[2:4] = b'\xff\xff'; rec = bytes(rec)
     _del_raw = bytes([0x03]) + struct.pack('<ff', 0.0, 0.0) + struct.pack('<H', onum & 0xFFFF)
-    pkt = build_msg13(_del_raw, bytes([0x02]) + rec)          # atomic predel+create (v552f5 form)
-    send_rel(dst, pkt, f'<- ATOMIC predel+create CREW PARACHUTER: {src.current_pilot} '
+    _carry9w = CREW_CHUTE_CARRY_STATION and not _station_confirmed(src, dst)      # v968f9w, see _station_confirmed
+    if _carry9w:
+        _sq9w = src.__dict__.get('_sqn9w')
+        if _sq9w is None or time.time() - _sq9w[1] > 60.0:
+            try:
+                _sq9w = (db_pilot_squadron_id(src.current_pilot) or int(getattr(src, 'squadron_id', 0) or 0), time.time())
+            except Exception:
+                _sq9w = (int(getattr(src, 'squadron_id', 0) or 0), time.time())
+            src.__dict__['_sqn9w'] = _sq9w
+        _cre9w = bytes([0x02]) + build_client_record(src.client_number, src.player_index,
+                                                     (src.current_pilot or 'Player'), squadron=_sq9w[0]) + rec
+    else:
+        _cre9w = bytes([0x02]) + rec
+    pkt = build_msg13(_del_raw, _cre9w)                       # atomic predel+create (v552f5 form)
+    send_rel(dst, pkt, f'<- ATOMIC predel+create CREW PARACHUTER{" +client" if _carry9w else ""}: {src.current_pilot} '
                        f'ONumber=0x{onum:04x} -> {dst.current_pilot})', to=3.0)
     src.__dict__.setdefault('_para_created_peers', {}).setdefault(onum, set()).add(dst.addr)
     # v942f5 [THE 'p HAS BAILED OUT' LINE IS THE FIRST FRAME RACING THE CREATE]: the peer's chute
@@ -27500,7 +27827,8 @@ def send_crew_parachuter_create_for(src, dst, onum):
     # the line is the real game's bail announcement.
     src.__dict__.setdefault('_para_created_at', {}).setdefault(onum, {})[dst.addr] = time.time()
     log('PARA', f'create-crew-parachuter {src.current_pilot} St={src.client_number} '
-                f'ONumber=0x{onum:04x} rec={len(rec)}B body={hx(_ent["body"])} -> {dst.current_pilot}')
+                f'ONumber=0x{onum:04x} rec={len(rec)}B body={hx(_ent["body"])} -> {dst.current_pilot}'
+                + (' [client+chute form: his station for the transport is not confirmed]' if _carry9w else ''))
     # v804f5 [CHUTES THAT NEVER OPEN]: the owner sends a chute's frames - the ones that carry its
     # DEPLOYED state - only in the first ~0.7 s after creation, and a chute record is relayed to a
     # peer only once his create is registered (just above). Whichever chutes' opening frames
@@ -30049,6 +30377,7 @@ def broadcast_object_delete_3(s, reason='', clear_peer_created=True,
             ccp = sess.__dict__.get('_client_created_peers')
             if ccp is not None:
                 ccp.discard(s.addr)
+            _station_forget(sess, s.addr)                     # v968f9w
         # v191: send the type-3 DELETE then the optional followup (msg-63 REMOVE) on ONE
         # thread, in that order, so DELETE always gets the lower reliable seq -> a flying peer
         # tears down the NetPlane BEFORE its REMOTE_PLAYER is freed (no dangling-plane CTD).
@@ -30894,7 +31223,18 @@ def relay_telemetry(src, data, _split_obj=None):
                 _rl[_okey] = _now_relay
         if SEND_CREATE_OBJECT and src.my_obj_number is not None:
             _cp = src.__dict__.setdefault('_created_peers', set())
-            if p.addr not in _cp:
+            # v968f9w [A CHUTE FRAME RAISED THE HIDDEN TRANSPORT]: chute frames are not radar-gated (above), so for a
+            # pilot who has this plane OFF his radar - it was taken out of _cp when it was hidden - every chute frame
+            # came here, re-created the PLANE on him, and the plane's next frame deleted it again: create / delete
+            # four times a second for the whole descent (Meno 11-21 22:33:50..54: 'ATOMIC predel+create obj 0x06c9'
+            # and 'DELETE3 off-radar Taurus@HQ 0x06c9' alternating), a plane flickering where the radar rules say
+            # there is none, and two reliable messages per chute frame. Such a frame now skips the create hook and
+            # goes straight to the chute gate below (a chute he already holds keeps getting its frames).
+            _skip9w = (_chute_frame and p.addr not in _cp and getattr(src, 'flying', False)
+                       and p.addr in (src.__dict__.get('_radar_hidden') or ()))
+            if _skip9w:
+                pass
+            elif p.addr not in _cp:
                 _cp.add(p.addr)
                 src.__dict__.setdefault('_created_at', {})[p.addr] = _now_relay   # v938f5: for _mirror_insert_cull
                 # The NET::CLIENT station is created ONCE per peer and PERSISTS across
@@ -30957,6 +31297,7 @@ def relay_telemetry(src, data, _split_obj=None):
                     _cp.discard(p.addr)
                     if _wc:
                         _ccp.discard(p.addr)
+                        _station_forget(src, p.addr)          # v968f9w
                     continue
                 # v485f5 [CREATE-BEFORE-TELEMETRY]: the create is now queued (async); do NOT
                 # relay this frame's telemetry to p - it would beat the create and stub the
@@ -31764,6 +32105,7 @@ def handle_leave_arena(s):
     # owner St points at a station the peer deleted -> o->Client()==0 -> CTD Network.cpp:440.
     s.__dict__.pop('_created_peers', None)
     s.__dict__.pop('_client_created_peers', None)
+    s.__dict__.pop('_station_acked_peers', None)              # v968f9w
     _free_start_place(s)       # release the airfield start-place slot we held
     s._rejoin_pending = True   # exit-to-HQ tore down our roster + told peers msg-63 REMOVE; the next
                                # StartPlace must re-exchange msg-62 both ways, else the re-join
@@ -38778,6 +39120,25 @@ PREFIXED_REFRAME_SUBS = {0x03, 0x04, 0x1c, 0x3b, 0x45, 0x47, 0x49, 0x7d,
 # frames, and bc>0 frames fail its pl[0]==0x00 test. Set False to restore capture-only.
 PREFIXED_REFRAME_RELEASES_CMD = True
 
+LENGTH_RULE_LATE_SUBS = {0x69}      # v968f9x: in-game messages of variable length whose handler sits behind the size-shaped blocks
+_LENGTH_RULE_KNOWN = {0x00, 0x20}   # what legitimately ends in those catch-alls while in an arena (wrappers, keep-alives)
+
+def _length_rule_note(s, tb, sub, n):
+    """v968f9x: an in-game message that a size-shaped block (T=0x12 / 0x52) swallowed because its length happened
+    to give that type byte. INFO, once per sub per session - the next victim of the length rule shows itself."""
+    try:
+        if not getattr(s, 'entered_game', False) or sub in _LENGTH_RULE_KNOWN:
+            return
+        seen = s.__dict__.setdefault('_length_rule_seen', set())
+        if (tb, sub) in seen:
+            return
+        seen.add((tb, sub))
+        log('LENGTH-RULE', f'{s.current_pilot}: in-game message sub=0x{sub:02x} ({n} B) carries type byte 0x{tb:02x} only because '
+                           f'of its length, and the block for that type has no case for it - swallowed. Said once per '
+                           f'message type per session; if this message matters it needs an escape (LENGTH_RULE_LATE_SUBS).')
+    except Exception:
+        pass
+
 def handle_post_auth(s, cmd, pl):
     bc=pl[0] if pl else 0; tb=pl[1] if len(pl)>1 else 0
     sub=pl[4] if len(pl)>4 else 0
@@ -39441,7 +39802,14 @@ def handle_post_auth(s, cmd, pl):
         # NOT release the real tb=0x12 out-4 spawn (sub=0x04) or lobby traffic, so it keys on
         # the damage sub in both wire forms, exactly like _catalog_3a above.
         _dmg_1c = (sub == 0x1c) or (sub == 0x00 and len(pl) > 8 and pl[8] == 0x1c)
-        if tb == 0x12 and not _catalog_3a and not _dmg_1c:
+        # v968f9x [THE LENGTH RULE AGAIN - THE AIR-DROP]: msg 105 is 11 + 10 x chutes bytes. With 7 chutes (half a
+        # C-47 load - one pass) that is 81 = 5*16 + 1 -> T=0x12, and the block below, which has no 0x69 case, ended
+        # in its catch-all return without a word: Taurus 11-21 22:34:41 and 22:34:58, two sticks of 7, 1400 kg of
+        # metal, nothing booked, nothing said, the factory left at 80 %. 15 and 23 chutes do the same; 1, 9 and 17
+        # chutes are 16k + 5 -> T=0x52, whose block 'accepted (not echoed)' them. An in-game message on this list
+        # skips the size-shaped blocks and goes to its own handler further down.
+        _late_9x = bool(s.entered_game) and sub in LENGTH_RULE_LATE_SUBS
+        if tb == 0x12 and not _catalog_3a and not _dmg_1c and not _late_9x:
             if sub == 0xe1:
                 pilots=db_get_pilots(s.account) if s.account else []
                 resp=build_e1_pilot_list(pilots)
@@ -39700,6 +40068,7 @@ def handle_post_auth(s, cmd, pl):
                     _persona_set_plane(getattr(s, 'account', None), s.current_pilot, pl[8])
                 _fire_server_confirm(s, ident=_ident)   # DIRECT out-4; double-wrapped variant caught earlier
                 return
+            _length_rule_note(s, tb, sub, len(pl))          # v968f9x: say once what this catch-all swallows in an arena
             return
 
         # In-game flight telemetry (msg 83=0x53, 84=0x54, 24=0x18, plus 6=0x06 position
@@ -40290,7 +40659,7 @@ def handle_post_auth(s, cmd, pl):
         # sub=0xd9 = related team info (same issue)
         # DO NOT echo: echoing type=0x52 back to FA.exe causes infinite retry loops
         # and fills the squadron page with GAME_DEF garbage when triggered by wrong 0xce data.
-        if tb == 0x52 and not _catalog_3a:   # v393f5: catalog escape (see length-rule note above)
+        if tb == 0x52 and not _catalog_3a and not _late_9x:   # v393f5: catalog escape (see length-rule note above); v968f9x: air-drop
             if sub == 0x37 and len(pl) >= 9 and getattr(s, 'entered_game', False):
                 # v967f5j [CARRIER TAKE-OFF REQUEST FOUND]: msg 55 has a 5-byte body ([0x37][ONumber u16]
                 # [af u8][flag u8]) so the client frames it with T=0x52 - the SAME type nibble as the
@@ -40369,6 +40738,7 @@ def handle_post_auth(s, cmd, pl):
                 return
             else:
                 log('POST-AUTH', f'type=0x52 sub=0x{sub:02x} len={len(pl)} - accepted (not echoed)')
+                _length_rule_note(s, tb, sub, len(pl))      # v968f9x
             return
 
                 # VNET::SendEnterToGame - DIRECT FORMAT: bc=2, type=0x82, cmd=0, sub=0xc8=200
@@ -40830,10 +41200,24 @@ def handle_post_auth(s, cmd, pl):
                         s, build_server_confirm_5(nn, ii),
                         f'<- ServerConfirm 5 (CREW PARACHUTER Number={nn} ident={ii})'), daemon=True).start()
                 if PARA_SEND_CREATE:
+                    # v968f9w: a pilot who has this transport off his radar (beyond visual range of him and of his
+                    # side's installations, outside his radars) does not get its chutes either - he could not see
+                    # them, they would hang in his world without the plane that positions them, and before this
+                    # version the first one crashed a client that had never been sent the transport's station
+                    # (see _station_confirmed). If the transport comes onto his radar while they are still in
+                    # the air, the relay hook creates the plane and then the chutes he lacks.
+                    _rh9w = (s.__dict__.get('_radar_hidden') or ()) if CREW_CHUTE_SKIP_HIDDEN else ()
+                    _skp9w = []
                     for _peer in get_sessions_in_room(s.current_room):
                         if _peer is not s and getattr(_peer, 'flying', False):
+                            if _peer.addr in _rh9w:
+                                _skp9w.append(str(_peer.current_pilot)); continue
                             threading.Thread(target=send_crew_parachuter_create_for,
                                              args=(s, _peer, _pn), daemon=True).start()
+                    if _skp9w and time.time() - float(s.__dict__.get('_skp9w_at') or 0.0) > 20.0:
+                        s.__dict__['_skp9w_at'] = time.time()
+                        log('PARA', f'{s.current_pilot}: chute 0x{_pn:04x} (and the rest of this drop) NOT created on {len(_skp9w)} pilot(s) '
+                                    f'who have him off their radar: {_skp9w}')
                 return
             # *** v248: THE PARACHUTER IS A SECOND OBJECT - CONFIRM IT AND CREATE IT ON PEERS. ***
             # After a bail there are TWO entities (the user's hint; the RE agrees - FUN_004f26b0
