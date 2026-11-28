@@ -353,7 +353,7 @@ for _stream in (sys.stdout, sys.stderr):
 # what a session log is read against when reconstructing which code served a run - so it must never
 # drift from the docstring again. v286 shipped with the banner still hardcoded to 'v285', which made
 # a live log claim the wrong build and sent a diagnosis down the wrong path. Bump VERSION only.
-VERSION = 'v968f9y-stable'
+VERSION = 'v968f10e-stable'
 
 HOST = "0.0.0.0"; PORT = 38999
 FA_EPOCH = 0x7C558180; STATUS_INDEX = 0x1FF
@@ -8774,7 +8774,7 @@ def console_handler():
                 # server-driven descent, frame-after-create, delete settle) as one switch
                 _a = (parts[1].split() if len(parts) > 1 else [])
                 global CHUTE_DRIVE_ENABLED, CHUTE_NO_PARENT, CHUTE_NEAR_HZ, CHUTE_NEAR_M, \
-                    CHUTE_DESCENT_MPS, CHUTE_DRIVE_WRITE_VEL, CHUTE_VEL_UNIT_MPS, CREW_CHUTE_SKIP_HIDDEN
+                    CHUTE_DESCENT_MPS, CHUTE_DRIVE_WRITE_VEL, CHUTE_VEL_UNIT_MPS, CREW_CHUTE_SKIP_HIDDEN, PARA_LANDED_ONLY, PARA_LOST_NOTE
                 if _a and _a[0] == 'sink' and len(_a) > 1:
                     # v921f5: chute sink <m/s> - the driven descent rate (also the velocity written
                     # into the driven frames since v920, so the client's dead reckoning matches)
@@ -8810,6 +8810,17 @@ def console_handler():
                 elif _a and _a[0] == 'drive' and len(_a) > 1:
                     CHUTE_DRIVE_ENABLED = _a[1].lower() in ('on', '1', 'true', 'yes')
                     log('CONSOLE', f'chute drive = {CHUTE_DRIVE_ENABLED}')
+                elif _a and _a[0] in ('lost', 'lostnote'):
+                    # v968f10a: chute lost on|off - on = a troop chute that did not LAND (exit code other than 2: the man
+                    # hit the ground, was shot, or the pilot left) makes no soldier; off = every removed chute does, as
+                    # before. chute lostnote on|off - the private AI line to the dropper.
+                    if len(_a) > 1 and _a[0] == 'lost':
+                        PARA_LANDED_ONLY = _a[1].lower() in ('on', '1', 'true', 'yes')
+                    elif len(_a) > 1:
+                        PARA_LOST_NOTE = _a[1].lower() in ('on', '1', 'true', 'yes')
+                    log('CONSOLE', f'chute lost = {"ON" if PARA_LANDED_ONLY else "off"}: on = only a troop chute that landed becomes a soldier '
+                                   f'(v968f10a default), off = every removed troop chute does. Line to the dropper (chute lostnote) = '
+                                   f'{"ON" if PARA_LOST_NOTE else "off"}. `chute lost on|off`, `chute lostnote on|off`')
                 elif _a and _a[0] == 'hidden':
                     # v968f9w: chute hidden on|off - on = troop / crew chutes are created even on pilots who have the
                     # transport off their radar (as before v968f9w, but with the transport's station in the create)
@@ -8818,7 +8829,8 @@ def console_handler():
                     log('CONSOLE', f'chute hidden = {"off" if CREW_CHUTE_SKIP_HIDDEN else "on"}: off = the troop / crew chutes of a transport are not '
                                    f'created on pilots who have it off their radar (v968f9w default); on = they are, with its station. `chute hidden on|off`')
                 else:
-                    log('CONSOLE', f'usage: chute drive on|off   (now {CHUTE_DRIVE_ENABLED})  |  chute hidden on|off   (now {"off" if CREW_CHUTE_SKIP_HIDDEN else "on"})')
+                    log('CONSOLE', f'usage: chute drive on|off   (now {CHUTE_DRIVE_ENABLED})  |  chute hidden on|off   (now {"off" if CREW_CHUTE_SKIP_HIDDEN else "on"})  |  '
+                                   f'chute lost on|off   (now {"on" if PARA_LANDED_ONLY else "off"})  |  chute lostnote on|off')
             elif cmd == 'cargo':
                 # v772f5: cargo order <fam|mfa|...>  - the resource each 107 answer field carries
                 _a = (parts[1].split() if len(parts) > 1 else [])
@@ -9480,20 +9492,41 @@ def console_handler():
                                                                 'attacker': _camp, 'columns': [_gid]}
                                 log('CONSOLE', f'tc assault: column {_gid} ({_n} x class {_cls}, camp {_camp}) on scene {_sidx} '
                                                f'"{_txy[2].strip()}" at {tc_grid(_txy[0], _txy[1])} - engaged; capture credit to {_pil}')
+                elif _a[0] == 'troopsplanes':
+                    # v968f10b: tc troopsplanes on|off - soldiers fire on enemy planes parked within their gun range
+                    global SOLDIERS_VS_PARKED_PLANES
+                    if len(_a) > 1:
+                        SOLDIERS_VS_PARKED_PLANES = _a[1].lower() in ('on', '1', 'true', 'yes')
+                    _now10b = time.time(); _pk10b = []
+                    for _r10b in _rooms:
+                        _PARKED_PLANES_CACHE['at'] = 0.0
+                        _pk10b += [f'{_p.current_pilot} (camp {_c}, {tc_grid(_x, _y)}, room {_r10b})' for _p, _x, _y, _c in tc_parked_planes(_r10b, _now10b)]
+                    log('CONSOLE', f'tc troopsplanes = {"ON" if SOLDIERS_VS_PARKED_PLANES else "off"}: on = a soldier within {SOLDIER_GUN_RANGE:.0f} m of an '
+                                   f'enemy plane standing still on the ground turns and fires on it (v968f10d default; the hits are booked by the pilot\'s own client). '
+                                   f'Planes judged parked right now: {", ".join(_pk10b) or "none"}. `tc troopsplanes on|off`; test stick: `tc paradrop here [n] [camp]`')
                 elif _a[0] == 'paradrop':
                     # v588f5 TEST: tc paradrop <scene> [n] [camp] - announce a stick of n soldiers of
                     # <camp> (default: the first in-game pilot's side) beside the scene via msg 112, as
                     # if a transport had just dropped them there
+                    # v968f10b: tc paradrop here [n] [camp] - the stick lands on a ring 80 m round the first in-game pilot's
+                    # plane; camp default = the first country that is NOT his (a hostile stick for the troopsplanes test)
+                    _here10b = None
                     try:
-                        _sidx = int(_a[1], 0)
                         _n = int(_a[2], 0) if len(_a) > 2 else 8
                         _rid = _rooms[0] if _rooms else None
                         _ing = [x for x in get_sessions_in_room(_rid) if getattr(x, 'entered_game', False)] if _rid is not None else []
-                        _camp = int(_a[3], 0) if len(_a) > 3 else (int(_ing[0].nation) if _ing and _ing[0].nation is not None else None)
-                    except (IndexError, ValueError):
+                        if _a[1].lower() == 'here':
+                            _ph10b = next(x for x in _ing if x.__dict__.get('_pos_xy') is not None and x.nation is not None)
+                            _here10b = (float(_ph10b._pos_xy[0]), float(_ph10b._pos_xy[1]))
+                            _sidx = tc_nearest_scene_any(_probe_terrain_for_room(_rid), _here10b[0], _here10b[1])[0]
+                            _camp = int(_a[3], 0) if len(_a) > 3 else next(c for c in sorted(SOLDIER_CLASS_BY_CAMP) if c != int(_ph10b.nation))
+                        else:
+                            _sidx = int(_a[1], 0)
+                            _camp = int(_a[3], 0) if len(_a) > 3 else (int(_ing[0].nation) if _ing and _ing[0].nation is not None else None)
+                    except (IndexError, ValueError, TypeError, AttributeError, StopIteration):
                         _sidx = None; _rid = None; _camp = None
                     if _sidx is None or _rid is None or _camp is None or not tank_consts_ok():
-                        log('CONSOLE', 'usage: tc paradrop <scene> [n] [camp]  (needs an in-game room + tank_tables.json)')
+                        log('CONSOLE', 'usage: tc paradrop <scene>|here [n] [camp]  (needs an in-game room + tank_tables.json; here = round the first in-game pilot\'s plane)')
                     else:
                         _trn = _probe_terrain_for_room(_rid)
                         _txy = tc_scene_xy(_trn, _sidx)
@@ -9501,14 +9534,17 @@ def console_handler():
                             log('CONSOLE', f'tc paradrop: unknown scene {_sidx}')
                         else:
                             _pts = []
+                            _cx10b, _cy10b, _r10b = (_here10b[0], _here10b[1], 80.0) if _here10b else (_txy[0], _txy[1], 150.0)
                             for _i in range(max(1, min(24, _n))):
                                 _ang = 2 * math.pi * _i / max(1, min(24, _n))
-                                _px, _py = tank_clear_spot(_trn, _txy[0] + 150 * math.cos(_ang), _txy[1] + 150 * math.sin(_ang))
+                                _px, _py = tank_clear_spot(_trn, _cx10b + _r10b * math.cos(_ang), _cy10b + _r10b * math.sin(_ang))
                                 _pts.append((_px, _py, 0.0))
                             _pil = None      # v738f5: a console-spawned stick has no dropper (it used to
                                              # take the first in-game pilot, who then got its kills)
                             _sid = tc_para_announce(_rid, _camp, _sidx, _pts, by=_pil)
-                            log('CONSOLE', f'tc paradrop: stick {_sid} ({len(_pts)} x camp {_camp}) beside scene {_sidx} at {tc_grid(_txy[0], _txy[1])}')
+                            log('CONSOLE', f'tc paradrop: stick {_sid} ({len(_pts)} x camp {_camp}) '
+                                           + (f'on a ring {_r10b:.0f} m round {_ph10b.current_pilot}\'s plane at {tc_grid(_cx10b, _cy10b)}, scene {_sidx}' if _here10b
+                                              else f'beside scene {_sidx} at {tc_grid(_txy[0], _txy[1])}'))
                 elif _a[0] == 'ppt':
                     # v600f5: tc ppt <tank> <soldier> <aa> - PPT class knobs for AI kill lines
                     try:
@@ -9525,6 +9561,22 @@ def console_handler():
                         log('CONSOLE', f'tc tankahead: {TANK_LOOKAHEAD_S:.2f}s')
                     except (IndexError, ValueError):
                         log('CONSOLE', 'usage: tc tankahead <seconds 0..2>')
+                elif _a[0] in ('soldieraim', 'soldierfire'):
+                    # v968f10c: tc soldieraim local|world - the aim field in the soldier's own frame (right) or the pre-v968f10c
+                    # world direction (wrong unless the target is due north; for comparison). tc soldierfire <seconds> - how
+                    # often a firing soldier is sent to the pilots within SOLDIER_FIRE_NEAR_M (one round per update); 0 = off
+                    global SOLDIER_AIM_LOCAL, SOLDIER_FIRE_UPDATE_S
+                    try:
+                        if _a[0] == 'soldieraim' and len(_a) > 1:
+                            SOLDIER_AIM_LOCAL = (_a[1].lower() != 'world')
+                        elif _a[0] == 'soldierfire' and len(_a) > 1:
+                            SOLDIER_FIRE_UPDATE_S = max(0.0, min(8.0, float(_a[1])))
+                    except ValueError:
+                        pass
+                    log('CONSOLE', f'tc soldieraim = {"local (in the frame of the soldier, v968f10c)" if SOLDIER_AIM_LOCAL else "world (pre-v968f10c form)"}; '
+                                   f'tc soldierfire = {SOLDIER_FIRE_UPDATE_S:g} s between updates of a firing soldier to pilots within '
+                                   f'{SOLDIER_FIRE_NEAR_M:.0f} m ({"one round each" if SOLDIER_FIRE_UPDATE_S > 0 else "off - one round per 8 s keep-alive"}). '
+                                   f'`tc soldieraim local|world`, `tc soldierfire <seconds 0..8>`')
                 elif _a[0] == 'soldierahead':
                     # v885f5: tc soldierahead <seconds> - the soldier position look-ahead
                     try:
@@ -14591,6 +14643,11 @@ def _obj_numbers_in_use():
         used.update(TANKS.keys()); used.update(SOLDIERS.keys()); used.update(TRAINS.keys())
         used.update(CAR_ALIAS.keys())                                          # v968f6r: numbers clients hold for rotated cars
         used.update(CARS.keys()); used.update(SHIPS.keys())        # v968f6h: cars and ships were missing (a plane could be issued a live lorry's number)
+        for _c10e in list(CARS.values()):                          # v968f10e: what clients HOLD for a lorry, alias table or not
+            _cn10e = _c10e.get('cur_num')
+            if _cn10e is not None:
+                used.add(int(_cn10e))
+            used.update(list((_c10e.get('held') or {}).values()))
         _now_m = time.monotonic()
         for _n, _t in list(_AI_ONUM_QUARANTINE.items()):
             if _now_m - _t <= OBJ_HISTORY_GRACE_SEC:
@@ -18115,6 +18172,35 @@ CAR_ROTATE_MAX_PER_10S = 4    # v968f7d: at most this many rotation creates per 
 CAR_LETHAL_SETTLE_S  = 1.0   # v968f6s: a lethal 51 waits until this long (+RTT) after the client's create of the number it names
 CAR_ALIAS = {}            # held number -> canonical CARS key
 
+# v968f10e [A LORRY NUMBER RELEASED WHILE STILL IN USE -> !Objects[no->Number()]] (Bama 11-27 21:48:49 UTC, messages97:
+# 'Create NetCar (car4ammo). St=496, ONumber=333' = 0x014d, which his client already held as a fuel lorry -> assert
+# Network.cpp:391, run time error; live v968f9y). The chain, from run_20261123_002445:
+#   21:43:42.700  fuel lorry 0x0106 crosses into cell (-2,-7): rotated to the fresh number 0x014d on ONE client, _SilverFox_
+#   21:43:43.755  _SilverFox_ leaves to the lobby - his 'held' entry goes
+#   21:43:46.3    the rotation's tidy (overlap + 3 s) finds nobody holding 0x014d: alias dropped, number into the 300 s
+#                 quarantine - but 0x014d is still the lorry's cur_num for that cell
+#   21:44:03.704  Bama comes into range: rotated to cur_num = 0x014d (reused, so no new alias); 21:45:23 _Skyyr_ too;
+#   21:46:55.87   Bama again after a respawn (car_recreate_for, cur_num)        -> his client: object 333 = car4fuel
+#   21:48:46.3    the quarantine ends: 0x014d is in no table the allocator looks at
+#   21:48:49.182  ammo lorry 0x0104 crosses into the cell 218 m from Bama: next_obj_number(low) = 0x014d -> create on
+#                 a client that holds 0x014d -> assert 0.8 s later. (Hits on 0x014d were not resolved to 0x0106 in between.)
+# Three locks on the same door: (1) the tidy never releases the cur_num; (2) every number given to a client for a
+# lorry is (re)registered here - alias back, quarantine off; (3) the allocator reserves every lorry's cur_num and
+# every number in any 'held' table whatever the alias table says.
+def _car_number_given(onum, num):
+    try:
+        num = int(num)
+        if num != onum:
+            if CAR_ALIAS.get(num) != onum:
+                if num in _AI_ONUM_QUARANTINE or num not in CAR_ALIAS:
+                    log('CAR', f'car 0x{onum:04x}: number 0x{num:04x} given to a client was no longer registered for it '
+                               f'({"in the released-number quarantine" if num in _AI_ONUM_QUARANTINE else "not in the alias table"}) '
+                               f'-> registered again [v968f10e]')
+                CAR_ALIAS[num] = onum
+            _AI_ONUM_QUARANTINE.pop(num, None)
+    except Exception:
+        pass
+
 def _car_num_for(c, addr, onum):
     """The number this client holds for car `onum` (the canonical one until a rotation)."""
     try:
@@ -18492,6 +18578,7 @@ def car_recreate_for(s, reason='', near_xy=None, at_confirm=False):
         body = bytes([0x02]) + _ensure_ai_client_on(s) + build_car_record(AI_CLIENT_ST, _num, c['camp'], c['class'])
         c['peers'].add(addr)
         c.setdefault('held', {})[addr] = _num
+        _car_number_given(on, _num)                                            # v968f10e
         c.setdefault('held_at', {})[addr] = time.time()                        # v968f6s
         _car_note_created(c, addr)                                             # v968f6g
         _submit_send(send_rel, s, build_msg13(body), f'<- CreateObject 2 CAR 0x{on:04x}{"/0x%04x" % _num if _num != on else ""} (re-create {reason})', to=3.0)
@@ -19008,6 +19095,7 @@ def car_cell_check(onum, c, now):
             body = bytes([0x02]) + _ensure_ai_client_on(p) + build_car_record(AI_CLIENT_ST, _cur, c['camp'], c['class'])
             _submit_send(send_rel, p, build_msg13(body), f'<- CAR 0x{onum:04x} rotated to 0x{_cur:04x} in cell {here} for {p.current_pilot} ({_dist:.0f} m)', to=3.0)
             held[p.addr] = _cur
+            _car_number_given(onum, _cur)                                      # v968f10e
             c.setdefault('held_at', {})[p.addr] = time.time()                  # v968f6s
             p.__dict__.setdefault('_rot_hist', []).append(now)                 # v968f7d
             cells[p.addr] = here
@@ -19027,7 +19115,9 @@ def car_cell_check(onum, c, now):
             _c2 = CARS.get(_on)
             if _c2 is None:
                 return
-            _live = set(_c2.get('held', {}).values()) | {_on}
+            # v968f10e: the number of the cell the lorry is IN stays reserved even when nobody holds it at this moment -
+            # the next client filed in that cell is created with it (see _car_number_given)
+            _live = set(_c2.get('held', {}).values()) | {_on, int(_c2.get('cur_num', _on))}
             for _k in [k for k, v in CAR_ALIAS.items() if v == _on and k not in _live]:
                 CAR_ALIAS.pop(_k, None); ai_onum_released(_k)                  # nobody holds it any more
         threading.Timer(CAR_ROTATE_OVERLAP_S + 3.0, _tidy).start()
@@ -25701,6 +25791,22 @@ def build_soldier_record(st, onumber, nation, class_id, group_id=0):
     struct.pack_into('<H', rec, SOLDIER_HEADER_SIZE + 2, onumber & 0xffff)
     return bytes(rec)
 
+SOLDIER_AIM_LOCAL = True      # v968f10c; console: tc soldieraim local|world
+SOLDIER_AIM_MAX   = 32759     # of 32760: the largest (A, B) length sent
+# v968f10c [ONE ROUND PER UPDATE]: flag 0x04 does not switch the soldier's gun on - client FUN_005ba950(1) arms the trigger
+# ONCE (gun state bit 0x40), the gun tick (FUN_005bba30 -> FUN_005baca0) fires one round when the weapon's interval is
+# up and clears it again. A standing soldier was sent every SOLDIER_IDLE_S = 8 s (v790f5 / v791f5, to save traffic), so a
+# 'firing' soldier fired one round every eight seconds. A firing soldier is now sent every SOLDIER_FIRE_UPDATE_S to
+# the pilots within SOLDIER_FIRE_NEAR_M (who can see it); everybody else keeps the 8 s keep-alive.
+SOLDIER_FIRE_UPDATE_S = 1.0   # console: tc soldierfire <seconds>   (0 = off: the 8 s keep-alive only, as before)
+SOLDIER_FIRE_NEAR_M   = 2000.0
+
+def _soldier_send_gap(sd):
+    """Seconds between two updates of a standing soldier, as the walking tick should ask for them."""
+    if SOLDIER_FIRE_UPDATE_S > 0 and (sd.get('flags', 0) & 0x04):
+        return min(TANK_IDLE_S, SOLDIER_FIRE_UPDATE_S)
+    return TANK_IDLE_S
+
 def pack_soldier_state(x, y, z=0.0, fwd=(1.0, 0.0, 0.0), flags=0, state=0, throttle=0.0, turn=0.0,
                        rate1=0, rate2=0, aim=None):
     body = _s24(x / TANK_POS_XY_SCALE) + _s24(y / TANK_POS_XY_SCALE)
@@ -25718,10 +25824,40 @@ def pack_soldier_state(x, y, z=0.0, fwd=(1.0, 0.0, 0.0), flags=0, state=0, throt
                    max(0, min(255, int(round(0x7f + turn * 125.0))))])
     # v599f5: aim = (A, B, +-sqrt(1-A^2-B^2)) from the last two s16 fields (x1/32760); zeros = straight
     # UP (the 'firing at the sky'). Default: along the hull, level.
-    ax_, ay_ = (aim if aim is not None else (fx / n, fy / n))
-    an = math.hypot(ax_, ay_) or 1.0
-    ax_, ay_ = ax_ / an * 0.999, ay_ / an * 0.999
-    body += struct.pack('<hhhhh', int(state), _s16c(rate1), _s16c(rate2), _s16c(ax_ * 32760), _s16c(ay_ * 32760))
+    # v968f10c [THE AIM IS IN THE SOLDIER'S OWN FRAME] (Alon 11-28 12:45, local test: 'the troops aren't really engaging
+    # the AA, they aren't aiming or really firing at anything'). Client FUN_0068ebc0 hands (A, B, C) to the soldier's
+    # gun (FUN_005bab40); the gun turns it into a world direction through its OWNER's matrix (FUN_005bac30 -> owner
+    # vtable +0xc = 0x68bda0 = Object3D matrix x vector; the mount matrix is the identity), and that matrix is built
+    # from the forward vector of the same update with FUN_00417da0(up, forward): local Y = forward, local X =
+    # forward x up = (fy, -fx), local Z = up. So   world aim = A * right + B * forward + C * up.
+    # Since v599f5 the server sent the WORLD direction to the target as (A, B) AND turned the body to the target:
+    # the gun then points at twice the bearing minus 90 degrees - right only for a target due north, 90 degrees off
+    # for one due east, opposite for one due south. Now (A, B) is the target direction expressed in the body's frame
+    # (0, 1 when he faces it). `tc soldieraim world` sends the old form for comparison.
+    # C: the old 0.999 factor made C = 0.045 = 2.6 degrees up - 3 m over the target at 70 m. A^2 + B^2 is now kept
+    # at (32759/32760)^2: C = 0.0078 = 0.45 degrees (0.5 m up at 70 m), and never above 1 (the client's root of a
+    # negative number is garbage).
+    if SOLDIER_AIM_LOCAL:
+        _hn = math.hypot(fx, fy)
+        _hx, _hy = ((fx / _hn, fy / _hn) if _hn > 1e-6 else (1.0, 0.0))
+        if aim is None:
+            _la, _lb = 0.0, 1.0
+        else:
+            _an = math.hypot(aim[0], aim[1]) or 1.0
+            _wx, _wy = aim[0] / _an, aim[1] / _an
+            _la = _wx * _hy - _wy * _hx
+            _lb = _wx * _hx + _wy * _hy
+        _ia, _ib = _s16c(_la * SOLDIER_AIM_MAX), _s16c(_lb * SOLDIER_AIM_MAX)
+        while _ia * _ia + _ib * _ib > SOLDIER_AIM_MAX * SOLDIER_AIM_MAX:
+            if abs(_ia) >= abs(_ib):
+                _ia -= (1 if _ia > 0 else -1)
+            else:
+                _ib -= (1 if _ib > 0 else -1)
+    else:
+        ax_, ay_ = (aim if aim is not None else (fx / n, fy / n))
+        an = math.hypot(ax_, ay_) or 1.0
+        _ia, _ib = _s16c(ax_ / an * 0.999 * 32760), _s16c(ay_ / an * 0.999 * 32760)
+    body += struct.pack('<hhhhh', int(state), _s16c(rate1), _s16c(rate2), _ia, _ib)
     assert len(body) == SOLDIER_UPDATE_SIZE, len(body)
     return body
 
@@ -26252,16 +26388,29 @@ def soldier_broadcast_state(onum):
             return dot < math.cos(math.radians(SOLDIER_AIM_CHANGE_DEG))
         except Exception:
             return True
+    # v968f10c: a FIRING soldier goes out every SOLDIER_FIRE_UPDATE_S to the pilots near enough to see it (each update
+    # = one round on their screen); the full send to everybody keeps the 8 s cadence
+    _near_only = False
     if not _mv and not _aim_changed(sd.get('_aim_sent'), sd.get('_aim')) \
-            and (_now - sd.get('last_sent', 0.0)) < SOLDIER_IDLE_S:
-        return 0
+            and (_now - sd.get('_last_full', 0.0)) < SOLDIER_IDLE_S:
+        if SOLDIER_FIRE_UPDATE_S > 0 and (sd.get('flags', 0) & 0x04) \
+                and (_now - sd.get('last_sent', 0.0)) >= SOLDIER_FIRE_UPDATE_S:
+            _near_only = True
+        else:
+            return 0
     sd['_aim_sent'] = sd.get('_aim')
     for p in get_sessions_in_room(sd['room']):
+        if _near_only:
+            _pp = p.__dict__.get('_pos_xy')
+            if _pp is None or math.hypot(_pp[0] - sd['pos'][0], _pp[1] - sd['pos'][1]) > SOLDIER_FIRE_NEAR_M:
+                continue
         if getattr(p, 'addr', None) in sd['peers'] and _hold.get(p.addr, 0.0) <= _now \
                 and _ai_peer_send_ok(sd, p, sd['pos'][0], sd['pos'][1], _now, kind='soldier', onum=onum) \
                 and _send_unrel_frame_to(p, onum, pl):
             n += 1
     sd['last_sent'] = time.time()
+    if not _near_only:
+        sd['_last_full'] = sd['last_sent']
     return n
 
 SOLDIER_IDLE_S = 8.0     # v790f5: keep-alive cadence for a standing soldier (client cull is ~28 s of silence)
@@ -26440,6 +26589,69 @@ def tc_para_landed(s, onum, ent):
     evs_on_troops(rid, s, f'at {tc_grid(pos[0], pos[1])}')                           # v958f5
     log('PARA', f'{s.current_pilot}: paratroop landed at {tc_grid(pos[0], pos[1])} - stick {st["id"]} now {st["n"]} '
                 f'({st["purpose"]} scene {st["target"]})')
+
+# v968f10a [ONLY A CHUTE THAT LANDED BECOMES A SOLDIER] (Bama 11-24 16:11, messages83: 'Dropped troops on ge bbb, 2 troops
+# instantly appeared on the ground alive rest dropped normally'; Meno 11-22 23:47, messages45). The transport's client ends
+# every troop chute with an exit code in the high nibble of the delete's exit byte (MissExitCode):
+#     2 = landed            ('ExitEvent(1190) MissExitCode=2', exit 0x20, 10-166 s after the jump)
+#     1 = hit the ground    ('ExitEvent(1185) MissExitCode=1', exit 0x10) - the trooper fell all the way: the same
+#         time for every one of a drop (Bama 9.2 s and 9.2 s, Meno 13.9 s and 13.9 s; a canopy took 35 / 68 s from
+#         there), i.e. a parachute that never opened - and in a drop from too low it is EVERY trooper (3-7 s).
+#    10 = the pilot left with the chute still in the air, 5 = shot.
+# The server called tc_para_landed for all of them: 287 of the 2064 troop chutes of 11-19..11-28 (14%) ended with
+# code 1 and 277 of those became a live soldier on the spot where the man hit the ground - two 'instantly on the
+# ground alive' in Bama's drop, and whole sticks from tree-top drops that no canopy could have survived.
+PARA_LANDED_ONLY = True     # console: chute lost on|off   (off = every removed troop chute makes a soldier, as before)
+PARA_LOST_NOTE   = True     # console: chute lostnote on|off - one private AI line to the dropper per drop
+PARA_LOST_NOTE_S = 6.0
+_PARA_LOST_WHY = {1: 'hit the ground - parachute did not open / dropped too low', 5: 'shot under his parachute',
+                  6: 'destroyed in the air', 8: 'destroyed in the air', 10: 'the pilot left the flight with him still in the air'}
+
+def _para_lost_note(s, run):
+    try:
+        if s.__dict__.get('_para_lost_run') is not run:
+            return
+        _left = PARA_LOST_NOTE_S - (time.time() - run['last'])
+        if _left > 0.3:
+            threading.Timer(_left + 0.2, _para_lost_note, args=(s, run)).start()
+            return
+        s.__dict__['_para_lost_run'] = None
+        n = int(run['n'])
+        log('PARA', f'{s.current_pilot}: {n} paratrooper(s) of this drop did not land (exit codes {sorted(run["mec"])}) -> no soldier for them'
+                    + ('' if PARA_LOST_NOTE else ' (no line to the pilot: chute lostnote off)'))
+        if PARA_LOST_NOTE and n > 0 and getattr(s, 'entered_game', False) and s.current_room == run['room']:
+            _why = ' (parachute failed or dropped too low)' if run['mec'] == {1} else ''
+            tc_say(run['room'], f'{n} of your paratroopers did not survive the drop{_why}' if n > 1
+                   else f'1 of your paratroopers did not survive the drop{_why}', to=s)
+    except Exception:
+        logx('PARA', 'lost-paratrooper note failed')
+
+def tc_para_lost(s, onum, ent, exitc):
+    """v968f10a: a chute from a TRANSPORT was removed WITHOUT landing (MissExitCode != 2). A trooper is debited
+    from the plane like a landed one, but no soldier is created; aircrew and cargo chutes are only logged."""
+    if not PARATROOPS or ent is None:
+        return
+    if not is_transport_plane(getattr(s, 'plane_type', None)):
+        return
+    mec = (int(exitc) >> 4) & 0xf
+    why = _PARA_LOST_WHY.get(mec, f'exit code {mec}')
+    if ent.get('crew'):
+        log('PARA', f'{s.current_pilot}: chute 0x{onum:04x} gone (exit=0x{exitc:02x}: {why}) - aircrew from the bail-out, not a paratrooper')
+        return
+    if int(s.__dict__.get('_troops_aboard', 0) or 0) <= 0:
+        log('PARA', f'{s.current_pilot}: chute 0x{onum:04x} gone (exit=0x{exitc:02x}: {why}) with no troops aboard -> a cargo chute that '
+                    f'did not land; the delivery is whatever his msg 105 reports')
+        return
+    s._troops_aboard = int(s._troops_aboard) - 1
+    pos = ent.get('pos')
+    log('PARA', f'{s.current_pilot}: paratrooper 0x{onum:04x} LOST{" at " + tc_grid(pos[0], pos[1]) if pos else ""} - {why} '
+                f'(exit=0x{exitc:02x}) -> no soldier (troops still aboard: {int(s._troops_aboard)}) [v968f10a]')
+    now = time.time()
+    run = s.__dict__.get('_para_lost_run')
+    if run is None:
+        run = s.__dict__['_para_lost_run'] = {'n': 0, 'last': now, 'mec': set(), 'room': s.current_room}
+        threading.Timer(PARA_LOST_NOTE_S + 0.2, _para_lost_note, args=(s, run)).start()
+    run['n'] += 1; run['last'] = now; run['mec'].add(mec)
 
 def tc_para_stick_close(s, st):
     """The stick window closed: announce it (msg 112 for AI clients + the AI line)."""
@@ -26705,7 +26917,7 @@ def _sticks_tick(dt=1.0):
         st['objs'] = objs
         if st['target'] < 0:
             for o in objs:
-                if now - SOLDIERS[o].get('last_sent', 0.0) >= TANK_IDLE_S:
+                if now - SOLDIERS[o].get('last_sent', 0.0) >= _soldier_send_gap(SOLDIERS[o]):   # v968f10c
                     soldier_broadcast_state(o)
             continue
         terrain = _probe_terrain_for_room(st['room'])
@@ -26719,7 +26931,7 @@ def _sticks_tick(dt=1.0):
             if sd.get('firing'):
                 sd['moving'] = False                      # v594f5: stand while shooting
                 sd['_stuck_since'] = now                  # v939f5: standing to shoot is not being stuck
-                if now - sd.get('last_sent', 0.0) >= TANK_IDLE_S:
+                if now - sd.get('last_sent', 0.0) >= _soldier_send_gap(sd):       # v968f10c: a round per update
                     soldier_broadcast_state(o)
                 arrived += 1
                 continue
@@ -26776,6 +26988,138 @@ def tc_sticks_at_scene(rid, sidx, camp):
             n += st['n']
     return n
 
+# --- v968f10b [TROOPS FIRE ON PARKED ENEMY PLANES] (Taurus 11-22 00:21, messages77: 'troops were dropped on the airfield I was
+# on .. under 2-300 ft. They did not attack my plane on the ground .. I recall they used to shoot at anyone sitting in
+# their planes on the ground'; Alon 11-28 'I like the idea'). A stick's target list was enemy soldiers -> the scene's
+# defences -> soft objects (v591f5 / v736f5 / v746f5); a plane was never on it. Now a soldier within his gun range
+# (SOLDIER_GUN_RANGE) of an ENEMY plane that stands still on the ground turns to it and fires: flags 0x04 (the fire
+# input of the client's soldier) with the aim on the plane. STEP ONE ONLY: whatever the plane suffers is what the
+# pilot's own client makes of that fire, as it does for AA / Flak cars (v965f5g) - the server applies no damage.
+#   order: enemy soldiers first (unchanged); a parked plane ranks with the scene's defences - of a plane and a live
+#          defence both within his gun range the man shoots the nearer; soft objects come after both.
+#   which planes: stationary only (the resupply code's own ground-stop judgement) - not taxiing, not on a canopy.
+#   garrison sticks (dropped on their own scene) and sticks without a scene have nothing else to shoot: they fire
+#          on a parked enemy plane too.
+# v968f10d: ON by default (Alon 11-28 13:15, local test of v968f10c: 'troops now attack correctly. also aircraft ..
+# please have the troop attack behavior on by default'). The step-one question is answered: with the aim in the
+# soldier's frame and a round a second (v968f10c) the pilot's own client books the hits - messages43.log 11:09:02
+# 'USA soldier sliced your engine' .. 53 hit lines .. 11:10:26 'USA soldier has destroyed You'. No server-side
+# damage is needed. The server sees such a loss as exit MEC 5 with hunter 0xffff = 'no creditable shooter'.
+SOLDIERS_VS_PARKED_PLANES = True       # console: tc troopsplanes on|off
+SOLDIER_PLANE_FRESH_S = 5.0            # the pilot's last own position must be this fresh
+_PARKED_PLANES_CACHE = {'at': 0.0, 'rooms': {}}
+
+def tc_parked_planes(rid, now):
+    """Pilots of this room sitting in a plane that stands still on the ground: [(session, x, y, camp)]. One judgement a
+    second per room (the 1 Hz engagement tick asks once per stick)."""
+    c = _PARKED_PLANES_CACHE
+    if now - c['at'] > 0.9 or now < c['at']:
+        c['at'] = now; c['rooms'] = {}
+    if rid in c['rooms']:
+        return c['rooms'][rid]
+    out = []
+    for p in get_sessions_in_room(rid):
+        try:
+            if not getattr(p, 'entered_game', False) or not getattr(p, 'flying', False):
+                continue
+            if getattr(p, 'nation', None) is None or getattr(p, 'my_obj_number', None) is None:
+                continue
+            if getattr(p, 'para_obj_number', None) is not None or getattr(p, '_left_world', False):
+                continue
+            d = p.__dict__
+            xy = d.get('_pos_xy')
+            if xy is None or now - float(d.get('_pos_at') or 0.0) > SOLDIER_PLANE_FRESH_S or d.get('_pos_obj') != p.my_obj_number:
+                continue
+            if not ground_stop_eligible(p, now)[0]:
+                continue
+            out.append((p, float(xy[0]), float(xy[1]), int(p.nation)))
+        except Exception:
+            continue
+    c['rooms'][rid] = out
+    return out
+
+def _soldier_plane_in_range(sd, camp, planes):
+    """The nearest parked ENEMY plane within this soldier's gun range: (dist, session, x, y) or None."""
+    best = None
+    for (p, x, y, pc) in planes:
+        if pc == camp:
+            continue
+        d = math.hypot(x - sd['pos'][0], y - sd['pos'][1])
+        if d <= SOLDIER_GUN_RANGE and (best is None or d < best[0]):
+            best = (d, p, x, y)
+    return best
+
+def _soldier_fire_at_plane(o, sd, tgt):
+    d, p, x, y = tgt
+    was = sd.get('_plane_tgt')
+    sd['_aim'] = (x - sd['pos'][0], y - sd['pos'][1])
+    if d > 0.5:
+        sd['fwd'] = (sd['_aim'][0], sd['_aim'][1], 0.0)
+    sd['flags'] = sd.get('flags', 0) | 0x04; sd['firing'] = True; sd['moving'] = False
+    sd['_plane_tgt'] = getattr(p, 'addr', None)
+    sd['_plane_d'] = d
+    if was != sd['_plane_tgt']:
+        sd['last_sent'] = 0.0; sd['_last_full'] = 0.0; sd['_aim_sent'] = None   # the turn and the fire flag go out now, to everybody
+        try:
+            soldier_broadcast_state(o)
+        except Exception:
+            pass
+
+def _soldier_plane_release(o, sd, clear=True):
+    """The man no longer has a plane to shoot. clear=True also drops the fire flag / aim (callers that set their own
+    target right after pass False)."""
+    if sd.get('_plane_tgt') is None:
+        return False
+    sd['_plane_tgt'] = None
+    if clear:
+        sd['flags'] = sd.get('flags', 0) & ~0x04; sd['firing'] = False; sd['_aim'] = None
+        sd['last_sent'] = 0.0; sd['_last_full'] = 0.0
+        try:
+            soldier_broadcast_state(o)
+        except Exception:
+            pass
+    return True
+
+def _tc_stick_vs_planes(sid, st, now):
+    """A stick with nothing on its own list (garrison, no scene, target list empty): every man with a parked enemy plane
+    in range fires on it, every other man who was firing on one stops."""
+    objs = [o for o in (st.get('objs') or []) if o in SOLDIERS and not SOLDIERS[o].get('dead')]
+    planes = tc_parked_planes(st['room'], now) if SOLDIERS_VS_PARKED_PLANES else []
+    for o in objs:
+        sd = SOLDIERS[o]
+        pt = _soldier_plane_in_range(sd, st['camp'], planes) if planes else None
+        if pt is not None:
+            _soldier_fire_at_plane(o, sd, pt)
+        else:
+            _soldier_plane_release(o, sd)
+
+def _tc_stick_plane_log(sid, st, now):
+    """PARA lines for the test: who a stick fires on, from last tick's state - at the start, every 30 s, and at the end."""
+    cur = {}
+    for o in (st.get('objs') or []):
+        sd = SOLDIERS.get(o)
+        if sd is not None and not sd.get('dead') and sd.get('_plane_tgt') is not None:
+            e = cur.setdefault(sd['_plane_tgt'], [0, 1e9])
+            e[0] += 1; e[1] = min(e[1], float(sd.get('_plane_d') or 0.0))
+    prev = st.get('_plane_fire') or {}
+    if not cur and not prev:
+        return
+    names = {getattr(p, 'addr', None): p for p in get_sessions_in_room(st['room'])}
+    for addr, (n, dmin) in cur.items():
+        if addr not in prev or now - prev[addr] >= 30.0:
+            prev[addr] = now
+            pp = names.get(addr); xy = (pp.__dict__.get('_pos_xy') if pp is not None else None)
+            log('PARA', f'stick {sid} ({tc_camp_tag(st["camp"])}, {st.get("purpose")}): {n} soldier(s) FIRING on '
+                        f'{getattr(pp, "current_pilot", "?")}\'s parked plane'
+                        f'{" at " + tc_grid(xy[0], xy[1]) if xy else ""}, nearest {dmin:.0f} m (gun range {SOLDIER_GUN_RANGE:.0f} m) '
+                        f'- the hits are booked by his own client [v968f10b/10d]')
+    for addr in [a for a in prev if a not in cur]:
+        prev.pop(addr, None)
+        pp = names.get(addr)
+        log('PARA', f'stick {sid}: no longer firing on {getattr(pp, "current_pilot", "a pilot who left")}\'s plane '
+                    f'(it moved, left their gun range, another target took over, or the men are gone)')
+    st['_plane_fire'] = prev
+
 def _tc_para_capture_tick():
     """v588f5/v591f5: attacking sticks at a hostile scene shoot its SOFT objects (never past
     SOLDIER_DAMAGE_CAP); the scene flips when damage >= capture% with >= PARA_CAPTURE_MIN
@@ -26790,9 +27134,18 @@ def _tc_para_capture_tick():
     (_soldier_goal walks on _tgt_obj), so out-of-range men would not have closed in anyway."""
     now = time.time()
     for sid, st in list(STICKS.items()):
+        try:
+            _tc_stick_plane_log(sid, st, now)                # v968f10b
+        except Exception:
+            logx('PARA', 'troops-vs-planes log failed')
         if st['target'] < 0 or st.get('purpose') != 'attack':
+            try:
+                _tc_stick_vs_planes(sid, st, now)            # v968f10b: garrison / no scene - a parked enemy plane is all they shoot
+            except Exception:
+                logx('PARA', 'troops-vs-planes (garrison) failed')
             continue
         rid, sidx, camp = st['room'], st['target'], st['camp']
+        _planes10b = tc_parked_planes(rid, now) if SOLDIERS_VS_PARKED_PLANES else []
         terrain = _probe_terrain_for_room(rid)
         if scene_camp(terrain, sidx) == camp:
             st['purpose'] = 'defend'                        # captured meanwhile -> garrison
@@ -26849,6 +27202,7 @@ def _tc_para_capture_tick():
                     sd = SOLDIERS.get(o)
                     if sd is None or sd.get('dead'):
                         continue
+                    sd['_plane_tgt'] = None                   # v968f10b: enemy soldiers come before a parked plane
                     _cd = [(x, SOLDIERS[x]['pos']) for x in _ds2 if x in SOLDIERS and not SOLDIERS[x].get('dead')]
                     if not _cd:
                         break
@@ -26889,9 +27243,24 @@ def _tc_para_capture_tick():
             if not soft:
                 for o in objs:
                     SOLDIERS[o]['flags'] &= ~0x04; SOLDIERS[o]['firing'] = False; SOLDIERS[o]['_tgt_obj'] = None; SOLDIERS[o]['_aim'] = None
+                for o in objs:                                # v968f10b: nothing of the scene left to shoot - a parked plane still is
+                    _pt10b = _soldier_plane_in_range(SOLDIERS[o], camp, _planes10b) if _planes10b else None
+                    if _pt10b is not None:
+                        _soldier_fire_at_plane(o, SOLDIERS[o], _pt10b)
+                    else:
+                        _soldier_plane_release(o, SOLDIERS[o])
             per_soldier = st['n'] / max(1, len(objs))
             for o in (objs if soft else []):
                 sd = SOLDIERS[o]
+                # v968f10b: a parked enemy plane in gun range ranks with the defences - the nearer of the two within his
+                # gun range is the one he shoots (a defence he is still walking to does not keep him off the plane)
+                _pt10b = _soldier_plane_in_range(sd, camp, _planes10b) if _planes10b else None
+                if _pt10b is not None:
+                    _dd10b = min((math.hypot(e[2] - sd['pos'][0], e[3] - sd['pos'][1]) for e in _defs_t), default=None)
+                    if _dd10b is None or _dd10b > SOLDIER_GUN_RANGE or _pt10b[0] < _dd10b:
+                        _soldier_fire_at_plane(o, sd, _pt10b)
+                        continue
+                _soldier_plane_release(o, sd, clear=False)    # back to the scene's own targets (flags are set just below)
                 # v594f5: each soldier keeps an assigned soft target and closes on it (the walk
                 # goal); it fires once within gun range
                 tgt = sd.get('_tgt_obj')
@@ -27686,6 +28055,7 @@ def _chute_keepalive_loop():
                         crew.pop(onum, None)
                         (s.__dict__.get('_para_created_peers') or {}).pop(onum, None)
                         (s.__dict__.get('_para_created_at') or {}).pop(onum, None)       # v942f5
+                        _crew_para_gone_note(s, onum)                                    # v968f10a
                         _pdo = build_delete_object_3(onumber=onum, client_number=None)
                         for p in get_sessions_in_room(s.current_room):
                             if p is not s:
@@ -35038,6 +35408,113 @@ def _cancel_pending_death(s, why=''):
         s._pending_death = None
         log('DEATH', f'{s.current_pilot} pending death CANCELLED {why}'.rstrip())
 
+CREW_PARA_GONE_S = 300.0     # v968f10a: how long a retired chute number is still read as 'his own' (entry with an exit byte)
+
+def _crew_para_gone_note(s, onum):
+    try:
+        _g = s.__dict__.setdefault('_crew_para_gone', {})
+        _now = time.time()
+        if len(_g) > 64:
+            for _k in [k for k, v in _g.items() if _now - v > CREW_PARA_GONE_S]:
+                _g.pop(_k, None)
+        _g[onum] = _now
+    except Exception:
+        pass
+
+def _crew_chute_removed(s, onum, exitc, more=0):
+    """One crew / troop / cargo chute of this pilot named in his msg 3: relay the delete, forget it, and - v968f10a -
+    make a soldier only if the exit code says it LANDED (see tc_para_lost). `more` = its place in a multi-entry msg 3."""
+    # v555f5: a CREW chute came down - relay a bare delete so peers drop it, forget it.
+    # v801f5: the transport's client creates its chutes in PAIRS and deletes the second of
+    # each pair ~300 ms later (online 13:20:52-57: 20 creates, 10 deletes at +0.3 s). The
+    # create had just gone to the peers through the send pool; a delete racing it can land
+    # FIRST, and a create that arrives after its delete is a canopy nobody removes - hanging
+    # in the air, silence-culled 27 s later, back at the next spawn ('troops warping up and
+    # down'). A delete of a chute younger than CREW_CHUTE_DELETE_SETTLE_S is held that long.
+    _pdc = build_delete_object_3(onumber=onum, client_number=None)
+    _crew_ent_l = s.crew_para_objs.pop(onum, None)
+    (s.__dict__.get('_para_created_peers') or {}).pop(onum, None)
+    (s.__dict__.get('_para_created_at') or {}).pop(onum, None)                 # v942f5
+    _crew_para_gone_note(s, onum)
+    _age_c = time.time() - float((_crew_ent_l or {}).get('at') or 0.0)
+    _delay_c = (max(0.0, CREW_CHUTE_DELETE_SETTLE_S - _age_c) if (_crew_ent_l and CHUTE_DRIVE_ENABLED) else 0.0)
+
+    def _relay_crew_delete(_s=s, _pkt=_pdc, _on=onum, _room=s.current_room, _d=_delay_c):
+        if _d > 0:
+            time.sleep(_d)
+        for _peerc in get_sessions_in_room(_room):
+            if _peerc is not _s:
+                _submit_send(send_rel, _peerc, _pkt,
+                             f'<- delete CREW PARACHUTER 0x{_on:04x} ({_s.current_pilot})', to=3.0)
+    threading.Thread(target=_relay_crew_delete, daemon=True).start()
+    log('PARA', f'{s.current_pilot} crew chute 0x{onum:04x} removed (exit=0x{exitc:02x}, age {_age_c:.1f}s) '
+                f'-> delete to peers{" in %.1fs" % _delay_c if _delay_c > 0 else ""}, no pilot fate involved [v555f5/v801f5]'
+                + (f' [entry {more} of one msg 3, v968f10a]' if more else ''))
+    try:
+        if ((int(exitc) >> 4) & 0xf) == 2 or not PARA_LANDED_ONLY:
+            tc_para_landed(s, onum, _crew_ent_l)          # v588f5: paratroop?
+        else:
+            tc_para_lost(s, onum, _crew_ent_l, exitc)     # v968f10a: it did not land
+    except Exception:
+        logx('PARA', 'paratroop landing hook failed')
+
+def _msg3_rest_after_chute(s, stored):
+    """v968f10a [SEVERAL CHUTES IN ONE MSG 3] (Meno 11-22 23:48:07, messages45: 'ExitEvent(1188) .. (1184) .. (1186)' then ONE
+    'out 3'10' = [03][a4 04 20][a0 04 20][a2 04 20]). The client's delete notify is a LIST: an entry for one of his OWN
+    objects is [number u16][exit u8][tail by the exit's low nibble - EXIT_EEC_ENTRY_SIZE], an entry for anybody else's
+    object (AI unit, peer plane) is the bare number. The handler read only the first entry: of five troopers landing
+    within half a second two went missing - stick 4 = '(3) landed', and the two unread chutes were deleted on the
+    peers 40 s later as orphans ('owner silent 44s and never deleted it'; 139 such orphans 11-19..11-28).
+    Called after the FIRST entry (a crew chute) has been dealt with. Every further chute of his goes through
+    _crew_chute_removed; bare numbers go to _ai_cull_list (AI units / peer planes - what a cull list does); and if an
+    entry for his own plane or bail canopy follows, the message is returned rebuilt with THAT entry first, for the
+    caller to carry on with exactly as if it had come alone. Returns None when nothing is left for the caller."""
+    body = bytes(stored)
+    if len(body) < 8 or body[4] != 0x03:
+        return None
+    i = 5 + (EXIT_EEC_ENTRY_SIZE.get(body[7] & 0xf) or 3)
+    if i >= len(body):
+        return None
+    crew = s.__dict__.get('crew_para_objs') or {}
+    gone = s.__dict__.get('_crew_para_gone') or {}
+    own = {o for o in (getattr(s, 'my_obj_number', None), getattr(s, 'para_obj_number', None),
+                       getattr(s, 'bailed_plane_obj', None)) if o is not None}
+    now = time.time()
+    ids = []; n_ch = 0; n_old = 0; k = 1
+    while i + 2 <= len(body):
+        onum = struct.unpack_from('<H', body, i)[0]
+        _ai = car_resolve(onum)
+        k += 1
+        if onum in crew and i + 3 <= len(body):
+            _ex = body[i + 2]
+            _crew_chute_removed(s, onum, _ex, more=k)
+            n_ch += 1
+            i += EXIT_EEC_ENTRY_SIZE.get(_ex & 0xf) or 3
+        elif onum in own and i + 3 <= len(body):
+            if ids:
+                _ai_cull_list(s, ids)
+            _new = bytearray(body[:5] + body[i:])
+            _sz = len(_new) - 4
+            _new[0] = (_sz >> 4) & 0xff
+            _new[1] = ((_sz & 0xf) << 4) | (_new[1] & 0x0f)
+            log('PARA', f'{s.current_pilot}: msg 3 of {len(body) - 4}B - {n_ch} more chute(s) behind the first, then an entry for his own '
+                        f'object 0x{onum:04x} (exit=0x{body[i + 2]:02x}) -> handled next as a delete of its own [v968f10a]')
+            return bytes(_new)
+        elif (_ai in TANKS or _ai in SOLDIERS or _ai in TRAINS or _ai in CARS or _ai in SHIPS):
+            ids.append(onum); i += 2
+        elif onum in gone and now - gone[onum] < CREW_PARA_GONE_S and i + 3 <= len(body):
+            n_old += 1                                   # a chute of his the server had already retired: an own entry all the same
+            i += EXIT_EEC_ENTRY_SIZE.get(body[i + 2] & 0xf) or 3
+        else:
+            ids.append(onum); i += 2
+    if ids:
+        _ai_cull_list(s, ids)
+    log('PARA', f'{s.current_pilot}: msg 3 of {len(body) - 4}B listed {n_ch} more chute(s) behind the first'
+                + (f', {n_old} already retired by the server' if n_old else '')
+                + (f', {len(ids)} other object number(s) {["0x%04x" % x for x in ids[:8]]} -> cull list' if ids else '')
+                + (f', {len(body) - i} byte(s) left over' if i < len(body) else '') + ' [v968f10a]')
+    return None
+
 def _ingame_own_object_removed(s, tb, stored):
     """Shared handler for a msg-3 (sub 0x03) that removes the player's OWN plane while in the
     arena. It arrives BOTH as a direct tb=0x42/0x52/0x32 message AND wrapped in an outer type=0x06
@@ -35090,29 +35567,20 @@ def _ingame_own_object_removed(s, tb, stored):
             # FIRST, and a create that arrives after its delete is a canopy nobody removes - hanging
             # in the air, silence-culled 27 s later, back at the next spawn ('troops warping up and
             # down'). A delete of a chute younger than CREW_CHUTE_DELETE_SETTLE_S is held that long.
+            # v968f10a: the work for ONE chute now lives in _crew_chute_removed, and the entries BEHIND the first are
+            # walked too (_msg3_rest_after_chute) - one msg 3 can list several chutes that came down in the same
+            # moment (Meno 11-22 23:48:07 'out 3'10' = three), and only the first was ever read.
             _pexitc = stored[7] if len(stored) > 7 else 0
-            _pdc = build_delete_object_3(onumber=_ponum, client_number=None)
-            _crew_ent_l = s.crew_para_objs.pop(_ponum, None)
-            (s.__dict__.get('_para_created_peers') or {}).pop(_ponum, None)
-            (s.__dict__.get('_para_created_at') or {}).pop(_ponum, None)                 # v942f5
-            _age_c = time.time() - float((_crew_ent_l or {}).get('at') or 0.0)
-            _delay_c = (max(0.0, CREW_CHUTE_DELETE_SETTLE_S - _age_c) if (_crew_ent_l and CHUTE_DRIVE_ENABLED) else 0.0)
-
-            def _relay_crew_delete(_s=s, _pkt=_pdc, _on=_ponum, _room=s.current_room, _d=_delay_c):
-                if _d > 0:
-                    time.sleep(_d)
-                for _peerc in get_sessions_in_room(_room):
-                    if _peerc is not _s:
-                        _submit_send(send_rel, _peerc, _pkt,
-                                     f'<- delete CREW PARACHUTER 0x{_on:04x} ({_s.current_pilot})', to=3.0)
-            threading.Thread(target=_relay_crew_delete, daemon=True).start()
-            log('PARA', f'{s.current_pilot} crew chute 0x{_ponum:04x} removed (exit=0x{_pexitc:02x}, age {_age_c:.1f}s) '
-                        f'-> delete to peers{" in %.1fs" % _delay_c if _delay_c > 0 else ""}, no pilot fate involved [v555f5/v801f5]')
+            _crew_chute_removed(s, _ponum, _pexitc)
+            _rest10a = None
             try:
-                tc_para_landed(s, _ponum, _crew_ent_l)          # v588f5: paratroop?
+                _rest10a = _msg3_rest_after_chute(s, stored)
             except Exception:
-                logx('PARA', 'paratroop landing hook failed')
-            return
+                logx('PARA', 'walk of the entries behind a chute delete failed')
+            if _rest10a is None:
+                return
+            stored = _rest10a            # an entry for his own plane / canopy followed: carry on with it as if it came alone
+            _ponum = struct.unpack_from('<H', stored, 5)[0]
         if _ponum is not None and _ponum == getattr(s, 'para_obj_number', None):
             _pexit0 = stored[7] if len(stored) > 7 else 0
             log('PARA', f'{s.current_pilot} parachuter 0x{_ponum:04x} removed (exit=0x{_pexit0:02x}) '
@@ -39120,8 +39588,23 @@ PREFIXED_REFRAME_SUBS = {0x03, 0x04, 0x1c, 0x3b, 0x45, 0x47, 0x49, 0x7d,
 # frames, and bc>0 frames fail its pl[0]==0x00 test. Set False to restore capture-only.
 PREFIXED_REFRAME_RELEASES_CMD = True
 
-LENGTH_RULE_LATE_SUBS = {0x69}      # v968f9x: in-game messages of variable length whose handler sits behind the size-shaped blocks
-_LENGTH_RULE_KNOWN = {0x00, 0x20}   # what legitimately ends in those catch-alls while in an arena (wrappers, keep-alives)
+# v968f9z [WHAT THE LENGTH-RULE NOTE FOUND ON ITS FIRST DAY LIVE] (v968f9y, 11-23 00:24 -> 22:54 UTC, once per message type
+# per session, so these are SESSIONS that lost at least one):
+#   0x33 msg 51 'object hit' (tanks, soldiers, trains, cars, ships): 53 B with T=0x12 (3 sessions), 41 B with T=0x52 (1).
+#        The message is 1 + 6 x hits; 8 or 16 hits -> T=0x12, 6 or 14 hits -> T=0x52. Its handler (_handle_tank_hit_51)
+#        sits behind both blocks: every burst of exactly 6, 8, 14 or 16 hits on a ground unit was lost whole.
+#   0x03 msg 3 with a LIST of object numbers (the client telling us which AI objects it dropped): 21 B = 8 numbers
+#        (9 sessions), 53 B = 24 numbers (3). Lost -> the server went on believing he held those tanks / cars / ships
+#        and did not create them again when he came back into range.
+#   Both now skip the blocks like the air-drop. Every other size of the same messages has taken that path all along.
+# Not victims - handled BEFORE the size-shaped blocks, they only end in the catch-all afterwards (no echo): 0x45 msg 69,
+# 0x47 msg 71, 0x77 msg 119, 0x3b msg 59, 0x49 msg 73, 0x4d msg 77. The note no longer names them.
+# No handler anywhere in this server (never answered, in any size): 0x41 msg 65, 0x2e msg 46, 0x51 msg 81 (bare 1-byte
+# requests at arena entry), 0x4c msg 76 (5 B). Listed here so the note stays quiet about them; open item: what they ask for.
+LENGTH_RULE_LATE_SUBS = {0x69, 0x33, 0x03}   # v968f9x / v968f9z: in-game messages whose handler sits behind the size-shaped blocks
+_LENGTH_RULE_KNOWN = {0x00, 0x20,                               # wrappers, keep-alives
+                      0x45, 0x47, 0x77, 0x3b, 0x49, 0x4d,       # handled before the blocks
+                      0x41, 0x2e, 0x51, 0x4c}                   # no handler in this server at all
 
 def _length_rule_note(s, tb, sub, n):
     """v968f9x: an in-game message that a size-shaped block (T=0x12 / 0x52) swallowed because its length happened
@@ -39133,9 +39616,10 @@ def _length_rule_note(s, tb, sub, n):
         if (tb, sub) in seen:
             return
         seen.add((tb, sub))
-        log('LENGTH-RULE', f'{s.current_pilot}: in-game message sub=0x{sub:02x} ({n} B) carries type byte 0x{tb:02x} only because '
-                           f'of its length, and the block for that type has no case for it - swallowed. Said once per '
-                           f'message type per session; if this message matters it needs an escape (LENGTH_RULE_LATE_SUBS).')
+        log('LENGTH-RULE', f'{s.current_pilot}: in-game message sub=0x{sub:02x} = msg {sub} ({n - 4} B) carries type byte 0x{tb:02x} only '
+                           f'because of its length, the block for that type has no case for it and no earlier handler is known '
+                           f'for it - dropped. Said once per message type per session; if it has a handler further down it '
+                           f'needs an escape (LENGTH_RULE_LATE_SUBS).')
     except Exception:
         pass
 

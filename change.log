@@ -16104,3 +16104,271 @@ v968f9y-stable  (2026-11-22)  AIR-DROPPED SUPPLIES: ONE DELIVERY PER BASE, SPENT
     test_9x adapted (whole load in one message = spent at once) ALL PASS; all earlier tests pass.
   Files: server.py. Backup _scratch/server.py.bak_v968f9x. Patch _scratch/patch_9y.py.
     Contains v968f9w and v968f9x (neither deployed). Live server = v968f9v. NOT deployed, NOT banked (bank = v968f9q).
+
+v968f9z-stable  (2026-11-23)  THE LENGTH RULE, SECOND ROUND: HITS ON GROUND UNITS AND 'I DROPPED THESE OBJECTS' LISTS WERE LOST AT CERTAIN SIZES
+  HOW FOUND: v968f9y went live 11-23 00:24:45 UTC. Its LENGTH-RULE note (v968f9x) named, in 22.5 hours, once per message
+    type per session:  0x41 x33, 0x2e x33, 0x47 x25+17, 0x4d x21, 0x77 x19, 0x45 x19+8, 0x03 x9+3, 0x51 x5, 0x33 x3+1, 0x4c x2.
+  SORTED:
+    REAL LOSSES (handler sits behind the T=0x12 / T=0x52 blocks, same hole as the air-drop):
+      0x33 msg 51 'object hit' = 1 + 6 x hits. 8 or 16 hits -> T=0x12 (3 sessions), 6 or 14 hits -> T=0x52 (1 session).
+           Every burst of exactly 6, 8, 14 or 16 hits on a tank, soldier, train, car or ship was dropped whole.
+      0x03 msg 3 with a list of object numbers (the client telling us which AI objects it dropped) = 1 + 2 x numbers.
+           8, 16 or 24 numbers -> T=0x12 (21 B: 9 sessions, 53 B: 3). Dropped -> the server kept him on those objects'
+           'has it' lists and did not create them again when he came back into range.
+      -> LENGTH_RULE_LATE_SUBS = {0x69, 0x33, 0x03}: they skip the size-shaped blocks and reach the handlers every other
+         size of the same messages has always reached.
+    NOT LOSSES (my note was wrong to call them swallowed): 0x45 msg 69, 0x47 msg 71, 0x77 msg 119, 0x3b msg 59, 0x49 msg 73,
+      0x4d msg 77 are handled at the top of handle_post_auth, BEFORE the blocks, and only end in the catch-all afterwards
+      (no echo). Bama 00:36:21: 'msg-119 arrived' one millisecond before the note about 0x77.
+    NO HANDLER ANYWHERE: 0x41 msg 65, 0x2e msg 46, 0x51 msg 81 (bare 1-byte requests at arena entry), 0x4c msg 76 (5 B).
+      Never answered in any size, by any version. OPEN: what they ask for.
+    The note now leaves the last two groups out, names the message number and says 'dropped ... no earlier handler known'.
+  Also checked on that run: no exception, no arena-click crash, no 'copied table' line; no air-drop yet (no AIR-DROP /
+    msg 105 line), no troop drop onto a pilot who had the transport off his radar ('NOT created on' line): the v968f9w /
+    9x / 9y changes have not been exercised live so far.
+  VERIFY: fire long bursts at a tank column or a troop stick; no LENGTH-RULE line with sub=0x33 or 0x03 appears any more
+    (on v968f9y each session got one sooner or later). Fly away from a column and back: the vehicles are there.
+  Tests: _scratch/test_9z.py (through handle_post_auth: 8 / 6 / 16 hits and 8 / 24 object numbers reach the same handlers
+    as 5 hits and 7 numbers; quiet about 69 and 65; an unknown message still named). With --old .bak_v968f9y: 8 hits,
+    6 hits and 8 numbers reach no handler. All earlier tests pass.
+  ALSO (Taurus 11-22 00:21, 'troops dropped on my airfield did not attack my plane on the ground'): by the rules of
+    v591f5 / v736f5 / v746f5 a stick fights enemy soldiers, then the scene's defences, then soft objects; a plane is not
+    on its target list and no version of this server had one. Scraps's 10 GB soldiers at Airfield 61,AJ went for the AA
+    batteries (2 AA + 1 Flak destroyed) and were all killed by the AA in 96 s. Soldier fire on scene objects is computed
+    by the server; flag 0x04 in the update is the firing animation. In two months no player was shot down by any AI
+    net object (tank, soldier, train, car, ship). Proposal sent to Alon; nothing built.
+  Files: server.py. Backup _scratch/server.py.bak_v968f9y. Patch _scratch/patch_9z.py.
+    Live server = v968f9y (since 11-23 00:24:45 UTC). NOT deployed, NOT banked (bank = v968f9q).
+
+v968f10a-stable  (2026-11-28)  TROOP DROPS: A TROOPER WHO HIT THE GROUND CAME ALIVE, AND CHUTES LANDING IN THE SAME MOMENT WERE LOST
+  Reports: Bama 11-24 (messages83) 'Dropped troops on ge bbb, 2 troops instantly appeared on the ground alive rest dropped
+    normally'. Meno 11-22 (messages45) 'dropped a second set of 7 from 2k at 160 indicated mph. Got a notice that 3 had
+    landed but never saw any on the ground'.
+  WHAT THE LOGS SHOW
+    The transport's client ends every chute with msg 3 = [03] + one entry per object; an entry for an object of his own is
+    [number u16][exit u8][tail by exit low nibble], and the exit's high nibble is the client's MissExitCode:
+        2 = landed (exit 0x20; 10-166 s after the jump)      1 = hit the ground (exit 0x10)      10 = pilot left, 5 = shot.
+    Code 1 comes the same time after the jump for every such trooper of a drop - Bama 16:11:15 / :17 = 9.2 s and 9.2 s
+    (canopies of that drop took 35 s), Meno 23:47:05 / :06 = 13.9 s and 13.9 s (canopies 68 s); in a low drop it is the
+    whole stick (3-7 s). = a man who fell all the way: parachute not opened, or no height for it. Client side:
+    'ExitEvent(1185). IsDelete=1, MissExitCode=1'.
+    BUG A - the server made a soldier out of EVERY removed troop chute. 11-19..11-28: 2064 chutes dropped from transports, 287 ended with code 1
+      (14%), 277 of them turned into a live soldier on the spot (plus one each of code 10 and code 5). Bama's two were
+      0x0764 -> soldier 0x0772 and 0x0766 -> 0x0773. Whole sticks dropped from tree-top height came alive the same way
+      (AA_VENOM_CO 11-27 23:29: 11 soldiers, who then destroyed an AA battery).
+    BUG B - only the FIRST entry of a msg 3 was read. Meno's last five chutes came down within half a second; the client
+      sent two single deletes and then ONE message with three ('out 3'10' = [03][a4 04 20][a0 04 20][a2 04 20]). The
+      server took 0x04a4, never saw 0x04a0 / 0x04a2: stick 4 = '(3) landed' instead of 5, and the two chutes were
+      deleted on the other pilots 40 s later as orphans ('owner silent 44s and never deleted it'). 139 such orphan
+      lines in the same nine days.
+    The three soldiers of the notice did exist on Meno's client (his log: 'Create NetSoldier (soldier-us) ONumber=1202 /
+      1203 / 1204' at 23:48:07); the GB AA killed them at 23:48:51, 23:49:21 and 23:51:41 after they had destroyed one AA
+      battery. Why he did not see them from his plane I cannot tell from the logs.
+  CHANGED
+    A. PARA_LANDED_ONLY (on): a troop chute makes a soldier only if its exit code is 2. Any other code: delete relayed as
+       before, the trooper is taken off the plane's count, NO soldier (tc_para_lost; PARA line 'paratrooper 0x.... LOST').
+       The dropper gets one private AI line per drop, 6 s after the last loss: 'N of your paratroopers did not survive
+       the drop (parachute failed or dropped too low)'. Console: chute lost on|off, chute lostnote on|off.
+       CONSEQUENCE FOR PLAY: a drop from too low now puts nobody on the ground. Until now it put everybody there.
+    B. _msg3_rest_after_chute walks the entries behind a chute: every further chute of his goes through the same
+       handling (_crew_chute_removed - the old branch, moved into a function), bare numbers (AI units, peer planes) go
+       to the cull-list handler, a chute number the server had already retired is stepped over as his own entry, and
+       an entry for his own plane / bail canopy is handed on rebuilt as a message of its own (header size corrected).
+    Not touched: a msg 3 that STARTS with his own plane and carries chutes behind it (not seen in the logs).
+  VERIFY: (1) drop a stick from a normal height: PARA lines 'crew chute .. removed (exit=0x20' each followed by 'paratroop
+    landed'; where several land together, lines ending '[entry 2 of one msg 3, v968f10a]' and 'msg 3 of NB listed N more
+    chute(s)'; the 'landed (N)' notice equals the canopies that reached the ground; no 'never deleted it' line for that
+    drop. (2) a trooper who falls without a canopy: 'paratrooper 0x.... LOST - hit the ground', no NetSoldier line, and
+    the private line a few seconds later. (3) a drop from tree-top height: no soldiers, one line 'N of your paratroopers..'.
+  Tests: _scratch/test_10a.py (through handle_post_auth, the server's own session class): Meno's message -> 3 soldiers,
+    3 deletes, nothing left tracked; Bama's chute -> no soldier, one line; switch off -> as before; low drop of 5 -> none,
+    one line; mixed list with an AI soldier and a peer plane; retired chute number in the middle; aircrew / cargo chutes;
+    chute + own plane entry = same handling as the plane entry alone. With --old .bak_v968f9z: 1 of 3, soldier from the
+    dead trooper, 5 from the low drop. All earlier tests pass.
+  ALSO SEEN on the live run (v968f9y, 11-23 00:24 .. 11-28 09:58 UTC): no exception; 'NOT created on N pilot(s) who have
+    him off their radar' x50 (v968f9w at work); cargo landings with the plane on the
+    ground only, no air-drop (msg 105) yet; LENGTH-RULE notes for msg 51 x31 and msg 3 x87 sessions = the losses v968f9z
+    closes (not deployed yet). Lag: three episodes - CHARGER 11-24 17:28 (8 unread, padding cleared it in 3 min),
+    DRG_1 11-27 19:51 (8 unread, 1 min), RGP_JOLLY 11-26 02:10:59 (211 unread = 16.8 s, a LARGE slip; padding brought it
+    to about 8.8 s, ended 02:13:56).
+  Files: server.py. Backup _scratch/server.py.bak_v968f9z. Patch _scratch/patch_10a.py.
+    Contains v968f9z (not deployed). Live server = v968f9y. NOT deployed, NOT banked (bank = v968f9q).
+
+v968f10b-stable  (2026-11-28)  TROOPS FIRE ON PARKED ENEMY PLANES - STEP ONE, BEHIND A SWITCH THAT IS OFF
+  Request: Taurus 11-22 (messages77) 'troops were dropped on the airfield I was on .. They did not attack my plane on the
+    ground .. I recall they used to shoot at anyone sitting in their planes on the ground'. Proposal of 11-23; Alon 11-28
+    'I like the idea'. Built with the two defaults of the proposal (he named no others): a parked plane ranks with the
+    scene's defences; stationary planes only.
+  RULE (SOLDIERS_VS_PARKED_PLANES, console `tc troopsplanes on|off`, default OFF):
+    A soldier within SOLDIER_GUN_RANGE (150 m) of an ENEMY plane that stands still on the ground turns to it and fires:
+    flags 0x04 (the fire input of the client's soldier) and the aim on the plane, sent at once.
+    'Stands still on the ground' = ground_stop_eligible, the judgement the resupply already uses (position identical
+      sample after sample with the client's clock running) + pilot in his plane (not on a canopy, not in the HQ), own
+      position not older than 5 s. A taxiing plane is not a target; the moment it stops it is, the moment it rolls
+      it is not.
+    Order for an attacking stick: enemy soldiers first (unchanged). Then, of a parked plane and a live defence BOTH in
+      his gun range, the nearer one. Soft buildings after both. While he fires on the plane the building he was on
+      takes no damage from him. Sticks with nothing on their list (garrison on their own scene, no scene, list empty)
+      fire on a parked enemy plane too and stop when it leaves.
+    Enemy = any other country than the stick's.
+  WHAT IS NOT IN IT: the server applies NO damage to the plane. Whether the pilot's own client turns that fire into
+    hits (as it does for AA / Flak cars, v965f5g) is the test. If it does not: step two = hits booked by the server
+    (msg 28; its 9-byte hit record is not decoded yet).
+  Console: `tc troopsplanes` (state + the planes judged parked right now), `tc paradrop here [n] [camp]` = a test stick
+    on a ring 80 m round the first in-game pilot's plane, hostile by default.
+  PARA lines: 'stick N (US, attack): 3 soldier(s) FIRING on <pilot>'s parked plane at <grid>, nearest 62 m' at the start
+    and every 30 s; 'stick N: no longer firing on <pilot>'s plane' at the end.
+  LOCAL TEST: fly in, park, engine as you like. `tc troopsplanes on` - your name must be in 'Planes judged parked'.
+    `tc paradrop here 12`. The men turn to the plane and fire. Watch the damage panel / the client log for hit lines.
+    On an airfield with live AA some men take the nearer AA instead, and the AA kills the stick in a minute or two.
+  Tests: _scratch/test_10b.py (real tick, 15 checks: off = old behaviour; plane nearer than the AA -> plane, AA takes
+    no damage; update sent once; wire form carries fire bit + aim; taxi / stop; switch off mid-fire; nearer defence
+    wins; plane before soft buildings; enemy soldiers before the plane; 151 m / own country / moving = no; canopy, HQ,
+    stale, no side = not parked; garrison stick). _scratch/test_10b_console.py (the real console_handler: tc
+    troopsplanes, tc paradrop here / <scene>, chute lost / lostnote). All earlier tests pass.
+  Files: server.py. Backup _scratch/server.py.bak_v968f10a. Patch _scratch/patch_10b.py.
+    Contains v968f9z and v968f10a (neither deployed). Live server = v968f9y. NOT deployed, NOT banked (bank = v968f9q).
+
+2026-11-28  BANKED: v968f10b-stable   (user 12:56 on the v968f10a verification list: "looks good. you can bank this.")
+            previous bank: v968f9q-stable (11-18 17:15 UTC)
+  SNAPSHOT: _scratch/bank/server.py.v968f10b (2,774,641 B, sha1 37b9d2e03b4e...) + web_server.py.v968f10b + fa_logging.py.v968f10b
+    - server.py = the build of the local run of 11-28 10:39-10:56 UTC (the one the user tested), = _scratch/server.py.bak_v968f10b.
+      NOT the working copy, which had already moved on to v968f10c when the word came. web_server.py and fa_logging.py
+      unchanged against the last bank.
+    - v968f10b was banked and not a separate v968f10a file because v968f10b is the build that ran; it is v968f10a plus the
+      troops-vs-planes rule with its switch OFF.
+  IN THIS BANK (entries above, since v968f9q):
+    9r-9u event holds / air starts / fly button; 9v copied [EventParam] table; 9w troop / cargo chute station; 9x air-drop
+    length rule + parser; 9y air-drop pool; 9z length rule for msg 51 and msg 3; 10a troop drops (only a landed chute
+    becomes a soldier, every entry of a msg 3 read); 10b troops fire on parked planes (switch off).
+  STATE AT BANK - what has flown:
+    LIVE (v968f9y, 11-23 00:24 -> 11-28): 9r..9y, no exception; 'NOT created on' x50.
+    LOCAL (v968f10b, 11-28): a stick of 14 from a normal height = 14 x exit 0x20 -> 14 soldiers, 'stick 1 now 14'; a low
+      drop: chute 0x0161 exit 0x10 after 3.1 s -> 'paratrooper LOST', no soldier, the private line 6 s later, the next six
+      landed normally. tc troopsplanes on, tc paradrop here x4: no exception.
+  STATE AT BANK - NOT yet seen working:
+    - 10a part B (several chutes in one msg 3): no such message in the local run (tests only).
+    - 9z (bursts of 6 / 8 / 14 / 16 hits, lists of 8 / 16 / 24 numbers) on a live server.
+    - 9x / 9y on a live air-drop (msg 105): none since they went live.
+  KNOWN AND OPEN AT BANK:
+    - 10b step one shows nothing on the client (user 12:45): cause found, see v968f10c below - the soldier's aim field
+      and the one-round-per-update rule, both older than this bank. With the switch off the bank behaves as v968f10a.
+    - messages 46, 65, 76, 81 unanswered; FREEZE false alarms after a bail-out death; two-instance PORTMOVE.
+    - INI test (ProcessAffinityMask=1) running; slip-catch off.
+
+v968f10c-stable  (2026-11-28)  WHY THE TROOPS 'AREN'T AIMING OR REALLY FIRING AT ANYTHING': AIM SENT IN THE WRONG FRAME, ONE ROUND PER 8 s
+  Report: Alon 12:45, local test of v968f10b (tc troopsplanes on, tc paradrop here 12, four sticks): 'troops were under
+    attack from AA. but it looks like the troops aren't really engaging the AA, they aren't aiming or really firing at
+    anything'.
+  WHAT THE LOGS SHOW: server - 9 to 12 of every 12 men were 'FIRING on AC2E_Bigalon^CO's parked plane' at 65-80 m (the
+    plane was nearer than any AA in their gun range, so by the 10b rule it was their target), 3 men of stick 1 worked the
+    AA and destroyed one Flak battery, the AA killed the sticks. Client (DebugLogs/messages42.log) - 48 NetSoldiers
+    created, not one hit on the plane in five minutes.
+  CAUSE, from the client code (FA.exe):
+    1. THE AIM FIELD IS IN THE SOLDIER'S OWN FRAME. FUN_0068ebc0 (soldier update) gives (A, B, C = +-sqrt(1-A^2-B^2)) to
+       the gun (FUN_005bab40). The gun turns it into a world direction through its owner's matrix (FUN_005bac30 ->
+       owner vtable +0xc = 0x68bda0: Object3D matrix x vector; the gun's own mount matrix is the identity, ctor
+       FUN_005baa40 with (0,0,1),(0,1,0)). That matrix comes from the forward vector of the same update:
+       FUN_0068bce0 -> FUN_0047bd10 -> FUN_00417da0(up, forward) = local Y forward, local X = forward x up, local Z up.
+       So  world aim = A x right + B x forward + C x up.  Since v599f5 the server sent the WORLD direction to the
+       target as (A, B) and turned the body to the target as well: the gun pointed at (2 x bearing - 90 deg) - on the
+       target only when it lies due north, 90 deg off for east or west, the opposite way for south.
+    2. C WAS 2.6 DEGREES UP (the 0.999 factor): 3 m above the target at 70 m.
+    3. ONE ROUND PER UPDATE. Flag 0x04 arms the trigger once (FUN_005ba950(1): gun state bit 0x40); the gun tick
+       (FUN_005bba30 -> FUN_005baca0) fires one round when the weapon's interval is up and clears it
+       (FUN_005ba950(0)). A standing soldier is sent every 8 s since v790f5 / v791f5 -> one round per man per 8 s.
+    All three are older than 10b and hold for every target (AA, buildings, enemy soldiers), not only planes. The
+    server books the damage on scene objects itself, so the fights went on by the numbers while the screen showed
+    men pointing somewhere else and firing a round now and then.
+  CHANGED:
+    1. pack_soldier_state: (A, B) = the target direction in the body's frame (0, 1 when he faces it; computed from the
+       forward vector actually sent, so it is right for any heading). SOLDIER_AIM_LOCAL, `tc soldieraim local|world`.
+    2. (A, B) length kept at 32759/32760 -> C = 0.45 deg up (0.5 m at 70 m), never a negative root on the client.
+    3. A FIRING soldier is sent every SOLDIER_FIRE_UPDATE_S = 1 s to the pilots within SOLDIER_FIRE_NEAR_M = 2 km (one
+       round each on their screen); everybody else keeps the 8 s keep-alive. `tc soldierfire <seconds>`, 0 = off.
+       Traffic: 24 B per firing man per second per pilot within 2 km, in the existing frame lists (no extra datagrams).
+  NOT CHANGED: the 10b rule (nearer of plane / defence within gun range). In the test it put nearly every man on the
+    plane while the AA shot them - question put to Alon. TANKS use the same gun class and the server sends their
+    turret aim as a world direction too (pack_tank_state) - probably the same error; not looked at, not touched.
+  STILL OPEN - the point of step one: whether rounds fired by a NetSoldier hurt the pilot's plane. Now that they are
+    aimed at it and fired once a second the local test can answer it.
+  LOCAL TEST: as for 10b (tc troopsplanes on, tc paradrop here 12). The men face the plane / the AA and fire about once
+    a second each. `tc soldieraim world` shows the old picture for comparison, `tc soldierfire 0` the old cadence.
+  Tests: _scratch/test_10c.py - the client's own arithmetic applied to the packed update: facing the target at every
+    bearing 0.000 deg off, 0.45 deg up; 2000 random headings x aims 0.002 deg; no aim = straight ahead; old form = 0 /
+    90 / 180 / 90 deg off for N / E / S / W; cadence in 24 s: pilot at 300 m 24 updates, pilot at 5 km 3, switch 0 or
+    not firing 3. test_10a.py made deterministic (a background TOURNAMENT log line and a stub with the wrong
+    signature made its plane-entry check pass or fail by chance; the plane path now runs to its DELETE3 in both cases).
+    All earlier tests pass.
+  Files: server.py. Backup _scratch/server.py.bak_v968f10b. Patch _scratch/patch_10c.py.
+    Live server = v968f9y. Working copy v968f10c NOT deployed, NOT banked (bank = v968f10b).
+
+2026-11-28  BANKED: v968f10c-stable   (user 13:15: "troops now attack correctly. also aircraft. you can bank this.")
+            previous bank: v968f10b-stable (11-28 10:57 UTC)
+  SNAPSHOT: _scratch/bank/server.py.v968f10c (2,780,132 B, sha1 cf84207fa227...) + web_server.py.v968f10c + fa_logging.py.v968f10c
+    - server.py byte-identical to the working file at 11:16 UTC = the build of the local run of 11:08-11:15 UTC.
+      web_server.py and fa_logging.py unchanged.
+  IN THIS BANK (entry above): 10c the soldier's aim in his own frame, 0.45 deg elevation, a firing soldier sent once a
+    second to the pilots within 2 km. (10b's rule is in it with the switch still OFF; it was tested with it ON.)
+  STATE AT BANK - what has flown (LOCAL, one client, tc troopsplanes on, tc paradrop here 12):
+    - men face their target and fire about once a second (user: 'troops now attack correctly').
+    - STEP ONE ANSWERED - the pilot's own client books a NetSoldier's rounds on his plane: DebugLogs/messages43.log
+      11:09:02 UTC 'USA soldier sliced your engine', 53 hit lines ('has hit', 'has damaged', 'sliced', 'shredded',
+      'ripped up' .. engine, wings, fuselage; 'Fuel is leaking from right wing'), 11:10:26 'USA soldier has destroyed
+      You. Score:-180'. No server-side damage needed; step two is dropped.
+    - the stick then worked the scene: 2 Flak / AA at 13:09:20-13:09:45, 12 objects in 6 min, damage 29%.
+    - server side of that death: exit 0x53 (MEC 5, SE 3), hunter 0xffff -> 'no creditable shooter', plane and pilot
+      lost, -180. The client names no hunter object for a soldier; nothing books it as lost to AI.
+  STATE AT BANK - NOT yet seen working: more than one client looking at the same firing soldiers; a garrison stick
+    firing on a plane; the same open list as the v968f10b bank (10a part B, 9z, 9x / 9y on a live server).
+  KNOWN AND OPEN AT BANK: tank turret aim is sent the old (world) way - not looked at. The plane-vs-defence order
+    (nearer of the two within gun range) stays as built; the user saw it and asked for no change.
+
+v968f10d-stable  (2026-11-28)  TROOPS FIRE ON PARKED ENEMY PLANES: ON BY DEFAULT
+  Request: Alon 13:15 'please have the troop attack behavior on by default'.
+  CHANGE: SOLDIERS_VS_PARKED_PLANES = True. `tc troopsplanes off` switches it off on a running server. Console and PARA
+    wording updated ('the hits are booked by his own client'). Nothing else differs from the v968f10c bank.
+  CONSEQUENCE FOR PLAY once deployed: a pilot who sits still on the ground (parked, re-arming, away from the keyboard)
+    within 150 m of enemy paratroopers is shot at about once a second per man and can lose the plane. Local test: 9 men
+    at 72-77 m fired 13:09:01-13:09:15 local (two spells of 6 s; most of the 53 hit lines), one man at 149 m
+    13:10:07-13:10:19, the plane was lost at 13:10:25. A rolling plane is not fired on.
+  SEEN, NOT EXPLAINED: the two 'no longer firing' lines 6 s after each start with the plane still there - either the
+    hits rocked the plane out of the 'stands still' judgement or the men's AA came nearer in the order. Not looked at.
+  Tests: test_10b.py default check turned round; all tests pass.
+  Files: server.py (2,780,696 B). Backup _scratch/server.py.bak_v968f10c. Patch _scratch/patch_10d.py.
+    Live server = v968f9y. Working copy v968f10d NOT deployed, NOT banked (bank = v968f10c; the difference is the default).
+
+v968f10e-stable  (2026-11-28)  BAMA'S RUN TIME ERROR: A LORRY NUMBER HANDED OUT TWICE ON ONE CLIENT
+  Report: Bama 11-27 (messages97): 'was shooting tanks hitting my field got run time error'. Live v968f9y.
+  CLIENT: last lines 21:48:49.702 'Receive create object 333', .962 'Create NetCar (car4ammo). St=496, ONumber=333',
+    then 'Assertion failed (!Objects[no->Number()])' Network.cpp:391 = a create for a number the client already holds.
+    He held 333 (0x014d) as 'car4fuel' since 21:46:57. The tank he had just killed (0x0256, 21:48:48.8) is not part of it.
+  CHAIN (server run_20261123_002445, the number rotation of v968f6r):
+    21:43:42.700  fuel lorry 0x0106 crosses into cell (-2,-7): rotated to the fresh number 0x014d on ONE client, _SilverFox_
+    21:43:43.755  _SilverFox_ leaves to the lobby -> his 'held' entry goes
+    21:43:46.3    the rotation's tidy (overlap + 3 s): nobody holds 0x014d -> alias dropped, number into the 300 s
+                  quarantine. But 0x014d stays the lorry's cur_num for that cell.
+    21:44:03.704  Bama in range: rotated to cur_num 0x014d (a reuse, so no alias is written); 21:45:23.9 _Skyyr_ too
+    21:46:55.87   Bama again after his respawn (car_recreate_for uses cur_num)   = his 'Create NetCar (car4fuel) 333'
+    21:48:46.3    quarantine over: 0x014d is in no table the allocator reads
+    21:48:49.182  ammo lorry 0x0104 crosses into the cell, 218 m from Bama: next_obj_number(low) = 0x014d -> create on
+                  a client holding 0x014d -> assert; FREEZE 'GAME THREAD STALLED' at 21:48:55, reaped 21:49:55 and
+                  booked as a crash (-1380).
+    Side effect of the same state: between 21:43:46 and the crash a hit reported on 0x014d did not resolve to 0x0106.
+  HOW OFTEN: 2,427 rotations 11-23..11-28; this is the one case where a number went to a second lorry less than
+    300 s after it had been given out for the first (205 s) - which only this chain can produce. It needs the only
+    holder(s) of a fresh number to drop the lorry within 3.6 s while it stays in the cell.
+  CHANGED - three locks:
+    1. the tidy never releases the lorry's cur_num.
+    2. _car_number_given: every number given to a client for a lorry (rotation, re-create) is registered again - alias
+       back, quarantine off; a CAR line 'number 0x.... given to a client was no longer registered' if it ever was not.
+    3. _obj_numbers_in_use reserves every lorry's cur_num and every number in any lorry's 'held' table.
+    A number nobody holds after the lorry has left its cell is still released as before (checked).
+  VERIFY: nothing to see when it works. A CAR line '... no longer registered for it ... -> registered again' would
+    mean lock 1 was got round and lock 2 caught it. No Network.cpp:391 with a NetCar as the last create.
+  Tests: _scratch/test_10e.py - the chain with the real rotation / re-create / allocator code and a hand-driven clock:
+    new build = second lorry gets another number, the hit resolves, through both hand-out paths; locks 2 and 3 each
+    alone; release still works. With --old .bak_v968f10d: both lorries created on Bama under the same number.
+    All earlier tests pass.
+  Files: server.py (2,783,660 B). Backup _scratch/server.py.bak_v968f10d. Patch _scratch/patch_10e.py.
+    Contains 9z, 10a-10d. Live server = v968f9y. NOT deployed, NOT banked (bank = v968f10c).
