@@ -16921,3 +16921,52 @@ v968f10l  SERVER-WIDE FOX HUNT   (2026-11-29 16:32 local, Alon after speaking to
     fox really changing arenas.
   NOTE: an arena whose own event script ALSO has a kill_target for the same pilot prints its own 'bagged' line as
     well - two lines per fox kill there. Use one or the other.
+
+v968f10m  FOX HUNT: THE FIRST KILL   (2026-11-29 17:07 local, Alon on v968f10l: "Good. we need also a special message for
+          the first kill of the FOX. and it needs to be part of the final tally message")
+  NOT DEPLOYED, NOT BANKED. server.py only. Backup _scratch/server.py.bak_v968f10l.
+  - FOXHUNT['first'] = {pilot, fox, room, at}: set by the first credited fox kill of a hunt (downs == 0), saved in
+    foxhunt_state.json with the rest, cleared by a new `foxhunt on` and by `foxhunt reset`.
+  - that kill's line is 'EVENT: FOX HUNT: FIRST KILL of the hunt! <killer> is the first to shoot down <fox>!' instead of
+    the ordinary 'shot down ... Tally: ...' line, and it goes to EVERY arena with pilots (the hunt is server wide);
+    FOXHUNT_FIRST_KILL_ALL_ARENAS = False keeps it to the fox's arena. Every later kill: the ordinary line, his arena.
+  - closing line of `foxhunt off`: 'FOX HUNT is over. <fox> was shot down N time(s). First kill: <killer>. Final tally:
+    ...' (no 'First kill' part when nobody scored). The console / ## reply, `foxhunt` (status: pilot, fox, arena, time)
+    and `foxhunt tally` name him too.
+  TEST: _scratch/test_10m.py (replaces test_10l.py, whose expectations are those of v968f10l), 46 checks.
+    test_10e/g/h/i/k pass.
+  NOT CHECKED - needs clients: as for v968f10l.
+
+v968f10n  ARENA SWITCH: A BAIL-OUT COUNTS AS A DEATH   (2026-11-29 17:22 local, Alon: "we need a new switch for events,
+          should be on the arena page on the website, 'bailout counts as a death'. when enabled you will lose a pilot
+          and a plane, this is important for deathbowl.")
+  NOT DEPLOYED, NOT BANKED. server.py + web_server.py (together). Backups _scratch/server.py.bak_v968f10m,
+  web_server.py.bak_v968f10m, MODERATION.md.bak_v968f10m, EVENTS.md.bak_v968f10m.
+  WHAT A BAIL COST BEFORE (and still does with the box unticked):
+    - the plane; the kill to whoever had damaged it, booked AT THE BAIL (BAILKILL, v536f5); the pilot is safe unless
+      the canopy is captured (SE 12), hits the ground or is shot. Live run 11-28: 10 bails; of the 7 read through, 4 pilots landed safe, 3 were captured or hit the ground.
+    - FOUND while reading the path: the tournament means a bail to cost a life (tournament_on_plane_exit lists MEC 5),
+      but that hook sits in the plane's own delete - and the husk of a plane whose kill was booked at the bail returns
+      BEFORE it ('kill was already booked at the bail -> no re-credit'). So a bail from a plane that had been hit costs
+      NO life; only a bail from an untouched plane does (its husk goes the long way). In a Death Bowl: hit, step out,
+      still in the round. No such bail in the 11-28/29 Death Bowl run (room 232: 20 lives lost, none by bail), so not
+      seen live - read from the code. Left unchanged for unticked arenas; the box closes it.
+  THE SWITCH: settings ev_bail_death (web: Events tab, Event mode block, 'Bail-out counts as a death'; works with or
+    without tournament / event mode). bail_death_at_bail(s), called at the bail right after the kill-at-the-bail
+    booking: db_credit_capture (deaths +1, arena board, streak, squadron), aces wiped, pilot-loss points as for a death
+    in the cockpit (2004 table: 500 x rank %), session death count, yellow line to the pilot ('A bail-out counts as a
+    death in this arena: pilot lost.'), 88/25 restate, and tournament_on_plane_exit(s, 5, 0) = a life in the
+    competition phase (sysops excepted). The plane is booked by the existing paths, untouched.
+    BOOKED ONCE: mark s._bail_death [canopy, plane, when, life taken, noted];
+      bail_death_skip at the four canopy-death bookings (captured / hit the ground x2 handlers, shot under the canopy
+      x2) -> no second pilot; bail_death_tn_done at the plane-exit tournament hook and in the booked-husk branch ->
+      no second life; a repeated bail message = same canopy = nothing; a pilot already killed in the cockpit is
+      booked with his plane as before.
+  CONSOLE: baildeath [on|off] (server switch, lists the ticked arenas).
+  TEST: _scratch/test_10n.py, 35 checks on a copy of the database (unticked = nothing; ticked: deaths, aces, streak,
+    points, session count, one life; repeated message; canopy / husk not booked again; next bail; cockpit kill;
+    non-scoring arena; server switch; a tournament with 2 lives ticked and unticked; console; web page + save).
+    test_9k/9y/9z, 10a..10m pass.
+  NOT CHECKED - needs clients: a real bail in a ticked arena (the order of the SCORE / BAILKILL / BAILDEATH lines, the
+    yellow line, the scoreboard), a Death Bowl with a bail (out of the round at once; the grey Fly button of 10h after
+    it), what the bailed pilot's own client shows while he hangs under the canopy already out of lives.

@@ -2613,6 +2613,12 @@ class WebInterfaceHandler(BaseHTTPRequestHandler):
                          'Untick = engines are locked too - a held start)')
                 + '</div>' + _row
                 + _tnnum('ev_length', 'Event length', 0, 1440, 'min from the start of the fight (0 = until ended by hand); the server ends it: tournament finished, weapons locked')
+                + '</div>' + _row
+                # v968f10n: a server-side rule, independent of tournament and event mode
+                + _tnchk('ev_bail_death', '<b>Bail-out counts as a death</b>',
+                         '(a pilot who bails out loses his pilot as well as the plane, whatever plane he leaves and wherever he lands - '
+                         'and in a tournament a life. Untick = the pilot is safe unless captured or killed under the canopy. '
+                         'Works with or without tournament / event mode; takes effect at the next bail-out)')
                 + '</div>'
                 + '<div style="margin:14px 0 6px 0; font-weight:bold;">Event script (scoring rules, objectives, victory)</div>'
                 + '<p style="color:#888; font-size:0.85em; max-width:640px;">JSON. Scoring starts when the fight starts '
@@ -4656,7 +4662,8 @@ tick();setInterval(tick,5000);
             settings['rd_works'] = 1 if qs.get('s_rd_works', [''])[0].strip() else 0
             settings['rd_apply_local'] = 1 if qs.get('s_rd_apply_local', [''])[0].strip() else 0
             # TOURNAMENT (v952f5): checkboxes stored 1/0, numbers only when given (blank = template value)
-            for _tk in ('tn_enabled', 'tn_ghosting', 'tn_allow_tabbing', 'tn_last_is_winner', 'ev_enabled', 'ev_fly_button', 'ev_engines'):
+            for _tk in ('tn_enabled', 'tn_ghosting', 'tn_allow_tabbing', 'tn_last_is_winner', 'ev_enabled', 'ev_fly_button', 'ev_engines',
+                        'ev_bail_death'):                                  # v968f10n
                 settings[_tk] = 1 if qs.get('s_' + _tk, [''])[0].strip() else 0
             _scr = qs.get('s_ev_script', [''])[0].strip()
             if _scr:

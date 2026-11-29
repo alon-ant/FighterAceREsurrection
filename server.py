@@ -353,7 +353,7 @@ for _stream in (sys.stdout, sys.stderr):
 # what a session log is read against when reconstructing which code served a run - so it must never
 # drift from the docstring again. v286 shipped with the banner still hardcoded to 'v285', which made
 # a live log claim the wrong build and sent a diagnosis down the wrong path. Bump VERSION only.
-VERSION = 'v968f10l'
+VERSION = 'v968f10n'
 
 HOST = "0.0.0.0"; PORT = 38999
 FA_EPOCH = 0x7C558180; STATUS_INDEX = 0x1FF
@@ -2720,7 +2720,13 @@ FOXHUNT_DEFAULT_FOX = 'FOX@FA'
 FOXHUNT_FILE = os.path.join(SERVER_DIR, 'foxhunt_state.json')
 FOXHUNT_TALLY_TOP = 8            # names in the arena line; the rest is '+N more'
 FOXHUNT_MAX_FOXES = 6
-FOXHUNT = {'on': False, 'foxes': [FOXHUNT_DEFAULT_FOX], 'tally': {}, 'downs': 0, 'since': 0.0, 'ended': 0.0, 'by': ''}
+# v968f10m (Alon 11-29 17:07: 'we need also a special message for the first kill of the FOX. and it needs to be part of
+# the final tally message'): the first credited fox kill of a hunt is remembered (FOXHUNT['first'] = pilot, fox, arena,
+# time) and gets its own line - 'FIRST KILL of the hunt!' - which goes to EVERY arena with pilots, the hunt being a
+# server-wide event (FOXHUNT_FIRST_KILL_ALL_ARENAS = False keeps it to the fox's arena like every later kill). The
+# closing line of `foxhunt off` names him before the tally; `foxhunt` (status) and `foxhunt tally` show him too.
+FOXHUNT_FIRST_KILL_ALL_ARENAS = True
+FOXHUNT = {'on': False, 'foxes': [FOXHUNT_DEFAULT_FOX], 'tally': {}, 'downs': 0, 'since': 0.0, 'ended': 0.0, 'by': '', 'first': None}
 _FOXHUNT_LOADED = [False]
 _FOXHUNT_LOCK = threading.RLock()
 
@@ -2736,6 +2742,9 @@ def _foxhunt_load():
                         'tally': {str(k): int(v) for k, v in (d.get('tally') or {}).items() if int(v) > 0},
                         'downs': int(d.get('downs', 0)), 'since': float(d.get('since', 0.0)),
                         'ended': float(d.get('ended', 0.0)), 'by': str(d.get('by', ''))})
+        _f1 = d.get('first')
+        FOXHUNT['first'] = ({'pilot': str(_f1.get('pilot')), 'fox': str(_f1.get('fox', '')), 'room': _f1.get('room'),
+                             'at': float(_f1.get('at', 0.0))} if isinstance(_f1, dict) and _f1.get('pilot') else None)
         if FOXHUNT['on']:
             log('FOXHUNT', f'fox hunt is ON (restored): fox {foxhunt_fox_text()}, shot down {FOXHUNT["downs"]}x so far - {foxhunt_tally_text()}')
     except FileNotFoundError:
@@ -2775,6 +2784,11 @@ def foxhunt_tally_text(top=None):
         txt += f' (+{len(items) - top} more)'
     return txt
 
+def foxhunt_first_text():
+    """'First kill: Skyyr. ' for the closing line - empty while nobody has shot the fox down."""
+    f1 = FOXHUNT.get('first')
+    return f'First kill: {f1["pilot"]}. ' if f1 and f1.get('pilot') else ''
+
 def foxhunt_say_all(text):
     """One yellow line to every arena that has pilots in it. Returns the number of arenas."""
     rooms = sorted({x.current_room for x in get_all_sessions()
@@ -2798,6 +2812,10 @@ def foxhunt_status_lines():
     else:
         out.append(f'fox hunt is OFF - fox: {foxhunt_fox_text()}'
                    + (f'; the last hunt ended with the fox shot down {FOXHUNT["downs"]}x' if FOXHUNT['ended'] else ''))
+    _f1 = FOXHUNT.get('first')
+    if _f1 and _f1.get('pilot'):
+        out.append(f'first kill: {_f1["pilot"]} shot down {_f1.get("fox") or "the fox"} in arena {_f1.get("room")} at '
+                   f'{time.strftime("%H:%M:%S", time.gmtime(_f1.get("at", 0.0)))} UTC')
     out.append('tally: ' + foxhunt_tally_text(top=40))
     out.append('the fox is ' + (', '.join(f'{p} in arena {r}' for p, r in where) if where else 'not in any arena right now'))
     return out
@@ -2814,7 +2832,7 @@ def foxhunt_command(args, by='console'):
             if names:
                 FOXHUNT['foxes'] = names
             if not was:
-                FOXHUNT.update({'on': True, 'tally': {}, 'downs': 0, 'since': time.time(), 'ended': 0.0, 'by': str(by)})
+                FOXHUNT.update({'on': True, 'tally': {}, 'downs': 0, 'since': time.time(), 'ended': 0.0, 'by': str(by), 'first': None})
             _foxhunt_save()
             if was and FOXHUNT['foxes'] == old:
                 return f'the fox hunt is already on - fox: {foxhunt_fox_text()}; tally: {foxhunt_tally_text()}'
@@ -2828,11 +2846,13 @@ def foxhunt_command(args, by='console'):
                 return 'the fox hunt is not on'
             FOXHUNT.update({'on': False, 'ended': time.time()})
             _foxhunt_save()
-            n = foxhunt_say_all(f'FOX HUNT is over. {foxhunt_fox_text()} was shot down {FOXHUNT["downs"]} time(s). Final tally: {foxhunt_tally_text()}')
-            log('FOXHUNT', f'fox hunt OFF by {by} - fox shot down {FOXHUNT["downs"]}x; final tally: {foxhunt_tally_text(top=40)}; announced in {n} arena(s)')
-            return f'fox hunt OFF - fox shot down {FOXHUNT["downs"]}x; final tally: {foxhunt_tally_text(top=40)}'
+            n = foxhunt_say_all(f'FOX HUNT is over. {foxhunt_fox_text()} was shot down {FOXHUNT["downs"]} time(s). '
+                                f'{foxhunt_first_text()}Final tally: {foxhunt_tally_text()}')
+            log('FOXHUNT', f'fox hunt OFF by {by} - fox shot down {FOXHUNT["downs"]}x; {foxhunt_first_text().lower()}final tally: '
+                           f'{foxhunt_tally_text(top=40)}; announced in {n} arena(s)')
+            return f'fox hunt OFF - fox shot down {FOXHUNT["downs"]}x; {foxhunt_first_text().lower()}final tally: {foxhunt_tally_text(top=40)}'
         if verb in ('reset', 'clear'):
-            FOXHUNT.update({'tally': {}, 'downs': 0})
+            FOXHUNT.update({'tally': {}, 'downs': 0, 'first': None})
             _foxhunt_save()
             log('FOXHUNT', f'tally cleared by {by} (hunt is {"on" if FOXHUNT["on"] else "off"})')
             return 'fox hunt tally cleared' + ('' if FOXHUNT['on'] else ' (the hunt is off)')
@@ -2848,7 +2868,7 @@ def foxhunt_command(args, by='console'):
         if verb in ('tally', 'say'):
             if not FOXHUNT['on']:
                 return 'the fox hunt is not on - tally: ' + foxhunt_tally_text(top=40)
-            n = foxhunt_say_all(f'FOX HUNT tally: {foxhunt_tally_text()}')
+            n = foxhunt_say_all(f'FOX HUNT tally: {foxhunt_tally_text()}' + (f'. {foxhunt_first_text().strip()}' if foxhunt_first_text() else ''))
             return f'tally announced in {n} arena(s): {foxhunt_tally_text(top=40)}'
         if verb in ('status', 'show', '?'):
             return '\n'.join(foxhunt_status_lines())
@@ -2868,16 +2888,26 @@ def foxhunt_on_kill(killer, victim):
         vname = getattr(victim, 'current_pilot', None); kname = getattr(killer, 'current_pilot', None)
         if not vname or not kname or killer is victim or not foxhunt_is_fox(vname) or foxhunt_is_fox(kname):
             return
+        rid = getattr(victim, 'current_room', None)
         with _FOXHUNT_LOCK:
+            first = not FOXHUNT.get('first') and int(FOXHUNT['downs']) == 0          # v968f10m: the first kill of this hunt
             FOXHUNT['tally'][kname] = int(FOXHUNT['tally'].get(kname, 0)) + 1
             FOXHUNT['downs'] = int(FOXHUNT['downs']) + 1
+            if first:
+                FOXHUNT['first'] = {'pilot': kname, 'fox': vname, 'room': rid, 'at': time.time()}
             _foxhunt_save()
-            line = f'FOX HUNT: {kname} shot down {vname}! Tally: {foxhunt_tally_text()}'
+            if first:
+                line = f'FOX HUNT: FIRST KILL of the hunt! {kname} is the first to shoot down {vname}!'
+            else:
+                line = f'FOX HUNT: {kname} shot down {vname}! Tally: {foxhunt_tally_text()}'
             downs = FOXHUNT['downs']
-        rid = getattr(victim, 'current_room', None)
-        log('FOXHUNT', f'room {rid}: {kname} shot down the fox {vname} (fox down no. {downs}) - tally: {foxhunt_tally_text(top=40)}')
+        log('FOXHUNT', f'room {rid}: {kname} shot down the fox {vname} (fox down no. {downs}' + (', THE FIRST KILL of the hunt' if first else '')
+                       + f') - tally: {foxhunt_tally_text(top=40)}')
         # off the packet-receive path: the yellow line is sent reliably and waits for each client's ACK
-        threading.Thread(target=lambda: room_system_msg(rid, msg_prefixed('EVENT', line)), name='foxhunt-say', daemon=True).start()
+        if first and FOXHUNT_FIRST_KILL_ALL_ARENAS:
+            threading.Thread(target=lambda: foxhunt_say_all(line), name='foxhunt-say', daemon=True).start()
+        else:
+            threading.Thread(target=lambda: room_system_msg(rid, msg_prefixed('EVENT', line)), name='foxhunt-say', daemon=True).start()
     except Exception:
         logx('FOXHUNT', 'kill hook failed')
 
@@ -3265,6 +3295,123 @@ def ghost_watching(p):
         ghost_watch_end(p, '(no longer applies)')
         return False
     return True
+
+# --- v968f10n ARENA SWITCH: A BAIL-OUT COUNTS AS A DEATH -------------------------------------------------------------
+# Alon 11-29 17:22: 'we need a new switch for events, should be on the arena page on the website, "bailout counts as
+# a death". when enabled you will lose a pilot and a plane, this is important for deathbowl.'
+# What a bail-out costs without the switch (PILOT_FATE, v497f5): the PLANE, and the kill goes to whoever had damaged
+# it - booked at the moment of the bail. The PILOT is safe unless the canopy comes down on enemy ground (captured),
+# hits the ground or is shot. In a Death Bowl that is the way out of a lost fight: step out, keep the pilot.
+# And the tournament: tournament_on_plane_exit means a bail to cost a life (it lists MEC 5), but it is only reached
+# from the plane's own delete - and a bail from a DAMAGED plane never gets there: the kill is booked at the bail and
+# the husk coming down returns early ('kill was already booked at the bail -> no re-credit'). So the pilot who bails
+# out of a plane that was hit keeps his life; only a bail from an untouched plane costs one. Left as it is while the
+# switch is off (nobody asked to change the default).
+# With the switch (arena setting ev_bail_death, web Events tab): the pilot is lost AT THE BAIL, whatever plane he
+# leaves and wherever the canopy lands - deaths +1, streak broken, aces wiped, the pilot-loss points of a death in
+# the cockpit (the plane is booked as before: at the bail when it was damaged, when it comes down otherwise) - and,
+# in a tournament's competition phase, a life goes at the same moment (sysops excepted, as always). Booked ONCE:
+#   - what the canopy does afterwards (captured, hit the ground, shot) books no second pilot (bail_death_skip at the
+#     four places that book a canopy death);
+#   - the empty plane coming down takes no second life (bail_death_tn_done at the plane-exit hook);
+#   - a pilot already killed in the cockpit who somehow still 'bails' is booked with his plane as before, not here.
+# One key per bail: the canopy's object number (a repeated bail message is the same canopy). Console: baildeath [on|off].
+BAIL_IS_DEATH_ENABLED = True       # server switch; the arena decides (settings_json ev_bail_death)
+BAIL_DEATH_MARK_S = 900.0
+
+def bail_counts_as_death(room_id):
+    if not BAIL_IS_DEATH_ENABLED or room_id is None:
+        return False
+    try:
+        v = (db_get_room_settings(room_id) or {}).get('ev_bail_death')
+    except Exception:
+        return False
+    return str(v).strip().lower() in ('1', 'true', 'on', 'yes')
+
+def bail_death_at_bail(s):
+    """Called when a pilot has stepped out (his canopy exists). Books the pilot as lost if the arena says so.
+    Returns True when it booked."""
+    try:
+        rid = getattr(s, 'current_room', None); who = getattr(s, 'current_pilot', None)
+        chute = getattr(s, 'para_obj_number', None); plane = getattr(s, 'my_obj_number', None)
+        if not bail_counts_as_death(rid):
+            s.__dict__.pop('_bail_death', None)
+            return False
+        if not who or chute is None:
+            return False
+        m = s.__dict__.get('_bail_death')
+        if m and m[0] == chute and time.time() - m[2] < BAIL_DEATH_MARK_S:
+            return False                                     # the same bail again (a repeated message)
+        if s.__dict__.get('_cockpit_kill_t') is not None:
+            log('BAILDEATH', f'{who} bailed, but this life\'s pilot was already killed in the cockpit - his death is booked with the plane, not here')
+            return False
+        s.__dict__['_bail_death'] = [chute, plane, time.time(), False, False]      # chute, plane, when, life taken, canopy note logged
+        smode = scoring_mode_for_room(rid)
+        if smode is None:
+            log('BAILDEATH', f'{who} bailed out in room {rid} (bail-out counts as a death) - the arena does not score, no career change')
+        else:
+            db_credit_capture(who, mode=smode)               # deaths +1 (+ the arena's board), streak broken, squadron
+            if LIVE_ACE_TRACKING:
+                db_set_pilot_aces(who, 0)
+            s.k_deaths = getattr(s, 'k_deaths', 0) + 1
+            s.kills_since_death = 0
+            if TC_ECONOMY_2004:
+                _rmod = rank_loss_modifier_2004(_vs_victim_rank(s))
+                pen = int(round(PILOT_LOSS_PENALTY_2004 * _rmod)); how = f'pilot loss {PILOT_LOSS_PENALTY_2004} x {int(_rmod * 100)}% rank'
+            else:
+                pen = int(PILOT_DEATH_PENALTY); how = 'pilot death'
+            total = '?'
+            if pen:
+                _sc, _rk, _old = db_apply_score_delta(who, -pen, bomber=is_bomber_plane(getattr(s, 'plane_type', None)), mode=smode)
+                total = _sc
+                if _rk != _old:
+                    log('RANK', f'{who} DEMOTED rank {_old} -> {_rk} at score {_sc}')
+            log('BAILDEATH', f'{who} BAILED OUT in room {rid} where a bail-out counts as a death -> pilot lost: death +1, streak broken, '
+                             f'aces wiped, -{pen} ({how}) | total {total} (plane 0x{(plane or 0):04x} is booked as usual, canopy 0x{chute:04x})')
+        def _tell(_s=s):
+            try:
+                send_system_msg(_s, 'A bail-out counts as a death in this arena: pilot lost.')
+                if SEND_ACE_RANK_88 and smode is not None:
+                    send_ace_rank_88(_s, reason='(bail-out counts as a death)')
+                    send_stat_block_25(_s, reason='(bail-out counts as a death)')
+            except Exception:
+                logx('BAILDEATH', 'notice to the pilot failed')
+        threading.Thread(target=_tell, name='baildeath-tell', daemon=True).start()
+        try:
+            tournament_on_plane_exit(s, 5, 0)                # a life, in a tournament's competition phase
+            s.__dict__['_bail_death'][3] = True
+        except Exception:
+            logx('TOURNAMENT', 'bail-out life hook failed')
+        return True
+    except Exception:
+        logx('BAILDEATH', 'bail-out death booking failed')
+        return False
+
+def bail_death_skip(s, chute_obj, exitb=0):
+    """At a canopy's end: True when this canopy's pilot was already booked as lost at the bail (then the capture /
+    hit-the-ground / shot booking must not count him again)."""
+    try:
+        m = s.__dict__.get('_bail_death')
+        if not m or chute_obj is None or m[0] != chute_obj or time.time() - m[2] > BAIL_DEATH_MARK_S:
+            return False
+        if not m[4]:
+            m[4] = True
+            log('BAILDEATH', f'{s.current_pilot} canopy 0x{chute_obj:04x} ended (exit 0x{int(exitb) & 0xff:02x}) - his pilot was booked as lost '
+                             f'at the bail {time.time() - m[2]:.0f} s ago, not again')
+        return True
+    except Exception:
+        return False
+
+def bail_death_tn_done(s, plane_obj):
+    """At the empty plane's own delete: True (once) when the tournament life for this plane went at the bail."""
+    try:
+        m = s.__dict__.get('_bail_death')
+        if not m or plane_obj is None or m[1] != plane_obj or not m[3] or time.time() - m[2] > BAIL_DEATH_MARK_S:
+            return False
+        m[3] = False
+        return True
+    except Exception:
+        return False
 
 def _tn_ghost_on_exit(s, rid, cfg, e, who, mec_nib, se):
     """The client turns ghost by ITSELF when its death count reaches Lives after the competition start. The server
@@ -9835,6 +9982,21 @@ def console_handler():
                     log('CONSOLE', f'reset: room {_rid} winner {_w} - running')
                 except (IndexError, ValueError):
                     log('CONSOLE', 'usage: reset <room> [winner_camp]')
+            elif cmd == 'baildeath':
+                # v968f10n: baildeath [on|off] - server switch for the arena setting 'a bail-out counts as a death'
+                _a = (parts[1].split() if len(parts) > 1 else [])
+                if _a and _a[0].lower() in ('on', 'off'):
+                    globals()['BAIL_IS_DEATH_ENABLED'] = (_a[0].lower() == 'on')
+                _bd = []
+                try:
+                    for _r in db_get_open_rooms():
+                        if str((db_get_room_settings(_r[0]) or {}).get('ev_bail_death')).strip().lower() in ('1', 'true', 'on', 'yes'):
+                            _bd.append(f'{_r[0]} ({_r[1]})')
+                except Exception:
+                    pass
+                log('CONSOLE', f'baildeath = {"ON" if BAIL_IS_DEATH_ENABLED else "OFF (server switch - no arena counts a bail as a death)"}: '
+                               f'in an arena with "Bail-out counts as a death" ticked (web, Events tab) the pilot is lost at the bail and, in a '
+                               f'tournament, a life with him. Ticked now: {", ".join(_bd) or "no arena"}. `baildeath on|off`')
             elif cmd == 'foxhunt':
                 # v968f10l: foxhunt on [pilot ...] | off | status | tally | reset | fox <pilot ...>
                 _a = (parts[1].split() if len(parts) > 1 else [])
@@ -36671,7 +36833,7 @@ def _ingame_own_object_removed(s, tb, stored):
             # v968f8h: the canopy settles the pilot's fate ONCE - remember it for the empty plane (see the
             # 'bailed plane down after the canopy' branch in the death path)
             s.__dict__['_chute_fate'] = (getattr(s, 'bailed_plane_obj', None), (('captured' if (_pexit0 >> 4) == 2 else 'killed (no chute / hit the ground)') if (_pexit0 & 0xf) == 12 else ('killed' if (_pexit0 & 0xf) == 5 else 'landed')), time.time())
-            if PILOT_FATE_SCORING and (_pexit0 & 0xf) == 12 and s.current_pilot:
+            if PILOT_FATE_SCORING and (_pexit0 & 0xf) == 12 and s.current_pilot and not bail_death_skip(s, _ponum, _pexit0):   # v968f10n
                 _smode0 = scoring_mode_for_room(s.current_room)
                 if _smode0 is not None:
                     db_credit_capture(s.current_pilot, mode=_smode0)
@@ -36702,7 +36864,8 @@ def _ingame_own_object_removed(s, tb, stored):
                 _pkname = _pkkill.current_pilot if _pkkill is not None else None
                 _pksmode = scoring_mode_for_room(s.current_room)
                 if _pksmode is not None:
-                    db_credit_capture(s.current_pilot, mode=_pksmode)          # victim: lost pilot +1
+                    if not bail_death_skip(s, _ponum, _pexit0):                # v968f10n: not when the bail already cost the pilot
+                        db_credit_capture(s.current_pilot, mode=_pksmode)      # victim: lost pilot +1
                     if LIVE_ACE_TRACKING:
                         db_set_pilot_aces(s.current_pilot, 0)
                     if _pkname:
@@ -36881,7 +37044,7 @@ def _ingame_own_object_removed(s, tb, stored):
             # it came down at the bail). Any other landing = pilot safe, streak/aces intact.
             _pexit = stored[7] if len(stored) > 7 else 0
             s.__dict__['_chute_fate'] = (getattr(s, 'bailed_plane_obj', None), (('captured' if (_pexit >> 4) == 2 else 'killed (no chute / hit the ground)') if (_pexit & 0xf) == 12 else ('killed' if (_pexit & 0xf) == 5 else 'landed')), time.time())   # v968f8h
-            if PILOT_FATE_SCORING and (_pexit & 0xf) == 12 and s.current_pilot:
+            if PILOT_FATE_SCORING and (_pexit & 0xf) == 12 and s.current_pilot and not bail_death_skip(s, _onum, _pexit):   # v968f10n
                 _smode2 = scoring_mode_for_room(s.current_room)
                 if _smode2 is not None:
                     db_credit_capture(s.current_pilot, mode=_smode2)
@@ -36952,6 +37115,7 @@ def _ingame_own_object_removed(s, tb, stored):
         # NOT re-banner. Consume the mark so a recycled Number can't inherit it.
         _booked536 = _BAIL_KILL_BOOKED.pop(_onum, None) if _onum is not None else None
         if _booked536 is not None:
+            bail_death_tn_done(s, _onum)                  # v968f10n: the husk is down - the bail's life mark is used up
             _pd536 = build_delete_object_3(onumber=_onum, client_number=None)
             for _peer536 in get_sessions_in_room(s.current_room):
                 if _peer536 is not s:
@@ -37068,7 +37232,10 @@ def _ingame_own_object_removed(s, tb, stored):
                          + (f', hunter=0x{_hunter:04x}' if _hunter is not None else '')
                          + ') -> drop plane, stay in arena, re-arm confirm')
         try:
-            tournament_on_plane_exit(s, mec_nib, se)      # v952f5: lives / winner
+            if bail_death_tn_done(s, _onum):              # v968f10n: this plane's life went at the bail
+                log('TOURNAMENT', f'{s.current_pilot}: plane 0x{_onum:04x} down after the bail - the life was taken at the bail, not again')
+            else:
+                tournament_on_plane_exit(s, mec_nib, se)      # v952f5: lives / winner
         except Exception:
             logx('TOURNAMENT', 'exit hook failed')
 
@@ -41953,7 +42120,8 @@ def handle_post_auth(s, cmd, pl):
                                          f'{s.current_pilot})', to=3.0)
                         _smode519 = scoring_mode_for_room(s.current_room)
                         if _smode519 is not None and _powner.current_pilot:
-                            db_credit_capture(_powner.current_pilot, mode=_smode519)
+                            if not bail_death_skip(_powner, _pvic, 0x55):      # v968f10n: not when the bail already cost the pilot
+                                db_credit_capture(_powner.current_pilot, mode=_smode519)
                             if LIVE_ACE_TRACKING:
                                 db_set_pilot_aces(_powner.current_pilot, 0)
                             db_apply_score_delta(s.current_pilot, PILOT_KILL_SCORE, mode=_smode519)   # v781f5: a PENALTY
@@ -42936,6 +43104,7 @@ def handle_post_auth(s, cmd, pl):
             else:
                 log('POST-AUTH', 'parachute msg-4 consumed, not confirmed (SEND_PARACHUTER off or '
                                  'no plane) - counters resynced only')
+            bail_death_at_bail(s)                 # v968f10n: arena switch 'a bail-out counts as a death' (no-op when unticked)
             # *** v247: the bail does not CREATE the attribution - the damage report already did.
             # It just tells us the pilot is out, so the plane's eventual crash is a kill, however
             # long it takes to fall. Mark the latch so the log explains itself.

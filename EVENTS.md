@@ -21,6 +21,7 @@ form are in MODERATION.md.
 | Event mode | Unlock N min after the event start | delay with an "in MM:SS" countdown on the client |
 | Event mode | Fly button enabled from the start | untick = the HQ Fly button is grey until `##FlyEnable` (or the fight). Only read with event mode on: an arena without event mode always starts with its Fly button (v968f9g) |
 | Event mode | Event length (min) | counted from the start of the fight; when it elapses the server ends the event (tournament finished - fewest deaths wins, tie = draw - and weapons locked, "EVENT OVER"); 5-min and 1-min warnings; 0 = until `event end`/`hold` by hand |
+| Event mode | Bail-out counts as a death | v968f10n: a pilot who bails out loses his PILOT as well as the plane, whatever plane he leaves and wherever the canopy lands: death +1, streak and aces gone, the pilot-loss points of a death in the cockpit - and in a tournament a life, at the moment of the bail. Unticked (default): the plane is lost, the pilot is safe unless captured or killed under the canopy - and a bail out of a plane that was already hit does NOT cost a tournament life. Independent of tournament and event mode. Tick it for a Death Bowl. |
 
 Settings reach a client when it enters the arena - have everybody leave to the lobby and re-enter after
 a change. `##JoinDisable` beforehand keeps them in HQ.
@@ -74,6 +75,11 @@ During the competition the server counts lives (crash, collision, bail, shot dow
 tabbing is not allowed), refuses Fly asks from latecomers and from pilots out of lives (ghosts are
 re-ghosted on their next plane), and with "last one flying wins" sends the result and the banner.
 Moderators never count and are never refused.
+
+**Bail-outs and lives** (v968f10n). Without "Bail-out counts as a death" a bail costs a life only when the plane
+the pilot left was untouched: for a plane that had been hit, the kill is booked at the bail and the life is never
+taken - stepping out of a lost fight keeps the pilot in the round. With the box ticked every bail costs a life, at
+the bail, once (the empty plane coming down and the canopy's fate cost nothing more).
 
 **Grey instead of lit-and-dead** (v968f10h). Whenever the tournament would refuse a pilot's Fly ask - the round is
 finished and not yet reset, joining has closed and he is not a participant, he is out of lives without ghosting -
@@ -225,7 +231,9 @@ most points - or most air kills with `"victory": "kills"` - wins ("GE WINS", or 
   team move from arena to arena, use the server switch instead: `##foxhunt on` (sysops, from an arena or the
   lobby chat) or `foxhunt on` on the console. Every time the fox is shot down, the arena he is in reads
   `FOX HUNT: <killer> shot down FOX@FA! Tally: Skyyr 2, Celt 1` - one tally for the whole hunt, whatever arena
-  the kills happened in. `foxhunt off` ends the hunt and reads the final tally to every arena. `foxhunt on <pilot>`
+  the kills happened in. The first kill of the hunt gets its own line in every arena (`FOX HUNT: FIRST KILL of the
+  hunt! <killer> is the first to shoot down FOX@FA!`). `foxhunt off` ends the hunt and reads the closing line to
+  every arena: how often the fox went down, `First kill: <killer>.` and the final tally. `foxhunt on <pilot>`
   names another fox, `foxhunt` shows the state, `foxhunt tally` reads the tally out, `foxhunt reset` clears it.
   It gives no points and needs no arena setting; see MODERATION.md for the full row.
 - `messages`: every arena broadcast the engine makes is a template you may override, e.g.
@@ -253,7 +261,8 @@ flying wins -> `##JoinDisable` while briefing -> `##JoinEnable`; pilots spawn (c
 `##EventClose` when the field is complete -> the clock (or `##EventFight`) starts the competition -> the
 server announces the winner -> `##EventReset` (or `##ResetGame` for a full arena rebuild).
 
-*Death Bowl (one life, air start, nobody shoots before the bell):* web: tournament on, lives 1, last one
+*Death Bowl (one life, air start, nobody shoots before the bell):* web: tournament on, lives 1, "Bail-out counts
+as a death" ticked, last one
 flying wins, event mode on, "Engines free while locked" ticked, Fly button on; joining and shooting as you
 like (0 / 0 is fine). Pilots enter and fly - engines run, weapons refuse. `##EventOpen 180` -> three
 minutes of joining on every clock, then the shooting countdown, then the server frees the weapons and
