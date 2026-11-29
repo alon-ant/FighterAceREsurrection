@@ -286,6 +286,7 @@ SRV = {
     'radar_read': None,       # v949f5: extract_radar_from_gamedef(blob) -> {rd_*}
     'tournament_read': None,  # v952f5: extract_tournament_from_gamedef(blob) -> {tn_*}
     'physics_read': None,     # v968f10i: extract_physics_from_gamedef(blob) -> {ph_*}
+    'rotation_read': None,    # v968f10k: rotation_read(room_id) -> {'lines': [...], 'teams': n, 'rotated': bool}
     'log': print
 }
 
@@ -2735,6 +2736,43 @@ class WebInterfaceHandler(BaseHTTPRequestHandler):
                 'onclick="return confirm(\'Reset this arena now? Everyone in it is sent back to the lobby after a 3 s countdown.\');" '
                 'class="btn-red" style="padding:8px 18px;">Reset arena now</a>'
                 ' &nbsp; <a href="/admin/arena_reset?room=' + str(room_id) + '&winner=ask" style="color:#666;">announce a winner first...</a></div>')
+            # TEAM ROTATION (v968f10k): after a victory the countries change places on the map
+            _rot_on = str(overrides.get('rot_enabled', '') or '').strip().lower() in ('1', 'true', 'on', 'yes')
+            _rot_mode = str(overrides.get('rot_mode', 'clockwise') or 'clockwise').lower()
+            if _rot_mode not in ('clockwise', 'anticlockwise', 'random'):
+                _rot_mode = 'clockwise'
+            _rot_st = {}
+            try:
+                if SRV.get('rotation_read'):
+                    _rot_st = SRV['rotation_read'](room_id) or {}
+            except Exception:
+                _rot_st = {}
+            _rot_lines = [str(x) for x in (_rot_st.get('lines') or [])]
+            winmode_html += (
+                '<h3>Team rotation</h3>'
+                '<p style="color:#888; font-size:0.85em; max-width:560px;">When a round ends with a victory the countries change '
+                'places on the map for the next round: each country takes over all the start territories (airfields, factories, '
+                'everything) of another one. The planes stay with their country. <em>Clockwise</em> and <em>anti-clockwise</em> go '
+                'round the map as it is drawn (north up); <em>random</em> draws a new place for every country; with two countries '
+                'every choice is a swap. Only a reset <strong>with a winner</strong> rotates (the win condition above, or '
+                '<em>announce a winner first</em>); the plain Reset button keeps the positions. Untick the box and the next reset '
+                'puts everybody back where the arena was built.</p>'
+                '<label style="display:block; margin:12px 0;"><input type="checkbox" name="s_rot_enabled" value="1"'
+                + (' checked' if _rot_on else '') + '> Rotate the teams after a victory</label>'
+                '<label style="display:block; margin:12px 0;">Direction<br>'
+                '<select name="s_rot_mode" style="padding:7px; margin-top:3px; min-width:340px;">'
+                + ''.join('<option value="' + v + '"' + (' selected' if _rot_mode == v else '') + '>' + l + '</option>'
+                          for v, l in (('clockwise', 'Clockwise - every country moves to the next position clockwise'),
+                                       ('anticlockwise', 'Anti-clockwise - every country moves to the next position anti-clockwise'),
+                                       ('random', 'Random - a new position for every country, drawn at each victory')))
+                + '</select></label>'
+                + ('<pre style="background:#f4f4f4; border:1px solid #ddd; padding:8px 10px; max-width:860px; overflow-x:auto; '
+                   'font-size:0.85em;">' + hesc('\n'.join(_rot_lines)) + '</pre>' if _rot_lines else
+                   '<p class="muted" style="max-width:640px;">Positions are shown here once the game server runs v968f10k or later.</p>')
+                + ('<p class="muted" style="max-width:640px;">This terrain has no scene table in mapdata (trn_tables) - the countries '
+                   'are ordered by number, not by their place on the map.</p>' if (_rot_lines and not _rot_st.get('geometry', True)) else '')
+                + ('<p class="muted" style="max-width:640px;">Fewer than two countries start with territory on this map - nothing to rotate.</p>'
+                   if (_rot_lines and int(_rot_st.get('teams', 0) or 0) < 2) else ''))
             # RUNWAY CRATERS (v686f5): per-arena CratersVanishDelay (minutes) / CratersVanishNumber
             _cvd = overrides.get('craters_vanish_min', '')
             _cvn = overrides.get('craters_vanish_max', '')
@@ -4685,6 +4723,11 @@ tick();setInterval(tick,5000);
             _wm = qs.get('s_tc_win_mode', [''])[0].strip().lower()          # v640f5
             if _wm in ('off', 'all', 'eliminated', 'wipeout'):
                 settings['tc_win_mode'] = 'eliminated' if _wm == 'wipeout' else _wm   # v933f5
+            if qs.get('s_rot_enabled', [''])[0].strip():                     # v968f10k: team rotation after a victory
+                settings['rot_enabled'] = 1
+            _rm = qs.get('s_rot_mode', [''])[0].strip().lower()
+            if _rm in ('anticlockwise', 'random') or (_rm == 'clockwise' and settings.get('rot_enabled')):
+                settings['rot_mode'] = _rm
             _smv = qs.get('s_supply_mode', [''])[0].strip().lower()        # v964f5
             if _smv in ('car', 'both'):
                 settings['supply_mode'] = _smv
@@ -5066,8 +5109,9 @@ def start_web_server(db_path, get_ticket_fn, gen_ticket_fn, log_fn, settings_rea
                      password_read_fn=None, arena_reset_fn=None, craters_defaults_fn=None,
                      server_py=None, version=None, push_lobby_news_fn=None, plane_roster_fn=None,
                      reality_read_fn=None, radar_read_fn=None, tournament_read_fn=None,
-                     evs_parse_fn=None, online_players_fn=None, physics_read_fn=None):
+                     evs_parse_fn=None, online_players_fn=None, physics_read_fn=None, rotation_read_fn=None):
     SRV['physics_read'] = physics_read_fn            # v968f10i: realism-factor sliders
+    SRV['rotation_read'] = rotation_read_fn          # v968f10k: team rotation status
     SRV['online_players'] = online_players_fn        # v968f7a: web_online_players() -> dict (/whosonline)
     SRV['reality_read'] = reality_read_fn   # v948f5: date/time/weather editor defaults
     SRV['radar_read'] = radar_read_fn       # v949f5: radar editor defaults

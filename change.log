@@ -16817,3 +16817,76 @@ v968f10f-stable  (2026-11-29)  MSG 135 'HIGH BANDWIDTH': WHAT IT IS, AND A TEST 
     - not built by decision: msg 135 high bandwidth (rolled back), msg 94, msg 65 / 46, msg 45, msg 61 answer,
       msg 146, the in-arena Game action box (msg 46 -> 49).
     - Combat Action content is a first cut; what else to show is open.
+
+v968f10k  TEAM ROTATION AFTER A VICTORY   (2026-11-29, Alon: "When an arena is reset due to victory (and a flag is
+          checked on the arena settings on the server web page) the teams should switch position. we can have either
+          random repositioning, clockwise or anti-clockwise rotation. this requires patching the gamedef")
+  NOT DEPLOYED, NOT BANKED. server.py + web_server.py (they belong together; an older web_server.py still starts,
+  without the section). Backups: _scratch/server.py.bak_v968f10j, web_server.py.bak_v968f10j, MODERATION.md.bak_v968f10j.
+  WHERE A TEAM SITS: one table in the GAME_DEF, 'Assign 5 territories' = 8 dwords right before the terrain byte,
+    territory -> camp (parse_gamedef_territories; offset = gamedef_startground_offset - 33). The terrain file gives
+    scene -> territory. Client and server build the round's scene owners from the two; the server also sends its result
+    to every entering pilot (msg 42). Live room 172 has run the table 4,2,0,1,3 since it was made - a re-ordered table
+    is nothing new to the client.
+  WHAT ROTATION IS: the same table with the COUNTRIES permuted - each country takes ALL start territories of another
+    one; planes, names and colours stay with the country. Position of a country = centre of its start scenes; order =
+    compass bearing round the middle of those centres, north up as the map is drawn (+y north, tc_grid). Clockwise:
+    everyone to the next position clockwise; anti-clockwise the reverse; random: a new place for everybody, nobody
+    keeps his own; two countries: always a swap. trn02 clockwise from north: JP east, GE south-east, GB south-west,
+    US west, SU north -> first clockwise move gives the table 1,3,0,4,2.
+  RULE: settings rot_enabled / rot_mode (web: General tab, 'Team rotation' under the win condition).
+    reset WITH a winner (TC win check incl. a draw, web 'announce a winner', console reset <room> <camp>) -> rotate;
+    reset without (##ResetGame, web Reset button) -> positions kept; box unticked -> any reset restores the GAME_DEF's
+    own positions. Decided at the START of arena_reset (before the countdown) so every GAME_DEF served from then on
+    carries the new table; the server's scene owners follow in arena_reset_state once the arena is empty.
+    Pilots read one line after '... has won!': 'Next round: the countries change places (clockwise).'
+  STATE: arena_rotation.json next to the database (room -> GAME_DEF's own table, table in force, count, mode, time);
+    survives a restart and a web save; dropped when the arena's own table changes. The stored GAME_DEF is not touched.
+  SERVER CHANGES: rotation block before send_scene_snapshot_42_to; apply_room_territories uses the table in force;
+    build_lz_gamedef writes it (32 bytes in place) ; arena_reset(..., rotate=None); the arena-list 212 cache key
+    includes it; event_note_gamedef remembers which table a client was served and the entry logs a client that still
+    holds the older one (msg 42 sets its scene owners anyway); fleet_spawn raises a scripted naval group for the
+    country sitting in its waters this round.
+    ALSO: tc_check_win took the round's countries from the raw TERRITORY numbers (same thing only while the table is
+    0,1,2,3,4). Now from the table in force (room_home_owner). Side effect, a fix: on a two-country arena the
+    'eliminated' mode saw five countries, three of them without scenes, and would have ended the round at once.
+  CONSOLE: rotate | rotate <room> | rotate <room> cw|ccw|random|original (= arena reset with that move) | rotate on|off.
+  TEST: _scratch/test_10k.py, 71 checks on a copy of the database: geometry against the grid labels, the three moves,
+    live room 172's table, the rule, restart, served GAME_DEF table == server scene owners (60/60) with everything else
+    byte-identical, the whole reset as the win check starts it, console, web page + save, older web_server.py.
+    Earlier tests 9k..10i pass unchanged.
+  NOT CHECKED - needs a client: what the map shows after a rotation (the client's own scene printout at load is the
+    raw terrain territory, same on live with 4,2,0,1,3, so it cannot confirm the table); a pilot who re-enters without
+    clicking the arena again (would hold the older GAME_DEF - the ROTATE entry line names him); which way 'clockwise'
+    looks on the real map (derived from tc_grid, not seen).
+
+BANKED: v968f10k-stable   (user 14:11 local: "looks good. bank")   previous bank: v968f10j-stable (11-29, earlier today)
+  SNAPSHOT: _scratch/bank/server.py.v968f10k (2836761 B, sha1 45776fb6afe7...) + web_server.py.v968f10k (357467 B, sha1 0288f5d69b70...)
+    + fa_logging.py.v968f10k / EVENTS.md.v968f10k (both unchanged since the v968f10j bank) + MODERATION.md.v968f10k (the rotate row)
+    - byte-identical to the working files. VERSION string v968f10k -> v968f10k-stable is the only difference to the
+      server.py Alon ran locally from 12:07:02 UTC.
+    - server.py AND web_server.py belong together (the Team rotation section). An older web_server.py still starts,
+      without the section.
+    - arena_rotation.json is STATE, not part of the bank and not to be copied to the live server: it is written by
+      the server itself. The local one holds room 49 at 4,3,0,1,2 (the last test move, random).
+  IN THIS BANK (entry above, since the v968f10j bank):
+    10k team rotation after a victory: territory table permuted (clockwise / anti-clockwise / random), web tick box
+        + direction, console rotate, state in arena_rotation.json; win check takes the round's countries from the
+        table in force; scripted naval groups follow the waters.
+  STATE AT BANK - what has been seen working:
+    - Alon's local run of 12:07:02 UTC (run_20261129_140702.log), room 49, one client, four resets through the web
+      'announce a winner' button:
+        12:08:22 winner GB, box not yet ticked -> no rotation, table 0,1,2,3,4 applied;
+        12:09:14 clockwise  -> 1,3,0,4,2  (ROTATE line, SCENE42 '[team rotation ...]', 12:09:34 GAME_DEF served rotated);
+        12:10:19 anticlockwise -> back to 0,1,2,3,4;
+        12:11:00 random -> 4,3,0,1,2 (12:11:19 served rotated).
+      No 'GAME_DEF served before the last rotation' line, no exception. His word: 'looks good'.
+  STATE AT BANK - NOT yet seen working:
+    - several clients; a round ended by the TC win check itself (only the web button was used); a draw.
+    - an arena with two countries; an arena whose own table is not 0,1,2,3,4 (live room 172: 4,2,0,1,3) - tests only.
+    - naval task groups after a rotation (trn06 only); a terrain without a scene table.
+    - a server restart with a rotation in force (test only).
+    - everything listed as not seen at the v968f10j bank (10h with Taurus, realism factors in flight, ...).
+  KNOWN AND OPEN AT BANK:
+    - LIVE = v968f10e-stable (started 11-28 11:38:51 UTC). Nothing of 10g-10k is deployed.
+    - 'clockwise' was derived from the grid formula; Alon saw the result and did not object, not confirmed in words.

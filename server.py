@@ -353,7 +353,7 @@ for _stream in (sys.stdout, sys.stderr):
 # what a session log is read against when reconstructing which code served a run - so it must never
 # drift from the docstring again. v286 shipped with the banner still hardcoded to 'v285', which made
 # a live log claim the wrong build and sent a diagnosis down the wrong path. Bump VERSION only.
-VERSION = 'v968f10j-stable'
+VERSION = 'v968f10k-stable'
 
 HOST = "0.0.0.0"; PORT = 38999
 FA_EPOCH = 0x7C558180; STATUS_INDEX = 0x1FF
@@ -1797,6 +1797,7 @@ def event_note_gamedef(s, room_id):
     try:
         s.__dict__.setdefault('_evtab', {})[room_id] = (_EVENT_TABLE_ROOMS.get(room_id) is True)
         s.__dict__.setdefault('_flyno', {})[room_id] = (_FLY_SERVED.get(room_id) is False)     # v968f9i
+        s.__dict__.setdefault('_rotgd', {})[room_id] = rotation_key(room_id)                   # v968f10k
     except Exception:
         pass
 
@@ -7501,6 +7502,22 @@ def build_lz_gamedef(blob, planeset=0, force_ffa=False, plane_camp=None, arena_s
                 log('PHYSICS', f'room {room_id}: realism factors {_phm}')
     except Exception:
         logx('GAMEDEF212', 'realism-factor patch failed')
+    # v968f10k TEAM ROTATION: the territory table in force (8 dwords before the terrain byte) - 32 bytes in place.
+    try:
+        if TEAM_ROTATION_ENABLED and room_id is not None:
+            _sg10k = gamedef_startground_offset(d)
+            if _sg10k is not None and _sg10k >= 33:
+                _own10k = list(struct.unpack_from('<8i', d, _sg10k - 33))
+                _eff10k = rotation_effective_tmap(room_id, _own10k, discard=False)
+                if _eff10k != _own10k:
+                    struct.pack_into('<8i', d, _sg10k - 33, *_eff10k)
+                    if _ROT_SERVED_LOGGED.get(room_id) != tuple(_eff10k):
+                        _ROT_SERVED_LOGGED[room_id] = tuple(_eff10k)
+                        log('ROTATE', f'room {room_id}: GAME_DEF served with the rotated territory table {_eff10k[:5]} (its own: {_own10k[:5]})')
+                else:
+                    _ROT_SERVED_LOGGED.pop(room_id, None)
+    except Exception:
+        logx('GAMEDEF212', 'team-rotation patch failed - the arena\'s own territory table served')
     # v952f5 TOURNAMENT (web editor): [Tournament] Active / Lives / Ghosting / AllowTabbing /
     # LastIsWinner / StartDelay (joining window, min) / ShootDelay - length-preserving, tail-anchored.
     try:
@@ -9640,6 +9657,29 @@ def console_handler():
                     log('CONSOLE', f'reset: room {_rid} winner {_w} - running')
                 except (IndexError, ValueError):
                     log('CONSOLE', 'usage: reset <room> [winner_camp]')
+            elif cmd == 'rotate':
+                # v968f10k: rotate | rotate <room> | rotate <room> cw|ccw|random|original | rotate on|off
+                _a = (parts[1].split() if len(parts) > 1 else [])
+                try:
+                    if not _a:
+                        for _l in rotation_status_lines(): log('CONSOLE', _l)
+                    elif _a[0].lower() in ('on', 'off'):
+                        globals()['TEAM_ROTATION_ENABLED'] = (_a[0].lower() == 'on')
+                        log('CONSOLE', 'team rotation ' + ('ON - arenas with the box ticked rotate after a victory' if TEAM_ROTATION_ENABLED
+                                                           else 'OFF - every GAME_DEF is served with the arena\'s own territory table again; '
+                                                                'a running round keeps its scene owners until the arena is reset'))
+                    elif len(_a) == 1:
+                        for _l in rotation_status_lines(int(_a[0], 0)): log('CONSOLE', _l)
+                    else:
+                        _rid = int(_a[0], 0); _w = _a[1].lower()
+                        _m = 'original' if _w in ('original', 'reset', 'home') else rotation_mode_word(_w)
+                        if _m is None:
+                            log('CONSOLE', 'usage: rotate <room> cw|ccw|random|original')
+                        else:
+                            arena_reset(_rid, winner_camp=None, reason=f'(rotate {_m})', by='console', rotate=_m)
+                            log('CONSOLE', f'rotate: room {_rid} {_m} - arena reset running (announce, countdown, rebuild); `rotate {_rid}` shows the result')
+                except (IndexError, ValueError):
+                    log('CONSOLE', 'usage: rotate | rotate <room> | rotate <room> cw|ccw|random|original | rotate on|off')
             elif cmd == 'train':
                 # v613f5: train <road> <node> [wagons] [camp] | train speed <onum> <mps> | train del <onum> | train list
                 global TRAIN_LOCO_CLASS, TRAIN_WAGON_CLASS, TRAIN_STATE_MOVING, TRAIN_SPEED_UNIT, TRAIN_CLIENT_SPEED_MULT
@@ -14277,7 +14317,7 @@ def send_arenalist_with_gamedefs(s, rooms, label):
                 # pilots kept the old 212 until their lobby re-initialised).
                 try:
                     _sj = json.dumps(db_get_room_settings(r[0]) or {}, sort_keys=True)
-                    blob_key = (blob_key, hash(_sj), fly_gamedef_flag(r[0]))     # v968f9h: + a host's Fly-button command
+                    blob_key = (blob_key, hash(_sj), fly_gamedef_flag(r[0]), rotation_key(r[0]))     # v968f9h: + a host's Fly-button command; v968f10k: + team rotation
                 except Exception:
                     pass
                 if sent_map.get(r[0]) == blob_key:
@@ -20808,6 +20848,10 @@ def fleet_formation_slots(kind, n, spacing):
 def fleet_spawn(rid, g, reason=''):
     """Raise one scripted task group. Returns the gid or None."""
     camp = int(g.get('camp', 0))
+    _c10k = rotation_camp_for(rid, camp)        # v968f10k: the group belongs to whoever sits in those waters this round
+    if _c10k != camp:
+        log('FLEET', f'room {rid}: group {g.get("name")!r} is scripted for camp {camp} - after the team rotation camp {_c10k} sits there, raised for it')
+        camp = _c10k
     sx, sy = (float(g['spawn'][0]), float(g['spawn'][1])) if g.get('spawn') else (None, None)
     if sx is None:
         pts = g.get('patrol') or []
@@ -25416,15 +25460,30 @@ def room_system_msg(room_id, text, camp=None):
     log('SYSMSG', f'room {room_id}{"" if camp is None else f" camp {camp}"}: {text} -> {n}')
     return n
 
-def arena_reset(room_id, winner_camp=None, reason='', by='console'):
-    """Announce, count down, boot everyone, rebuild. Runs in its own thread."""
+def arena_reset(room_id, winner_camp=None, reason='', by='console', rotate=None):
+    """Announce, count down, boot everyone, rebuild. Runs in its own thread.
+    v968f10k: rotate = None (the arena's own rule: a reset with a winner rotates when ticked on the web) or a forced
+    move 'clockwise' | 'anticlockwise' | 'random' | 'original' (console `rotate`)."""
     def _run():
         sessions = [x for x in get_sessions_in_room(room_id) if getattr(x, 'entered_game', False)]
         log('RESET', f'room {room_id}: ARENA RESET by {by} {reason} - winner camp {winner_camp}, {len(sessions)} session(s) in-game')
+        # v968f10k: the next round's positions are decided NOW, before the countdown - every GAME_DEF served from
+        # here on (the pilots are about to land in the lobby and click the arena) already carries them; the
+        # server's own scene owners follow in arena_reset_state, once the arena is empty.
+        _rot10k = None
+        try:
+            _rot10k = rotation_on_reset(room_id, victory=(winner_camp is not None or by == 'TC win check'), by=by, force=rotate)
+        except Exception:
+            logx('ROTATE', 'team rotation at reset failed - positions unchanged')
         if winner_camp is not None:
             tc_say(room_id, f'AI: {tc_camp_full(winner_camp)} has won!')
             room_system_msg(room_id, f'{tc_camp_full(winner_camp)} has won!')
             time.sleep(2.0)
+        if _rot10k:
+            try:
+                room_system_msg(room_id, _rot10k)
+            except Exception:
+                pass
         tc_say(room_id, 'AI: Arena reset, please leave the arena.')
         room_system_msg(room_id, 'Arena reset, please leave the arena.')
         time.sleep(1.5)
@@ -25516,7 +25575,9 @@ def tc_check_win(room_id):
     # one, and the very first check decides too.
     _base = {}
     try:
-        _base = SCENE_TERRITORY_BY_TERRAIN.get(_tbase(tkey)) or {}
+        # v968f10k: scene -> COUNTRY at the start of the round (territory through the table in force), not the raw
+        # territory number - the same thing while the table is 0,1,2,3,4, but not on a re-assigned or rotated map.
+        _base = room_home_owner(room_id, tkey)
     except Exception:
         _base = {}
     _base_camps = sorted({int(c) for c in _base.values() if c is not None and 0 <= int(c) <= 4})
@@ -34286,6 +34347,9 @@ def apply_room_territories(room_id, reason=''):
         names, tmap = parse_gamedef_territories(row[0])
         if tmap is None:
             return False
+        _own10k = [int(x) for x in tmap[:8]]
+        tmap = rotation_effective_tmap(room_id, tmap)               # v968f10k: the table in force (team rotation)
+        _rot10k = f' [team rotation: the GAME_DEF has {_own10k[:5]}]' if list(tmap) != _own10k else ''
         terrain = int(row[1]) if row[1] is not None else DEFAULT_TERRAIN
         tkey = _probe_terrain_for_room(room_id)                     # v629f5: the room's OWN key
         base = SCENE_TERRITORY_BY_TERRAIN.get(terrain)
@@ -34304,16 +34368,387 @@ def apply_room_territories(room_id, reason=''):
         for c in newtab.values():
             counts[c] = counts.get(c, 0) + 1
         _summary = ', '.join('camp %d (%s) x%d' % (c, (names or {}).get(c, ('?',))[0], n) for c, n in sorted(counts.items()))
-        log('SCENE42', f'room {room_id}: territories {tmap[:5]} -> camps applied to ownership key {tkey} ({_summary}) {reason}')
+        log('SCENE42', f'room {room_id}: territories {tmap[:5]} -> camps applied to ownership key {tkey} ({_summary}) {reason}{_rot10k}')
         return True
     except Exception:
         logx('SCENE42', 'territory assignment failed')
         return False
 
+# --- v968f10k TEAM ROTATION AFTER A VICTORY ------------------------------------------------------------------------
+# Alon 11-29: 'When an arena is reset due to victory (and a flag is checked on the arena settings on the server web
+# page) the teams should switch position. we can have either random repositioning, clockwise or anti-clockwise
+# rotation. this requires patching the gamedef'.
+# Where a team sits is ONE table in the arena's GAME_DEF: 'Assign 5 territories', 8 dwords right before the terrain
+# byte, territory -> camp (parse_gamedef_territories). The terrain file says which scene lies in which territory, the
+# table says which country owns the territory at the start. Client and server both build the round's scene owners
+# from it (the server in apply_room_territories, and it also sends the result to every entering pilot as msg 42).
+# The live TC arena (room 172) already runs a table that is not 0,1,2,3,4 - set when the arena was made - so a
+# re-ordered table is nothing new to the client.
+# Rotation = the same table with the COUNTRIES permuted: every country takes over all the territories of another
+# one. 'Clockwise' is measured on the map: each country's position is the centre of the scenes it starts with, the
+# countries are ordered by compass bearing around the middle of those positions (north up, as the map is drawn:
+# +y is north in tc_grid), and each one moves to the place of the next country clockwise. Anti-clockwise is the
+# reverse; random draws a new place for everybody (nobody keeps his own); with two countries every mode is a swap.
+# The stored GAME_DEF is never touched: the table in force is kept per arena in arena_rotation.json (next to the
+# database, survives a restart, like arena_clocks.json) together with the GAME_DEF's own table it was made from -
+# when that one is edited (another terrain, another assignment) the rotation is dropped. build_lz_gamedef writes the
+# table in force into every GAME_DEF it serves (32 bytes, nothing moves).
+# Rule: arena setting rot_enabled + rot_mode (web: General tab, under the win condition). A reset WITH a winner (the
+# TC win check - also a draw -, the web 'announce a winner' button, console `reset <room> <camp>`) rotates; a reset
+# without one (##ResetGame, the web Reset button) keeps the positions; with the box unticked any reset puts the
+# countries back where the GAME_DEF has them. Console: rotate | rotate <room> | rotate <room> cw|ccw|random|original
+# (= an arena reset with that move) | rotate on|off.
+import random as _rot_random
+TEAM_ROTATION_ENABLED = True
+ROTATION_FILE = os.path.join(SERVER_DIR, 'arena_rotation.json')
+ROTATION_MODES = ('clockwise', 'anticlockwise', 'random')
+_ROTATION = {}                 # room_id -> {'base': [8 ints], 'tmap': [8 ints], 'rounds': n, 'mode': str, 'at': time}
+_ROTATION_LOADED = [False]
+_ROTATION_LOCK = threading.RLock()
+_ROT_SERVED_LOGGED = {}        # room_id -> tuple last logged as served
+_ROT_COMPASS = ('north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west')
+
+def rotation_mode_word(v):
+    v = str(v or '').strip().lower().replace('-', '').replace('_', '').replace(' ', '')
+    if v in ('cw', 'clockwise', 'clock'):
+        return 'clockwise'
+    if v in ('ccw', 'acw', 'anticlockwise', 'counterclockwise', 'anti'):
+        return 'anticlockwise'
+    if v in ('random', 'rand', 'rnd', 'shuffle'):
+        return 'random'
+    return None
+
+def _rotation_camp_map(base, tmap):
+    """{country in the GAME_DEF's table: country sitting there now} when tmap is base with the countries permuted,
+    else None."""
+    try:
+        base = [int(x) for x in list(base)[:8]]; tmap = [int(x) for x in list(tmap)[:8]]
+        if len(base) != 8 or len(tmap) != 8:
+            return None
+        m = {}
+        for b, t in zip(base, tmap):
+            if not (0 <= b <= 7):
+                if t != b:
+                    return None
+                continue
+            if not (0 <= t <= 7) or m.setdefault(b, t) != t:
+                return None
+        if len(set(m.values())) != len(m) or set(m.values()) != set(m.keys()):
+            return None
+        return m
+    except Exception:
+        return None
+
+def _rotation_load():
+    if _ROTATION_LOADED[0]:
+        return
+    _ROTATION_LOADED[0] = True
+    try:
+        with open(ROTATION_FILE, 'r', encoding='utf-8') as f:
+            raw = json.load(f) or {}
+    except FileNotFoundError:
+        return
+    except Exception:
+        logx('ROTATE', 'arena_rotation.json unreadable - every arena starts at its GAME_DEF positions')
+        return
+    for k, v in raw.items():
+        try:
+            base = [int(x) for x in v['base']][:8]; tmap = [int(x) for x in v['tmap']][:8]
+            if _rotation_camp_map(base, tmap) is None:
+                raise ValueError('not a permutation of the countries')
+            _ROTATION[int(k)] = {'base': base, 'tmap': tmap, 'rounds': int(v.get('rounds', 1)),
+                                 'mode': str(v.get('mode', '')), 'at': float(v.get('at', 0.0))}
+        except Exception as _e:
+            log('ROTATE', f'arena_rotation.json: entry for room {k!r} ignored ({_e})')
+    if _ROTATION:
+        log('ROTATE', 'team rotation in force: ' + '; '.join(
+            f'room {r} map {st["tmap"][:5]} (GAME_DEF {st["base"][:5]}, rotated {st["rounds"]}x)' for r, st in sorted(_ROTATION.items())))
+
+def _rotation_save():
+    try:
+        tmp = ROTATION_FILE + '.tmp'
+        with open(tmp, 'w', encoding='utf-8') as f:
+            json.dump({str(k): v for k, v in _ROTATION.items()}, f)
+        os.replace(tmp, ROTATION_FILE)
+    except Exception:
+        logx('ROTATE', 'arena_rotation.json not written')
+
+def rotation_cfg(room_id):
+    """(ticked on the web, mode) of the arena."""
+    try:
+        st = db_get_room_settings(room_id) or {}
+    except Exception:
+        st = {}
+    v = st.get('rot_enabled')
+    on = str(v).strip().lower() in ('1', 'true', 'on', 'yes')
+    return on, (rotation_mode_word(st.get('rot_mode')) or 'clockwise')
+
+def room_territory_base(room_id):
+    """(camp names, the GAME_DEF's own territory table [8], terrain) of a room, or (None, None, None)."""
+    try:
+        conn = sqlite3.connect(DB_PATH)
+        row = conn.execute("SELECT game_def_raw, terrain FROM rooms WHERE room_id=?", (room_id,)).fetchone()
+        conn.close()
+        if not row or not row[0]:
+            return None, None, None
+        names, tmap = parse_gamedef_territories(row[0])
+        if tmap is None:
+            return None, None, None
+        return (names or {}), [int(x) for x in tmap[:8]], (int(row[1]) if row[1] is not None else DEFAULT_TERRAIN)
+    except Exception:
+        return None, None, None
+
+def rotation_effective_tmap(room_id, base_tmap, discard=True):
+    """The territory table in force for this room: the GAME_DEF's own one, or the rotated one made from it.
+    discard=True (callers that read the STORED GAME_DEF): a rotation made from another table is dropped."""
+    base = [int(x) for x in list(base_tmap)[:8]]
+    if not TEAM_ROTATION_ENABLED or room_id is None:
+        return base
+    with _ROTATION_LOCK:
+        _rotation_load()
+        st = _ROTATION.get(int(room_id))
+        if not st:
+            return base
+        if st['base'] != base:
+            if discard:
+                _ROTATION.pop(int(room_id), None); _rotation_save()
+                log('ROTATE', f'room {room_id}: the arena\'s own territory assignment changed ({st["base"][:5]} -> {base[:5]}) - '
+                              f'the rotation made from the old one is dropped, positions as in the GAME_DEF')
+            return base
+        return list(st['tmap'])
+
+def rotation_key(room_id):
+    """What the served GAME_DEF carries for this room (None = its own table) - part of the 212 cache key."""
+    if not TEAM_ROTATION_ENABLED or room_id is None:
+        return None
+    try:
+        with _ROTATION_LOCK:
+            _rotation_load()
+            st = _ROTATION.get(int(room_id))
+            return tuple(st['tmap']) if st else None
+    except Exception:
+        return None
+
+def rotation_positions(terrain, tmap):
+    """{country: ((x, y) centre of its start scenes or None, number of scenes)} under this territory table."""
+    terr = SCENE_TERRITORY_BY_TERRAIN.get(int(terrain)) or {}
+    acc = {}
+    for sidx, t in terr.items():
+        if t is None or not (0 <= int(t) < 8):
+            continue
+        c = int(tmap[int(t)])
+        if not (0 <= c <= 6):                      # 7 = neutral: nobody's country
+            continue
+        a = acc.setdefault(c, [0.0, 0.0, 0, 0])
+        a[3] += 1
+        try:
+            xy = tc_scene_xy(int(terrain), int(sidx))
+        except Exception:
+            xy = None
+        if xy:
+            a[0] += xy[0]; a[1] += xy[1]; a[2] += 1
+    return {c: (((a[0] / a[2], a[1] / a[2]) if a[2] else None), a[3]) for c, a in acc.items()}
+
+def rotation_order(pos, tmap):
+    """(countries in clockwise order starting at north, {country: compass bearing}). Without scene positions the
+    order is the country number."""
+    xy = {c: p[0] for c, p in pos.items() if p[0] is not None}
+    if len(xy) >= 2:
+        cx = sum(p[0] for p in xy.values()) / len(xy); cy = sum(p[1] for p in xy.values()) / len(xy)
+        brg = {c: (math.degrees(math.atan2(p[0] - cx, p[1] - cy)) % 360.0) for c, p in xy.items()}
+        order = sorted(brg, key=lambda c: (brg[c], c))
+        order += sorted(c for c in pos if c not in brg)
+        return order, brg
+    if pos:
+        return sorted(pos), {}
+    return sorted({int(c) for c in list(tmap)[:5] if 0 <= int(c) <= 6}), {}
+
+def _rot_compass(b):
+    return _ROT_COMPASS[int(((b + 22.5) % 360.0) // 45.0)] if b is not None else '?'
+
+def _rot_tag(names, c):
+    try:
+        if names and int(c) in names and names[int(c)][0]:
+            return names[int(c)][0]
+    except Exception:
+        pass
+    return _TC_CAMP_TAGS.get(int(c), f'camp {c}')
+
+def rotation_next(terrain, tmap, mode, rng=None):
+    """(new table, clockwise order, {country: the country whose place it takes}, bearings, why-not)."""
+    tmap = [int(x) for x in list(tmap)[:8]]
+    pos = rotation_positions(terrain, tmap)
+    order, brg = rotation_order(pos, tmap)
+    n = len(order)
+    if n < 2:
+        return None, order, {}, brg, 'fewer than two countries hold territory on this map'
+    if mode == 'random' and n > 2:
+        r = rng or _rot_random
+        sh = order[1:] + order[:1]
+        for _ in range(200):
+            cand = list(order); r.shuffle(cand)
+            if all(a != b for a, b in zip(order, cand)):
+                sh = cand; break
+        takes = dict(zip(order, sh))
+    elif mode == 'anticlockwise':
+        takes = {order[i]: order[(i - 1) % n] for i in range(n)}
+    else:
+        takes = {order[i]: order[(i + 1) % n] for i in range(n)}
+    newown = {old: new for new, old in takes.items()}          # owner before -> owner after
+    return [newown.get(c, c) for c in tmap], order, takes, brg, ''
+
+def _rot_moves_text(names, order, takes, brg):
+    return ', '.join(f'{_rot_tag(names, c)} -> {_rot_tag(names, takes[c])}\'s place ({_rot_compass(brg.get(takes[c]))})'
+                     for c in order if c in takes)
+
+def rotation_on_reset(room_id, victory=False, by='', force=None):
+    """Called when an arena reset starts. Decides the next round's positions and returns the line for the pilots
+    (None = nothing changes). force: 'clockwise' | 'anticlockwise' | 'random' | 'original' (console `rotate`)."""
+    if not TEAM_ROTATION_ENABLED:
+        return None
+    with _ROTATION_LOCK:
+        _rotation_load()
+        names, base, terrain = room_territory_base(room_id)
+        if base is None:
+            return None
+        on, mode = rotation_cfg(room_id)
+        cur = rotation_effective_tmap(room_id, base)
+        st = _ROTATION.get(int(room_id))
+        fw = None if force is None else str(force).strip().lower()
+        if fw in ('original', 'reset', 'home', 'off') or (fw is None and not on):
+            if st:
+                _ROTATION.pop(int(room_id), None); _rotation_save()
+                log('ROTATE', f'room {room_id}: positions back to the GAME_DEF assignment {base[:5]} (was {cur[:5]} after {st["rounds"]} rotation(s)) - '
+                              + ('asked for by ' + str(by) if fw is not None else 'team rotation is not ticked for this arena'))
+                return 'Next round: the countries are back at their original positions.'
+            return None
+        if fw is None and not victory:
+            if st:
+                log('ROTATE', f'room {room_id}: reset without a winner - the positions stay as they are ({cur[:5]}, rotated {st["rounds"]}x)')
+            return None
+        m = mode if fw is None else rotation_mode_word(fw)
+        if m is None:
+            log('ROTATE', f'room {room_id}: unknown rotation {force!r} - nothing changed')
+            return None
+        new, order, takes, brg, why = rotation_next(terrain, cur, m)
+        if new is None:
+            log('ROTATE', f'room {room_id}: no rotation - {why}')
+            return None
+        rounds = int((st or {}).get('rounds', 0)) + 1
+        _ROTATION[int(room_id)] = {'base': list(base), 'tmap': list(new), 'rounds': rounds, 'mode': m, 'at': time.time()}
+        _rotation_save()
+        if not SCENE_TERRITORY_BY_TERRAIN.get(int(terrain)):
+            log('ROTATE', f'room {room_id}: terrain {terrain} has no scene table (mapdata trn_tables) - the countries are ordered by number, not by map position')
+        log('ROTATE', f'room {room_id}: {m} rotation ' + ('after the victory' if fw is None else f'asked for by {by}')
+                      + f' - {_rot_moves_text(names, order, takes, brg)}; territory table {cur[:5]} -> {new[:5]} '
+                        f'(GAME_DEF {base[:5]}), rotation no. {rounds}')
+        if len(order) == 2:
+            return 'Next round: the two countries swap sides.'
+        return 'Next round: the countries change places (' + {'clockwise': 'clockwise', 'anticlockwise': 'anti-clockwise', 'random': 'random draw'}[m] + ').'
+
+def room_home_owner(room_id, tkey):
+    """scene -> country at the START of the running round: the terrain's territories through the table in force
+    (GAME_DEF assignment + team rotation). Replaces the raw territory numbers the win check used."""
+    terr = {}
+    try:
+        terr = SCENE_TERRITORY_BY_TERRAIN.get(_tbase(tkey)) or {}
+        ap = ROOM_TERRITORIES_APPLIED.get(room_id)
+        tmap = list(ap[1]) if ap else None
+        if tmap is None:
+            _n, base, _t = room_territory_base(room_id)
+            tmap = rotation_effective_tmap(room_id, base, discard=False) if base is not None else None
+        if tmap is None:
+            return dict(terr)
+        out = {}
+        for sidx, t in terr.items():
+            c = tmap[int(t)] if (t is not None and 0 <= int(t) < 8) else -1
+            out[int(sidx)] = int(c) if 0 <= c <= 7 else 7
+        return out
+    except Exception:
+        return dict(terr)
+
+def rotation_camp_for(room_id, camp):
+    """A country written into a map script (a naval task group's home waters) -> the country sitting there now."""
+    try:
+        if not TEAM_ROTATION_ENABLED or rotation_key(room_id) is None:
+            return camp
+        _n, base, _t = room_territory_base(room_id)
+        if base is None:
+            return camp
+        ap = ROOM_TERRITORIES_APPLIED.get(room_id)
+        eff = list(ap[1]) if ap else rotation_effective_tmap(room_id, base, discard=False)
+        m = _rotation_camp_map(base, eff) or {}
+        return int(m.get(int(camp), camp))
+    except Exception:
+        return camp
+
+def rotation_note_entry(s):
+    """Diagnostic at arena entry: was the GAME_DEF this client holds served before the last rotation? The entry
+    snapshot (msg 42) carries the scene owners either way."""
+    try:
+        rid = s.current_room
+        note = s.__dict__.get('_rotgd') or {}
+        now = rotation_key(rid)
+        if rid in note and note[rid] != now:
+            _his = str(list(note[rid])[:5]) if note[rid] else 'the arena own table'
+            _cur = str(list(now)[:5]) if now else 'the arena own table'
+            log('ROTATE', f'{s.current_pilot}: enters room {rid} with a GAME_DEF served before the last rotation '
+                          f'(his: {_his}, in force: {_cur}) - the entry snapshot (msg 42) sets his scene owners')
+    except Exception:
+        pass
+
+def rotation_status_lines(room_id=None):
+    """Console / web: where the countries sit now and what the next victory would do."""
+    out = []
+    try:
+        with _ROTATION_LOCK:
+            _rotation_load()
+            rooms = [int(room_id)] if room_id is not None else sorted(_ROTATION)
+        if room_id is None:
+            out.append(f'team rotation is {"ON" if TEAM_ROTATION_ENABLED else "OFF (server switch)"}; '
+                       + (f'{len(rooms)} arena(s) rotated' if rooms else 'no arena is rotated - `rotate <room>` shows one arena'))
+        for rid in rooms:
+            names, base, terrain = room_territory_base(rid)
+            if base is None:
+                out.append(f'room {rid}: no GAME_DEF / territory table found'); continue
+            on, mode = rotation_cfg(rid)
+            cur = rotation_effective_tmap(rid, base, discard=False)
+            st = _ROTATION.get(rid)
+            pos = rotation_positions(terrain, cur)
+            order, brg = rotation_order(pos, cur)
+            out.append(f'room {rid}: team rotation ' + (f'ticked ({mode})' if on else 'not ticked')
+                       + f'; GAME_DEF table {base[:5]}, in force {cur[:5]}'
+                       + (f' - rotated {st["rounds"]}x, last {st["mode"]} at {time.strftime("%Y-%m-%d %H:%M", time.gmtime(st["at"]))} UTC' if st else ' - not rotated'))
+            out.append('  now (clockwise from north): ' + (', '.join(
+                f'{_rot_tag(names, c)} {_rot_compass(brg.get(c))} ({pos.get(c, (None, 0))[1]} scenes)' for c in order) or 'no country holds a scene'))
+            if len(order) >= 2:
+                for m in (('clockwise', 'anticlockwise') if len(order) > 2 else ('clockwise',)):
+                    new, o2, takes, b2, why = rotation_next(terrain, cur, m)
+                    if new is not None:
+                        out.append(f'  {"swap" if len(order) == 2 else m}: {_rot_moves_text(names, o2, takes, b2)} -> table {new[:5]}')
+    except Exception as _e:
+        out.append(f'rotation status failed: {_e}')
+    return out
+
+def rotation_read(room_id):
+    """Web editor: {'lines': [...], 'teams': n, 'rotated': bool}."""
+    try:
+        names, base, terrain = room_territory_base(room_id)
+        if base is None:
+            return {'lines': [], 'teams': 0, 'rotated': False}
+        cur = rotation_effective_tmap(room_id, base, discard=False)
+        pos = rotation_positions(terrain, cur)
+        order, _b = rotation_order(pos, cur)
+        return {'lines': rotation_status_lines(room_id), 'teams': len(order), 'rotated': cur != base,
+                'geometry': bool(SCENE_TERRITORY_BY_TERRAIN.get(int(terrain)))}
+    except Exception:
+        return {'lines': [], 'teams': 0, 'rotated': False}
+
 
 def send_scene_snapshot_42_to(s, reason=''):
     """v580f5: one msg-42 scene snapshot to a single session (entry-time ownership)."""
     apply_room_territories(s.current_room, reason='(first entry)')     # v610f5
+    rotation_note_entry(s)                                              # v968f10k
     if room_has_economy(s.current_room):                                # v706f5: economy pushes only in TC
         try:
             threading.Timer(2.0, lambda: broadcast_camp_scores(s.current_room, reason='(entry)', to=s)).start()   # v651f5
@@ -43223,6 +43658,7 @@ threading.Thread(
             'radar_read_fn': extract_radar_from_gamedef,       # v949f5: radar editor defaults
             'tournament_read_fn': extract_tournament_from_gamedef,   # v952f5: tournament editor defaults
             'physics_read_fn': extract_physics_from_gamedef,         # v968f10i: realism-factor sliders
+            'rotation_read_fn': rotation_read,                       # v968f10k: team rotation status
             'evs_parse_fn': evs_parse,                      # v958f5e: script library validation
             'version': VERSION}),                           # v798f5: shown on the live console
     daemon=True
