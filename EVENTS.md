@@ -75,6 +75,19 @@ tabbing is not allowed), refuses Fly asks from latecomers and from pilots out of
 re-ghosted on their next plane), and with "last one flying wins" sends the result and the banner.
 Moderators never count and are never refused.
 
+**Grey instead of lit-and-dead** (v968f10h). Whenever the tournament would refuse a pilot's Fly ask - the round is
+finished and not yet reset, joining has closed and he is not a participant, he is out of lives without ghosting -
+his HQ Fly button is grey (message 0x74, per pilot) instead of lit: nobody clicks into the blue waiting screen any
+more. After the winner is announced every ordinary pilot's button is grey and the arena shows the red X in the
+lobby list; `##EventReset` puts the buttons back to the arena's own start state (grey when "Fly button enabled
+from the start" is unticked, until `##FlyEnable`). Sysops are never greyed. Console `flygrey on|off`.
+
+**Ghosts keep seeing the fight** (v968f10h). A pilot who loses his last life with ghosting on is turned into a ghost
+by his own client, in place, with a plane that exists only on his PC. The server keeps sending him the planes of
+the arena until he opens the HQ, leaves, or the round ends (before, every plane vanished from his sky and map
+about 29 seconds after his death). Nobody sees the ghost. Console `ghostwatch [on|off]` (no argument: who is
+watching as a ghost right now).
+
 ## 4. The lock, in short
 
 Only arenas with event mode ticked on the web have it; it is enforced by every client.

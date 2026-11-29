@@ -353,7 +353,7 @@ for _stream in (sys.stdout, sys.stderr):
 # what a session log is read against when reconstructing which code served a run - so it must never
 # drift from the docstring again. v286 shipped with the banner still hardcoded to 'v285', which made
 # a live log claim the wrong build and sent a diagnosis down the wrong path. Bump VERSION only.
-VERSION = 'v968f10e-stable'
+VERSION = 'v968f10j-stable'
 
 HOST = "0.0.0.0"; PORT = 38999
 FA_EPOCH = 0x7C558180; STATUS_INDEX = 0x1FF
@@ -1677,6 +1677,8 @@ def tournament_start(room_id, by='console', at=None, announce=True, join_s=None)
                                   + (', last one flying wins' if cfg['tn_last_is_winner'] else '')))
     log('TOURNAMENT', f'room {room_id}: START by {by} at {time.strftime("%H:%M:%S", time.gmtime(e["start"]))} UTC '
                       f'(net_ms {tournament_net_ms(e["start"])}) -> {n} pilot(s); cfg {cfg}')
+    if announce and TN_FLY_GREY:
+        fly_sync(room_id, label=', tournament clock')              # v968f10h: joining is open again
     event_arm_end(room_id, e['start'] + (cfg['tn_start_delay'] + cfg['tn_shoot_delay']) * 60.0, by=by)   # v956f5
     evs_schedule_start(room_id, e['start'] + (cfg['tn_start_delay'] + cfg['tn_shoot_delay']) * 60.0, by=by)  # v958f5
     _tn_arm_fight(room_id, e['start'] + (cfg['tn_start_delay'] + cfg['tn_shoot_delay']) * 60.0, by=by)   # v968f9g
@@ -2062,14 +2064,48 @@ FLY_MSG_JOIN_STATE = 0x74
 def build_join_state_74(disabled):
     return build_ingame_pkt(bytes([FLY_MSG_JOIN_STATE, 1 if disabled else 0]))
 
-def fly_sync(room_id, only=None, label=''):
-    """Send the room's Fly-button state (msg 0x74) to every pilot inside, or to `only`. Returns the count."""
+# ----------------------------------------------------------------------------------------------------
+# v968f10h [A GREY BUTTON INSTEAD OF A LIT ONE THAT DOES NOTHING] (Taurus, relayed by Alon 11-29: 'on game reset
+# after the winner is announced ... the ##joindisable condition is set on the arena. Can we flip that back to
+# ##flydisable condition? Its better to have a greyed out button, vs an active button that blocks entry ... To get
+# people in after getting the blue screen, they must leave the arena and re-enter').
+# What blocked them was not ##JoinDisable: a FINISHED tournament refuses every Fly ask until the host resets it
+# (tournament_fly_allowed), and so does a closed joining window for a latecomer - with the button LIT. The pilot
+# clicks, the client waits for a start place on the blue screen, nothing comes.
+# msg 0x74 is per client, so the button now shows what the server will do FOR THAT PILOT: grey when the room's
+# button is off OR the tournament would refuse him. Sent when that changes (clock start, joining closed, fight,
+# winner, event reset), when he opens his HQ screen, and when an ask of his is refused. Sysops are never greyed
+# (their client ignores 'off' anyway). Switch: TN_FLY_GREY / console `flygrey on|off`.
+# ----------------------------------------------------------------------------------------------------
+TN_FLY_GREY = True
+
+def tn_fly_block(s):
+    """'' or the tournament's reason for refusing this pilot's Fly ask (never for a sysop, never when off)."""
+    if not TN_FLY_GREY:
+        return ''
     try:
-        off = not fly_button_on(room_id)
-        pkt = build_join_state_74(off); n = 0
+        _ok, _why = tournament_fly_allowed(s)
+        return '' if _ok else (_why or 'tournament')
+    except Exception:
+        logx('TOURNAMENT', 'fly state for the button failed'); return ''
+
+def tn_fly_matters(room_id):
+    """Cheap: does this room have a running or finished tournament clock (then the button is per pilot)?"""
+    e = TOURNAMENTS.get(room_id)
+    return bool(TN_FLY_GREY and e and e.get('start') is not None)
+
+def fly_sync(room_id, only=None, label=''):
+    """Send the Fly-button state (msg 0x74) to every pilot inside, or to `only`. Returns the count.
+    v968f10h: the room's state, plus - per pilot - grey when the tournament would refuse his ask."""
+    try:
+        room_off = not fly_button_on(room_id)
+        _tn = (not room_off) and tn_fly_matters(room_id)
+        n = 0
         for p in ([only] if only is not None else get_sessions_in_room(room_id)):
             if getattr(p, 'entered_game', False) or only is not None:
-                _submit_send(send_rel, p, pkt, f'<- FLY BUTTON {"off" if off else "on"} (0x74{label})', to=3.0); n += 1
+                off = room_off or bool(_tn and getattr(p, 'current_room', None) == room_id and tn_fly_block(p))
+                _submit_send(send_rel, p, build_join_state_74(off),
+                             f'<- FLY BUTTON {"off" if off else "on"} (0x74{label})', to=3.0); n += 1
         return n
     except Exception:
         logx('EVENT', 'fly sync failed'); return 0
@@ -2101,6 +2137,9 @@ def fly_off_for_list(room_id):
         e = EVENTS.get(room_id)
         if e is not None and not e['fly']:
             return not fly_button_on(room_id)
+        _te = TOURNAMENTS.get(room_id)                 # v968f10h: a finished tournament = nobody flies until the reset
+        if TN_FLY_GREY and _te is not None and _te.get('finished'):
+            return True
     except Exception:
         pass
     return False
@@ -2111,7 +2150,7 @@ def fly_sync_hq(s):
         rid = getattr(s, 'current_room', None)
         if rid is None:
             return
-        if not fly_button_on(rid) or rid in _FLY_TOUCHED or (EVENTS.get(rid) or {}).get('fly_host'):
+        if not fly_button_on(rid) or rid in _FLY_TOUCHED or (EVENTS.get(rid) or {}).get('fly_host') or tn_fly_matters(rid):
             fly_sync(rid, only=s, label=', HQ open')
     except Exception:
         logx('EVENT', 'fly state at HQ open failed')
@@ -2892,6 +2931,8 @@ def tournament_close_joining(room_id, by='console'):
     evs_schedule_start(room_id, e['start'] + (cfg['tn_start_delay'] + cfg['tn_shoot_delay']) * 60.0, by=by)  # v958f5
     _tn_arm_fight(room_id, e['start'] + (cfg['tn_start_delay'] + cfg['tn_shoot_delay']) * 60.0, by=by)   # v968f9g
     room_system_msg(room_id, (f'EVENT: TOURNAMENT - joining is closed - shooting starts in {cfg["tn_shoot_delay"]} min.'))
+    if TN_FLY_GREY:
+        fly_sync(room_id, label=', joining closed')                # v968f10h: latecomers see a grey button
     return e
 
 def tournament_go(room_id, by='console'):
@@ -2909,6 +2950,8 @@ def tournament_go(room_id, by='console'):
         room_banner(room_id, 'FIGHT!')
     except Exception:
         pass
+    if TN_FLY_GREY:
+        fly_sync(room_id, label=', the competition')               # v968f10h: latecomers see a grey button
     return e
 
 def tournament_on_spawn(s):
@@ -2994,6 +3037,70 @@ def tournament_fly_allowed(s):
         return False, 'You are out of lives in this tournament.'
     return True, ''
 
+# ----------------------------------------------------------------------------------------------------
+# v968f10h [A TOURNAMENT GHOST KEEPS SEEING THE FIGHT] (Taurus 11-29: 'when pilots were shot down and were ghosted,
+# they could not see anyone on map nor in the air. Some reported 10-20 seconds of seeing everyone, then everyone
+# disappeared. I saw that same behavior myself').
+# FA.exe Msn_Exit.cpp (FUN_0045F840): after a death, when Tournament.Active, Lives != 0, the competition has begun
+# and the client's own death count has reached Lives, with Ghosting on the client calls FUN_004B1910 ('You are in
+# Ghost Mode') and re-enters the pilot's plane - WITHOUT a net object: no msg 4, no msg 7 (his own client 11-21
+# 01:03:31: 'You are in Ghost Mode', InsertPlayer, out 84 / 25 / 26 / 24 - and 29 s after the death 'Check discon.
+# and del 545 (Snoman), (dif=29340)' for every plane, then 'out 3' with the cull list). The server saw a pilot
+# without a plane (flying False), stopped relaying to him, and his client timed every plane out. Live 11-29: every
+# pilot who lost his life sent that cull list 28-29 s later (MILLHOUSE13 00:06:56, Meno 00:12:07, Scraps 00:12:20).
+# Same family as the v510f5 parachute blackout. Now such a pilot stays a RECEIVER of the room's plane frames:
+#   * begins at the plane loss by which the client's count reaches Lives (sysops too - their client ghosts as well);
+#   * his position is unknown (he sends none): full rate, no distance tiers, no radar gate;
+#   * frames to him are stamped with his own clock projected from his last frame (it follows the NET clock while
+#     silent, v968f8v) - without the 10 s cap that applies to a pilot who should be sending;
+#   * ends when he opens the HQ (0x3a), leaves the flight (msg 83), gets a new plane, leaves the arena, the round
+#     ends or the event is reset; and after TN_GHOST_WATCH_MAX_S at the latest.
+# He has no object, so nobody sees him. Switch: TN_GHOST_WATCH / console `ghostwatch on|off`.
+# ----------------------------------------------------------------------------------------------------
+TN_GHOST_WATCH = True
+TN_GHOST_WATCH_MAX_S = 3600.0
+
+def ghost_watch_begin(s, why=''):
+    if not TN_GHOST_WATCH or getattr(s, 'current_room', None) is None:
+        return False
+    _new = s.__dict__.get('_ghost_watch') is None
+    s.__dict__['_ghost_watch'] = (time.time(), s.current_room)
+    if _new:
+        log('TOURNAMENT', f'room {s.current_room}: {s.current_pilot} is out of lives with ghosting on - his client flies on as a '
+                          f'ghost without a plane of its own; he stays a receiver of the room\'s planes {why}')
+    return True
+
+def ghost_watch_end(s, why='', quiet=False):
+    _g = s.__dict__.pop('_ghost_watch', None)
+    if _g is not None and not quiet:
+        log('TOURNAMENT', f'{getattr(s, "current_pilot", "?")}: ghost view ended after {time.time() - _g[0]:.0f} s {why}')
+    return _g is not None
+
+def ghost_watching(p):
+    """Is p a tournament ghost who must keep receiving the room's planes? Stale marks are dropped here."""
+    _g = p.__dict__.get('_ghost_watch')
+    if _g is None:
+        return False
+    if (not TN_GHOST_WATCH or not getattr(p, 'entered_game', False) or getattr(p, 'closing', False)
+            or _g[1] != getattr(p, 'current_room', None) or time.time() - _g[0] > TN_GHOST_WATCH_MAX_S):
+        ghost_watch_end(p, '(no longer applies)')
+        return False
+    return True
+
+def _tn_ghost_on_exit(s, rid, cfg, e, who, mec_nib, se):
+    """The client turns ghost by ITSELF when its death count reaches Lives after the competition start. The server
+    keeps the same count per pilot (sysops included, ghosts included) only to know when that happens."""
+    if not (TN_GHOST_WATCH and cfg.get('tn_ghosting') and cfg.get('tn_lives')) or e.get('finished'):
+        return
+    if tournament_phase(rid, cfg)[0] != 'competition':
+        return
+    if not ((se != 0) or (mec_nib in (1, 2, 3, 5, 6, 7, 8, 0xb, 0xc)) or (not cfg['tn_allow_tabbing'])):
+        return
+    _cd = e.setdefault('client_deaths', {})
+    _cd[who] = _cd.get(who, 0) + 1
+    if _cd[who] >= cfg['tn_lives']:
+        ghost_watch_begin(s, f'(loss {_cd[who]} of {cfg["tn_lives"]}, MEC {mec_nib} SE {se})')
+
 def tournament_on_plane_exit(s, mec_nib, se):
     """A plane delete-notify from the pilot's own client: spend a life when it was a loss, then look
     for a winner. Mirrors Msn_Exit.cpp: ScoreEvent != 0 costs a life, a clean exit (SE 0) only when
@@ -3005,6 +3112,11 @@ def tournament_on_plane_exit(s, mec_nib, se):
         return
     e = tournament_state(rid, create=False)
     who = getattr(s, 'current_pilot', None) or ''
+    if e and e['start'] is not None and who:
+        try:
+            _tn_ghost_on_exit(s, rid, cfg, e, who, mec_nib, se)      # v968f10h
+        except Exception:
+            logx('TOURNAMENT', 'ghost view hook failed')
     if not e or e['start'] is None or e['finished'] or not who or who in e['ghosts'] or sess_rights(s):
         return
     phase, _ = tournament_phase(rid, cfg)
@@ -3065,6 +3177,11 @@ def tournament_finish(rid, winner=None, by='console'):
     except Exception:
         pass
     log('TOURNAMENT', f'room {rid}: FINISHED ({by}) winner={winner!r} PI={pi} -> {n} pilot(s); deaths={e["deaths"]}')
+    if TN_FLY_GREY:
+        _n10h = fly_sync(rid, label=', tournament finished')       # v968f10h: grey until the host resets the event
+        log('TOURNAMENT', f'room {rid}: Fly buttons greyed for {_n10h} pilot(s) until the event is reset (sysops keep theirs)')
+    for _p10h in get_sessions_in_room(rid):                        # the round is over: nobody is a ghost spectator of it
+        ghost_watch_end(_p10h, '(tournament finished)', quiet=True)
     return e
 
 def tournament_status_text(rid=None):
@@ -3124,7 +3241,9 @@ def event_end_room(rid, winner=None, by='console'):
     return 'done'
 
 def event_reset_room(rid, by='console'):
-    TOURNAMENTS.pop(rid, None); _TN_CFG.pop(rid, None)
+    _had_tn10h = TOURNAMENTS.pop(rid, None) is not None; _TN_CFG.pop(rid, None)
+    for _p10h in get_sessions_in_room(rid):
+        ghost_watch_end(_p10h, '(event reset)', quiet=True)
     event_end_cancel(rid); evs_stop(rid)                              # v958f5
     for _reg in (_EVS_START_TIMERS, _TN_FIGHT_TIMERS):
         _t0 = _reg.pop(rid, None)
@@ -3135,8 +3254,9 @@ def event_reset_room(rid, by='console'):
     if _ev and _ev.get('timer'):
         try: _ev['timer'].cancel()
         except Exception: pass
-    if _ev and _ev.get('fly_host'):
+    if (_ev and _ev.get('fly_host')) or (_had_tn10h and TN_FLY_GREY):
         fly_sync(rid, label=', reset')                                # v968f9j: the arena's own Fly-button state again
+                                                                      # v968f10h: ... also after a tournament (it greyed them)
     if guns_cold(rid):                                                # v968f9g: a reset leaves no hold behind
         guns_set(rid, False, by=by)
     if event_mode(rid):
@@ -5607,6 +5727,119 @@ def apply_show_ground_objects(d, on=None):
     except Exception:
         return None
 
+# ----------------------------------------------------------------------------------------------------
+# v968f10i [REALISM FACTORS ON THE WEB] (Alon 11-29 12:54, arena feature request: 'live sliders in the admin panel
+# for the Realism Factors in the Options>Difficulty screen ... to find a way to address the infamous Rudder Sway').
+# The GAME_DEF ends with THREE packed physics-option sets of 16 bytes (physopt.cpp, unpack FUN_005019C0, version
+# byte 2 at +4): len-48 arcade, len-32 intermediate, len-16 realistic; the arena's flight model (PhysicsNumber
+# 0/1/2) is the byte at len-49 and picks the set the planes fly with (see PHYS_MODEL_OFF). The five 'Realism factors' of the client's
+# Options > Difficulty page (New_Arena_Phys_dlg.txt) are the last five bytes of a set, in hundredths:
+#     +11 DragOnAOA     'Induced drag factor'          slider  10..150  shown v/100
+#     +12 CriticalAOA   'Critical angle of attack'            100..150
+#     +13 FuselMomPart  'Fuselage lateral stability'           30..100
+#     +14 TailMomPart   'Tail lateral stability'               10..100
+#     +15 TailEffIncr   'Rudder efficiency' (SIGNED)          -50..50   shown 1 + v/100  (0.50 .. 1.50)
+# Templates: arcade 10/100/50/25/+25, intermediate and realistic 100/100/60/30/-50.
+# A plane takes its copy of the set when it is created (FUN_004A8C20) and there is no message that changes it, so
+# a new value reaches a pilot with the GAME_DEF of his next arena entry and flies from his next plane.
+# settings_json: ph_enabled 1 + ph_drag_aoa / ph_crit_aoa / ph_fusel_mom / ph_tail_mom / ph_tail_eff (raw bytes
+# as above). Only the set of the arena's own flight model is written; length-preserving. Kill switch below.
+# ----------------------------------------------------------------------------------------------------
+REALISM_FACTORS_ENABLED = True
+# v968f10j: PhysicsNumber is the byte at len-49, NOT len-50 (v968f10i wrote the Arcade set of an Intermediate arena -
+# Alon 13:23 'changes don't reflect in game menu'). Deserialiser FUN_0057BEE0, the last reads before the three sets:
+#     0x57f093  byte -> GAME_DEF +0x4e4      (len-50; 0 in every arena we have)
+#     0x57f0ab  byte -> GAME_DEF +0x3a8      (len-49) = PhysicsNumber - the Options page shows the set at
+#                                            +0x204 + [+0x3a8] * 0x8c (FUN_0070A520 / 0x70b266)
+# Checked against the client's own dump (messages34 11-18): Territorial Combat 1 and Nations at war
+# 'PhysicsNumber=1 / Model=intermediate' = byte len-49 = 1 in their blobs, Free For All 0 / arcade = 0.
+# (The old note 'physics-model byte at len-50' in apply_show_ground_objects is wrong; its <= 2 test still holds.)
+PHYS_MODEL_OFF = 49
+PHYS_MODEL_NAMES = ('Arcade', 'Intermediate', 'Realistic')
+REALISM_FACTORS = (          # settings key, the game's label, byte in the set, slider low, high
+    ('ph_drag_aoa',  'Induced drag factor',        11,  10, 150),
+    ('ph_crit_aoa',  'Critical angle of attack',   12, 100, 150),
+    ('ph_fusel_mom', 'Fuselage lateral stability', 13,  30, 100),
+    ('ph_tail_mom',  'Tail lateral stability',     14,  10, 100),
+    ('ph_tail_eff',  'Rudder efficiency',          15, -50,  50),
+)
+_PHYS_LOGGED = {}            # room_id -> last change line logged (the GAME_DEF is rebuilt on every lobby poll)
+
+def _phys_sets_base(d):
+    """Offset of the first of the three 16-byte physics sets in a DECOMPRESSED GAME_DEF, or None when the tail is
+    not the known layout (every one of the three must carry version 2, the model byte must be 0..2)."""
+    try:
+        n = len(d)
+        if n < 120 or not _gamedef_tail_ok(d) or d[n - PHYS_MODEL_OFF] > 2:
+            return None
+        if any(d[n - 48 + 16 * k + 4] != 2 for k in range(3)):
+            return None
+        return n - 48
+    except Exception:
+        return None
+
+def _phys_byte(v, bo):
+    return (v - 256 if v > 127 else v) if bo == 15 else v
+
+def extract_physics_from_gamedef(game_def_raw):
+    """For the web editor: {'ph_model': 0..2, 'ph_model_name', 'ph_<factor>': the arena's own value of the ACTIVE
+    set, 'ph_sets': [[5 values] x 3]} - None when the blob cannot be read."""
+    try:
+        d = decompress_gamedef(game_def_raw)
+        if not d:
+            return None
+        base = _phys_sets_base(d)
+        if base is None:
+            return None
+        m = int(d[len(d) - PHYS_MODEL_OFF])
+        out = {'ph_model': m, 'ph_model_name': PHYS_MODEL_NAMES[m],
+               'ph_sets': [[_phys_byte(d[base + 16 * k + bo], bo) for _k, _l, bo, _lo, _hi in REALISM_FACTORS] for k in range(3)]}
+        for (key, _l, bo, _lo, _hi) in REALISM_FACTORS:
+            out[key] = _phys_byte(d[base + 16 * m + bo], bo)
+        return out
+    except Exception:
+        return None
+
+def realism_saved_for(settings):
+    """v968f10j: the flight model the web values were saved for (ph_model), -1 when the save does not say. The page
+    stores it with the values; they are used only while the arena still flies that model. Values saved by v968f10i
+    carry no ph_model - that page had read three of its five starting positions from the wrong set - and are ignored."""
+    try:
+        return int((settings or {}).get('ph_model'))
+    except (TypeError, ValueError):
+        return -1
+
+def apply_realism_factors(d, settings):
+    """In-place: the arena's web realism factors into the physics set of its flight model. Returns the list of
+    changes ([] = nothing to do), None when the sets were not located."""
+    if not REALISM_FACTORS_ENABLED or not settings:
+        return []
+    try:
+        if not int(settings.get('ph_enabled') or 0):
+            return []
+    except (TypeError, ValueError):
+        return []
+    base = _phys_sets_base(d)
+    if base is None:
+        return None
+    m = int(d[len(d) - PHYS_MODEL_OFF]); o = base + 16 * m
+    if realism_saved_for(settings) != m:
+        return []                      # v968f10j: saved for another flight model (or by v968f10i) - see below
+    out = []
+    for (key, label, bo, lo, hi) in REALISM_FACTORS:
+        v = settings.get(key)
+        if v in (None, ''):
+            continue
+        try:
+            v = max(lo, min(hi, int(round(float(v)))))
+        except (TypeError, ValueError):
+            continue
+        old = _phys_byte(d[o + bo], bo)
+        if old != v:
+            d[o + bo] = v & 0xFF
+            out.append(f'{label} {old} -> {v}')
+    return out
+
 def apply_craters_vanish(d, minutes=None, number=None):
     """In-place patch of CratersVanishDelay / CratersVanishNumber in a DECOMPRESSED GAME_DEF.
     v703f5 - THE REAL WIRE LAYOUT (deserialiser FUN_0057bee0, tail section): after the plane and
@@ -7240,6 +7473,34 @@ def build_lz_gamedef(blob, planeset=0, force_ffa=False, plane_camp=None, arena_s
             log('GAMEDEF212', f'radar gate defaults room {room_id}: ' + '; '.join(_rg))
     except Exception:
         logx('GAMEDEF212', 'radar patch failed')
+    # v968f10i REALISM FACTORS (web editor): the five Options > Difficulty sliders of the arena's flight model.
+    try:
+        _ph = apply_realism_factors(d, arena_settings)
+        if _ph is None:
+            if _PHYS_LOGGED.get(room_id) != 'not located':
+                _PHYS_LOGGED[room_id] = 'not located'
+                log('PHYSICS', f'room {room_id}: realism factors are set on the web but the physics sets were not located in this GAME_DEF - left as-is')
+        elif _ph:
+            _phl = '; '.join(_ph)
+            if _PHYS_LOGGED.get(room_id) != _phl:
+                _PHYS_LOGGED[room_id] = _phl
+                log('PHYSICS', f'room {room_id}: realism factors served ({PHYS_MODEL_NAMES[d[len(d) - PHYS_MODEL_OFF]]} set, hundredths): {_phl}')
+        else:
+            _phm = None
+            try:
+                if REALISM_FACTORS_ENABLED and arena_settings and int(arena_settings.get('ph_enabled') or 0) \
+                        and _phys_sets_base(d) is not None and realism_saved_for(arena_settings) != d[len(d) - PHYS_MODEL_OFF]:
+                    _phm = (f'IGNORED - saved for flight model {realism_saved_for(arena_settings)} (-1 = saved by v968f10i), the arena flies '
+                            f'{PHYS_MODEL_NAMES[d[len(d) - PHYS_MODEL_OFF]]}; open the arena page and save the sliders again')
+            except Exception:
+                _phm = None
+            if _phm is None:
+                _PHYS_LOGGED.pop(room_id, None)
+            elif _PHYS_LOGGED.get(room_id) != _phm:
+                _PHYS_LOGGED[room_id] = _phm
+                log('PHYSICS', f'room {room_id}: realism factors {_phm}')
+    except Exception:
+        logx('GAMEDEF212', 'realism-factor patch failed')
     # v952f5 TOURNAMENT (web editor): [Tournament] Active / Lives / Ghosting / AllowTabbing /
     # LastIsWinner / StartDelay (joining window, min) / ShootDelay - length-preserving, tail-anchored.
     try:
@@ -8749,6 +9010,56 @@ def console_handler():
                         log('CONSOLE', f'trace: relayed frames to {_a[0]} logged for {_secs:.0f}s (RELAY-TRACE)')
                 else:
                     log('CONSOLE', 'usage: trace <pilot> [seconds]')
+            elif cmd in ('ghostwatch', 'flygrey'):
+                # v968f10h: ghostwatch [on|off] - tournament ghosts keep receiving the room's planes
+                #           flygrey [on|off]    - grey Fly button for a pilot the tournament would refuse
+                global TN_GHOST_WATCH, TN_FLY_GREY
+                _a = (parts[1].split() if len(parts) > 1 else [])
+                _v = _a[0].lower() if _a else ''
+                if cmd == 'ghostwatch':
+                    if _v in ('on', 'off'):
+                        TN_GHOST_WATCH = (_v == 'on')
+                    _gw = [(x.current_pilot, x.current_room, int(time.time() - x.__dict__['_ghost_watch'][0]))
+                           for x in get_all_sessions() if x.__dict__.get('_ghost_watch') is not None]
+                    log('CONSOLE', f'ghostwatch = {"ON" if TN_GHOST_WATCH else "off"}: a pilot out of lives in a tournament with ghosting '
+                                   f'keeps receiving the planes of his arena while his client flies as a ghost (v968f10h). '
+                                   f'Now: {", ".join(f"{a} (room {b}, {c} s)" for a, b, c in _gw) or "nobody"}. `ghostwatch on|off`')
+                else:
+                    if _v in ('on', 'off'):
+                        TN_FLY_GREY = (_v == 'on')
+                        for _rid in list(TOURNAMENTS):
+                            fly_sync(_rid, label=', flygrey switch')
+                    log('CONSOLE', f'flygrey = {"ON" if TN_FLY_GREY else "off"}: in a tournament the Fly button is grey for a pilot whose '
+                                   f'ask the server would refuse (finished round, joining closed, out of lives) instead of lit and '
+                                   f'dead (v968f10h). `flygrey on|off`')
+            elif cmd == 'lobby':
+                # v968f10g: lobby action [on|off] | lobby action text <line> | lobby action text clear
+                global ARENA_ACTION_ENABLE
+                _raw = parts[1].strip() if len(parts) > 1 else ''
+                _a = _raw.split(None, 2)
+                if _a and _a[0].lower() == 'action':
+                    _sub = _a[1].lower() if len(_a) > 1 else ''
+                    if _sub in ('on', 'off'):
+                        ARENA_ACTION_ENABLE = (_sub == 'on')
+                    elif _sub == 'text' and len(_a) > 2:
+                        if _a[2].strip().lower() == 'clear':
+                            del ARENA_ACTION_TEXT[:]
+                        elif len(ARENA_ACTION_TEXT) < ARENA_ACTION_MAX_LINES:
+                            ARENA_ACTION_TEXT.append(_action_clean(_a[2]))
+                        else:
+                            log('CONSOLE', f'lobby action text: {ARENA_ACTION_MAX_LINES} lines already - `lobby action text clear` first')
+                    _ARENA_ACTION_CACHE.clear()
+                    log('CONSOLE', f'lobby action = {"ON" if ARENA_ACTION_ENABLE else "off"}: the Combat Action box of the Arenas page '
+                                   f'(rows ride on msg 213; a client sees them after clicking an arena). '
+                                   f'{len(ARENA_ACTION_TEXT)} console line(s). `lobby action on|off`, `lobby action text <line>|clear`')
+                    try:
+                        for _r in db_get_open_rooms():
+                            _ln = _arena_action_build(_r[0]) if ARENA_ACTION_ENABLE else []
+                            log('CONSOLE', f'  room {_r[0]} {_r[1]!r}: ' + (' | '.join(_ln) if _ln else '(no rows)'))
+                    except Exception:
+                        logx('CONSOLE', 'lobby action: listing failed')
+                else:
+                    log('CONSOLE', 'usage: lobby action [on|off] | lobby action text <line> | lobby action text clear')
             elif cmd == 'tick':
                 # v856f5: tick extrap on|off - the v835 stalled-receiver re-stamp
                 # v883f5: tick project on|off | tick lead <n> | tick mono on|off
@@ -12635,7 +12946,111 @@ def _roster_names_only(names):
             out.append(b)
     return out
 
-def build_arena_players_213(room, counts=None, names=None):
+# ----------------------------------------------------------------------------------------------------
+# v968f10g [THE LOBBY'S 'COMBAT ACTION' BOX] (Alon 11-29 11:22 'lets try and get something in there ...
+# maybe a summary of the current arena state'). The box on the Arenas page is a list box of the Arenas
+# dialog (control +0x38C). Its ONLY feed is the string list at the end of msg 213: handler FUN_004EF6E0
+# -> event chain 0xBFE96C -> receiver 0x6AD6C0, which CLEARS the box and adds one row per string. The
+# 2009 host used it: its 213 answers were 885 .. 4112 bytes (messages04.log), far more than the pilots
+# list (that is msg 224, 311 bytes for the same arena). We have sent counts only since v314.
+#   * The strings carry NO GameIndex, and every 213 - also a counts-only one - replaces the box. So each
+#     lobby client gets, on EVERY 213 we send it, the lines of the arena IT last asked about (its click
+#     = 'out 213'); a count push for another arena therefore leaves its box as it was.
+#   * A fresh arena list (the page was rebuilt) forgets the choice: the box is empty until an arena is
+#     clicked - the 2009 host sent 213 only as the answer to a click.
+#   * Framing is the proven v313 record form (2 slack bytes per record, last line space-padded onto the
+#     bc*16+1 grid). Text is printable ASCII, one row per line (the list box does not wrap).
+# Console: lobby action [on|off] | lobby action text <line> | lobby action text clear
+# ----------------------------------------------------------------------------------------------------
+ARENA_ACTION_ENABLE = True
+ARENA_ACTION_MAX_LINES = 8          # rows sent (the box shows about six without scrolling)
+ARENA_ACTION_LINE_MAX = 76          # characters per row
+ARENA_ACTION_MAX_BYTES = 801        # the whole msg 213 - one datagram, on the bc*16+1 grid
+ARENA_ACTION_CACHE_S = 5.0
+_ARENA_ACTION_CACHE = {}            # room_id -> (t, [lines])
+ARENA_ACTION_TEXT = []              # console lines, shown first in every arena
+
+def _action_clean(line):
+    t = ''.join(ch if 32 <= ord(ch) < 127 else ' ' for ch in str(line)).rstrip()
+    return t[:ARENA_ACTION_LINE_MAX] or ' '
+
+def _action_span(sec):
+    sec = max(0, int(sec))
+    d, h, m = sec // 86400, (sec % 86400) // 3600, (sec % 3600) // 60
+    if d:
+        return f'{d} d {h} h'
+    if h:
+        return f'{h} h {m} min'
+    return f'{m} min'
+
+def _arena_action_build(room_id):
+    """The rows for one arena. READ-ONLY on purpose: nothing here may create arena state (no terrain
+    probe, no event_state(), no world_clock_epoch()) - it runs for arenas nobody is in."""
+    out = [str(x) for x in ARENA_ACTION_TEXT]
+    sess = list(get_sessions_in_room(room_id))
+    n = len(sess)
+    act = sum(1 for x in sess if getattr(x, 'flying', False))
+    if n == 0:
+        out.append('Nobody is in this arena right now.')
+    else:
+        out.append(f'{n} pilot{"s" if n != 1 else ""} in the arena, {act} in action'
+                   f' ({n - act} at headquarters).')
+    eco = False
+    try:
+        eco = bool(room_has_economy(room_id))
+    except Exception:
+        eco = False
+    tkey = _ROOM_TKEY.get(room_id)
+    camps = SCENE_CAMP_BY_TERRAIN.get(tkey) if tkey is not None else None
+    if eco and camps:
+        names = CAMP_NAMES_BY_TERRAIN.get(tkey) or {}
+        cnt = {}
+        for c in camps.values():
+            if c is not None and 0 <= int(c) <= 7:
+                cnt[int(c)] = cnt.get(int(c), 0) + 1
+        if cnt:
+            def _cn(c):
+                nm = names.get(c)
+                return str(nm[0]) if nm and nm[0] else f'camp {c}'
+            out.append('Territory held: ' + ', '.join(f'{_cn(c)} {k}' for c, k in
+                                                       sorted(cnt.items(), key=lambda kv: (-kv[1], kv[0]))))
+    if eco:
+        ep = _WORLD_CLOCK_EPOCH.get(room_id)
+        if ep:
+            out.append(f'This war has been running for {_action_span(time.time() - float(ep))}.')
+    try:
+        if event_mode(room_id):
+            e = EVENTS.get(room_id)
+            if e and e.get('start'):
+                out.append('Event running since ' + time.strftime('%H:%M', time.gmtime(e['start'])) + ' UTC.')
+            else:
+                out.append('Event arena - the event has not started yet.')
+    except Exception:
+        pass
+    return [_action_clean(x) for x in out][:ARENA_ACTION_MAX_LINES]
+
+def arena_action_lines(room_id):
+    """Cached rows for an arena ([] when off or on any error - then the 213 is counts-only)."""
+    if not ARENA_ACTION_ENABLE or room_id is None:
+        return []
+    now = time.time()
+    ent = _ARENA_ACTION_CACHE.get(room_id)
+    if ent and now - ent[0] < ARENA_ACTION_CACHE_S:
+        return ent[1]
+    try:
+        lines = _arena_action_build(room_id)
+    except Exception:
+        logx('ARENA213', f'combat-action lines for room {room_id} failed - counts only')
+        lines = []
+    _ARENA_ACTION_CACHE[room_id] = (now, lines)
+    return lines
+
+def arena_action_lines_for(s):
+    """The rows this lobby client's box should hold = those of the arena it last clicked."""
+    rid = getattr(s, 'lobby_action_room', None) if ARENA_ACTION_ENABLE else None
+    return arena_action_lines(rid) if rid is not None else []
+
+def build_arena_players_213(room, counts=None, names=None, lines=None):
     """FA message 213 - arena player info, the reply to the client's 'out 213' request.
     Layout decoded from incoming-213 handler FUN_004ef6e0:
         [0xd5][GameIndex:4][8 x uint16 per-nation counts]   (header = 0x15 = 21 bytes)
@@ -12654,7 +13069,15 @@ def build_arena_players_213(room, counts=None, names=None):
         payload += int(c & 0xFFFF).to_bytes(2, 'little')     # 8 ushorts = 16 bytes
     # v313: append the pilots roster (see the format note above). Counts-only stays EXACTLY
     # 21 bytes so the client's `if (length <= 0x15)` gate skips the string loop entirely.
-    roster = _roster_names_only(names) if (ARENA_ROSTER_ENABLE and names) else []
+    # v968f10g: `lines` = the Combat Action rows (they take the place of the v313 names, same records)
+    roster = []; _act = False
+    if ARENA_ACTION_ENABLE and lines:
+        roster = [_action_clean(x).encode('ascii', 'replace') for x in lines][:ARENA_ACTION_MAX_LINES]
+        while roster and 0x15 + sum(len(b) + 3 for b in roster) + 15 > ARENA_ACTION_MAX_BYTES:
+            roster.pop()
+        _act = bool(roster)
+    if not roster:
+        roster = _roster_names_only(names) if (ARENA_ROSTER_ENABLE and names) else []
     if not roster:
         # v315: 21 raw bytes is NOT safe. The client takes the message length from the
         # appspace framing as bc*16+1, NOT from the bytes we actually send - proven in
@@ -12689,10 +13112,13 @@ def build_arena_players_213(room, counts=None, names=None):
     if len(body) != L or L % 16 != 1:         # must never happen; fall back rather than risk a CTD
         log('ARENA213', f'ERROR: roster framing off (len={len(body)} L={L}) - sending counts-only')
         return build_appspace_pkt_exact(bytes(payload))
-    log('ARENA213', f'213 gidx={gidx.hex()} counts={counts} roster={N} pilot(s) '
-                    f'L={L} (slack={slack}, namepad={pad}'
-                    f'{f", dropped={dropped}" if dropped else ""}): '
-                    f'{[b.decode().rstrip() for b in roster]}')
+    if _act:
+        log('ARENA213', f'213 gidx={gidx.hex()} counts={counts} + {N} combat-action row(s) L={L}')
+    else:
+        log('ARENA213', f'213 gidx={gidx.hex()} counts={counts} roster={N} pilot(s) '
+                        f'L={L} (slack={slack}, namepad={pad}'
+                        f'{f", dropped={dropped}" if dropped else ""}): '
+                        f'{[b.decode().rstrip() for b in roster]}')
     return build_appspace_pkt_exact(bytes(body))
 
 def build_arena_members_224(room, names):
@@ -13705,6 +14131,7 @@ def send_all_arena_counts(s, rooms, reason=''):
     blobs that CTD the client on rapid rebuild - that pacing STAYS), a 213 is a 33-byte counts
     packet with no parse cost, and these are idempotent (re-pushed live on any change), so
     concurrent delivery is safe. Replies now land inside one RTT instead of nine."""
+    s.lobby_action_room = None          # v968f10g: a fresh list = a rebuilt page, no arena clicked yet
     if not SEND_ALL_ARENA_COUNTS:
         return
     sent = 0
@@ -13759,8 +14186,19 @@ def broadcast_arena_count(room, counts=None, reason=''):
                    if x.auth_done and not x.closing and not x.entered_game]
     if not targets:
         return 0
+    _pk = {None: pkt}                   # v968f10g: one packet per 'arena last clicked' among the targets
     for sess in targets:
-        _submit_send(send_rel, sess, pkt,
+        _sel = getattr(sess, 'lobby_action_room', None) if ARENA_ACTION_ENABLE else None
+        _p = _pk.get(_sel)
+        if _p is None:
+            try:
+                _ln = arena_action_lines(_sel)
+                _p = build_arena_players_213(room, counts=counts, lines=_ln) if _ln else pkt
+            except Exception:
+                logx('ARENACNT', f'live push: combat-action rows of room {_sel} failed - counts only')
+                _p = pkt
+            _pk[_sel] = _p
+        _submit_send(send_rel, sess, _p,
                      f'<- 213 live count (room {room_id} n={total})', to=3.0)
     log('ARENACNT', f'live push room={room_id} {room[1]!r} counts={counts} n={total} '
                     f'-> {len(targets)} lobby session(s) {reason}')
@@ -16708,7 +17146,10 @@ def _relay_stamp_for(p, onum):
         _note_raw_stamp(p, None)
         return None
     age = time.time() - getattr(p, 'last_telem_time', 0.0)
-    if age > RELAY_TICK_PROJECT_MAX_S or (age > STALE_TICK_WARN_S and not STALE_TICK_EXTRAP):
+    _cap10h = RELAY_TICK_PROJECT_MAX_S
+    if age > _cap10h and p.__dict__.get('_ghost_watch') is not None:
+        _cap10h = TN_GHOST_WATCH_MAX_S                  # v968f10h: a ghost is silent by design; his clock runs on (v968f8v)
+    if age > _cap10h or (age > STALE_TICK_WARN_S and not STALE_TICK_EXTRAP and _cap10h == RELAY_TICK_PROJECT_MAX_S):
         _note_raw_stamp(p, age)
         return None
     rate = _tick_rate_clamped(p)
@@ -30836,6 +31277,10 @@ def broadcast_object_delete_3(s, reason='', clear_peer_created=True,
                     log('FLY23', f'{s.current_pilot} re-grant N={_gn} CANCELLED - client reached '
                                  f'the hangar after the death (grant consumed)')
                     return
+                if s.__dict__.get('_ghost_watch') is not None:           # v968f10h
+                    log('FLY23', f'{s.current_pilot} re-grant N={_gn} CANCELLED - tournament ghost: his client used the '
+                                 f'grant for a plane that is local to him, no spawn follows')
+                    return
                 if getattr(s, 'flying', False) or s.my_obj_number != _dying_obj:
                     log('FLY23', f'{s.current_pilot} re-grant N={_gn} CANCELLED - client respawned '
                                  f'normally (flying={getattr(s, "flying", False)} '
@@ -31521,9 +31966,11 @@ def relay_telemetry(src, data, _split_obj=None):
     # the world went blank). A pilot on a chute (para_obj_number set) must keep RECEIVING peer
     # telemetry so they can watch the fight during the descent. They still don't SEND any (the
     # sender gate at the relay entry point requires flying, and the canopy free-falls locally).
+    # v968f10h: ... and so must a tournament GHOST (his plane is local, he has no object and sends no frames)
     peers = [x for x in get_sessions_in_room(src.current_room)
              if x is not src and (getattr(x, 'flying', False)
-                                  or getattr(x, 'para_obj_number', None) is not None)]
+                                  or getattr(x, 'para_obj_number', None) is not None
+                                  or (x.__dict__.get('_ghost_watch') is not None and ghost_watching(x)))]
     _gate_obj = _split_obj
     if _gate_obj is None and len(pl) >= 9:
         _gate_obj = int.from_bytes(pl[7:9], 'little')     # v548f5: single-record chute frames too
@@ -31555,6 +32002,8 @@ def relay_telemetry(src, data, _split_obj=None):
         # plane's frames at PLANE_RELAY_MID_HZ, beyond PLANE_RELAY_FAR_M at PLANE_RELAY_FAR_HZ
         # (still well inside the client's ~28 s silence cull). Unknown positions -> full rate.
         _ppos = p.__dict__.get('_pos_xy')
+        if p.__dict__.get('_ghost_watch') is not None and not getattr(p, 'flying', False):
+            _ppos = None                                  # v968f10h: a ghost's position is not known - full rate, no gates
         _dd = None                                        # v837f5: known to the gap log below
         if _src_pos is not None and _ppos is not None:
             _dd = math.hypot(_src_pos[0] - _ppos[0], _src_pos[1] - _ppos[1])
@@ -31989,7 +32438,8 @@ def handle_213_request(s, game_idx, via=''):
             roster = [(p, None) for p, _ in db_get_pilots_in_room(room[0])]
         except Exception:
             roster = []
-    send_rel(s, build_arena_players_213(room, counts=counts, names=roster),
+    s.lobby_action_room = room[0]       # v968f10g: this is the arena whose Combat Action rows the client shows
+    send_rel(s, build_arena_players_213(room, counts=counts, names=roster, lines=arena_action_lines(room[0])),
              f'<- ArenaPlayers 213{via} (room {room[0]} gidx=0x{game_idx:08x}, {len(roster)} players)', to=5.0)
 
 def handle_224_request(s, game_idx, via=''):
@@ -32136,6 +32586,8 @@ def handle_fly_start_place(s, af, mid, n, via='', reply_sub=0x17):
             s.__dict__['_tn_refused_at'] = time.time()
             send_system_msg(s, _tn_why)
             log('TOURNAMENT', f'{s.current_pilot}: Fly ask refused in room {s.current_room} - {_tn_why}')
+            if TN_FLY_GREY:
+                fly_sync(s.current_room, only=s, label=', ask refused')    # v968f10h: grey from now on
         return
     _ask_key = (af, mid, n, reply_sub)
     _now_ask = time.time()
@@ -32376,6 +32828,7 @@ def handle_leave_arena(s):
     So leaving = re-entering the lobby state machine: clear the in-game state and
     RE-SEND the 0xDA lobby attach answer; the client stops polling and the lobby UI
     takes over (it will then re-request news/arena list itself)."""
+    ghost_watch_end(s, '(he left the arena)')                   # v968f10h
     if s.__dict__.get('_load_hold_until') is not None:          # v968f7z: a 77 with no spawn
         _load_hold_release(s, 'left')
     log('LEAVE', f'{s.current_pilot} pressed back-to-lobby (msg 64) - leaving game '
@@ -35320,6 +35773,7 @@ def _fire_server_confirm(s, via='', ident=None):
                         f'peer(s) onto them (client GC-dropped peers during the descent)')
     s.spawn_time = time.time()       # v279: starts the auto-resupply spawn grace window
     s._left_world = False            # fresh spawn re-arms the exit/leave guard
+    ghost_watch_end(s, '(he has a plane again)')     # v968f10h
     # v487f5 [JOIN-SEQ TRANSCRIPT]: arm the transcript window - the next TXSEQ_WINDOW_S of sends to
     # this client (the create/roster/ace/supply join burst) get logged in order via _txseq.
     s.__dict__['_txseq_until'] = time.time() + TXSEQ_WINDOW_S
@@ -40974,6 +41428,8 @@ def handle_post_auth(s, cmd, pl):
         # It is ALSO the exit-to-HQ signal (this leave sends no msg-64): the first one,
         # while still flying, drives peer plane-removal (type-3) + the 0xDA HQ handoff.
         # _left_world keeps catching the trailing del-client 0x03 after entered_game clears.
+        if sub == 0x53 and s.__dict__.get('_ghost_watch') is not None:
+            ghost_watch_end(s, '(msg 83: he left the flight)')       # v968f10h; the message goes on as before
         if (s.entered_game or getattr(s, '_left_world', False)) and sub == 0x03:
             # A msg-3 that removes the player's OWN plane WHILE IN THE ARENA is a death
             # (crash / shot / crashland) OR an exit-to-HQ. Routed through the shared helper so the
@@ -41508,6 +41964,7 @@ def handle_post_auth(s, cmd, pl):
         # came back "all 0": neither test run contained a single plane spawn (CONFIRM5 = 0), so msg 25
         # never went on the wire. Push the career state whenever the HQ screen opens (debounced).
         if sub == 0x3a and s.entered_game:
+            ghost_watch_end(s, '(he opened the HQ)')   # v968f10h: his world is gone - no more plane frames
             fly_sync_hq(s)                         # v968f9k: the Fly-button state, once the HQ really is open
         if sub == 0x3a and s.entered_game and SEND_CAREER_ON_HQ:
             _now = time.time()
@@ -42731,13 +43188,29 @@ def _arena_cleanup_loop():
         cleanup_custom_arenas(force=False, by='auto')
 threading.Thread(target=_arena_cleanup_loop, name='arena-cleanup', daemon=True).start()
 
+def _web_kwargs_for(fn, kw):
+    """v968f10i: server.py and web_server.py are deployed as two files. A web_server.py that is older than this
+    server.py does not know the newest keyword - leave that one out (and say so) instead of losing the whole panel."""
+    try:
+        import inspect
+        _known = inspect.signature(fn).parameters
+        _drop = [k for k in kw if k not in _known]
+        for k in _drop:
+            kw.pop(k, None)
+        if _drop:
+            log('WEB', f'web_server.py is OLDER than server.py: it does not take {_drop} - the web panel starts without '
+                       f'that feature. Deploy the web_server.py that belongs to {VERSION}.')
+    except Exception:
+        pass
+    return kw
+
 # Start the separate web server and inject our local server variables into it
 threading.Thread(
     target=start_web_server, 
     args=(DB_PATH, get_existing_ticket, generate_ticket, log, arena_settings_read,
           ARENA_TAIL_FIELDS, _falog.get_recent_logs, queue_console_command, LOG_DIR,
           extract_date_from_gamedef),
-    kwargs={'scoring_ref_fn': web_scoring_reference,    # v404f5: /scoring page + ladder ranks
+    kwargs=_web_kwargs_for(start_web_server, {'scoring_ref_fn': web_scoring_reference,    # v404f5: /scoring page + ladder ranks
             'player_counts_fn': web_player_counts,      # v418f5: console player counter
             'online_players_fn': web_online_players,    # v968f7a: /whosonline feed for fa-re.net
             'password_read_fn': arena_password_read,    # arena editor: current arena password
@@ -42749,8 +43222,9 @@ threading.Thread(
             'reality_read_fn': extract_reality_from_gamedef,   # v948f5: date/time/weather editor defaults
             'radar_read_fn': extract_radar_from_gamedef,       # v949f5: radar editor defaults
             'tournament_read_fn': extract_tournament_from_gamedef,   # v952f5: tournament editor defaults
+            'physics_read_fn': extract_physics_from_gamedef,         # v968f10i: realism-factor sliders
             'evs_parse_fn': evs_parse,                      # v958f5e: script library validation
-            'version': VERSION},                            # v798f5: shown on the live console
+            'version': VERSION}),                           # v798f5: shown on the live console
     daemon=True
 ).start()
 

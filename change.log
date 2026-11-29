@@ -16372,3 +16372,448 @@ v968f10e-stable  (2026-11-28)  BAMA'S RUN TIME ERROR: A LORRY NUMBER HANDED OUT 
     All earlier tests pass.
   Files: server.py (2,783,660 B). Backup _scratch/server.py.bak_v968f10d. Patch _scratch/patch_10e.py.
     Contains 9z, 10a-10d. Live server = v968f9y. NOT deployed, NOT banked (bank = v968f10c).
+
+2026-11-28  BANKED: v968f10e-stable   (user 13:41: "bank")   previous bank: v968f10c-stable (11-28 11:16 UTC)
+  SNAPSHOT: _scratch/bank/server.py.v968f10e (2,783,660 B, sha1 976d6f077ed0...) + web_server.py.v968f10e + fa_logging.py.v968f10e
+    - server.py byte-identical to the working file at 11:42 UTC. web_server.py and fa_logging.py unchanged.
+  IN THIS BANK (entries above, since the v968f10c bank):
+    10d troops fire on parked enemy planes ON by default (one default against 10c).
+    10e a lorry's cell number is never released / reissued while a client holds it (Bama's run time error of 11-27).
+  STATE AT BANK - what has flown:
+    - 10c with `tc troopsplanes on` = the behaviour of 10d: the local run of 11:08-11:15 UTC (see the v968f10c bank).
+    - v968f10e itself: started locally 11:30:52 UTC and ran 100 s without an error line. Nothing of 10e was exercised
+      in it (no lorry rotation, no client in the arena).
+  STATE AT BANK - NOT yet seen working:
+    - 10e on a server with convoys and several clients: tests only (_scratch/test_10e.py replays the chain of 11-27
+      through the real rotation / re-create / allocator code).
+    - 10d's default with more than one client; a garrison stick firing on a plane.
+    - the open list of the v968f10b / v968f10c banks: 10a part B (several chutes in one msg 3), 9z, 9x / 9y on a live
+      air-drop.
+  KNOWN AND OPEN AT BANK:
+    - a plane lost to soldiers is booked 'no creditable shooter' (hunter 0xffff), not as lost to AI.
+    - the two unexplained 'no longer firing' lines 6 s after the troops opened up on the parked plane (10c run).
+    - tank turret aim is sent the pre-10c (world) way - not looked at.
+    - messages 46, 65, 76, 81 unanswered; FREEZE false alarms after a bail-out death; two-instance PORTMOVE.
+    - INI test (ProcessAffinityMask=1) running; slip-catch off; RGP_JOLLY large slip 11-26 02:10:59.
+  LIVE at bank time: v968f9y. Nothing since v968f9y is deployed.
+
+v968f10f-stable  (2026-11-29)  MSG 135 'HIGH BANDWIDTH': WHAT IT IS, AND A TEST SWITCH (nothing on by default)
+  Request: Alon 01:45 on the inventory review ('Type 135, high bandwidth ... I have not worked out what they do'):
+    'lets investigate this'.
+  FOUND (FA.exe; the friend's inventory row 135 'High bandwidth asked and accepted' was the lead):
+    1. HOW OFTEN A CLIENT SENDS ITS PLANE. The network object ([0xC822D8]) has a timer at +0x2840: [0] next-due,
+       [1] period ms, [2] max, [3] current, [4] period + step, [5] step (ctor FUN_007E5B80(min, step, max)). The
+       in-flight loop (0x468420) sends the own frames when now >= next-due and sets next-due = now + [1]. [3] is only
+       ever lowered and clamped in the frame receiver (FUN_007E3A70) and read by nothing: the 'adaptive' part is dead.
+    2. THE PERIOD IS SET AT THE JOIN: msg 201 handler (0x4F8C94), for a player: period = 1000 / PPS, step 20, max 1000.
+       PPS = DAT_00BFEDA8, initial value 4, command line '/PPS:n' accepted for 0..15 (0x4401DC).
+    3. MSG 135 inbound (0x4F5E90): period = 100, max 500, step 10, prints 'HB accepted'. = 10 frames a second. No check
+       of sender or of a request; no message sets it back - the next join does.
+    4. THE REQUEST: '##HighBandwidth' (TXT\SecrCode.str 0x3B7, registered at 0x46FA77 in the admin group, so only with
+       MyRights) sends the single byte 0x87 and prints 'HB requested'.
+  MEASURED:
+    - Alon's client 11-28 (vcncnet log, flight 11:09 UTC): the 96-byte datagram leaves every 250-270 ms = 4 a second.
+    - Live, lagperf 11-15..11-22: 51 pilots with >= 40 flying samples, median datagrams/s received from each 4.7-5.5
+      (frames + acks + probe answers).
+    - So every client runs PPS 4, the default. The launcher passes '/PPS:5', but inside ONE quoted argument together
+      with /MCD1 /MCD2 /MTD /NoPreload /FPS /SDM; the client tests each argument's first characters. Probably that is
+      why it has no effect (not tested with a changed command line; the launcher is client side and was not touched).
+    - Our own comments disagreed: '~400 B/s at the client's 4 Hz' (v674f5, right) and 'planes ... at their 10 Hz'
+      (v968f7z / v968f7x, wrong).
+  WHAT WAS HAPPENING TO THE REQUEST HERE: a 1-byte message has type byte 0x12, so a moderator's ##HighBandwidth fell
+    into the size-shaped block and was dropped (the length rule again).
+  BUILT - a test switch, nothing automatic:
+    - ##HighBandwidth from a pilot with rights is answered with msg 135 (exact-length match, direct or compound form).
+    - console `hb` (lists every pilot in an arena: normal / HB, and the rate of his own frames as received),
+      `hb <pilot|all> on|off`. `on` = msg 135 now and once per arena entry; `off` = from his next arena entry.
+    - own_frame_rate(s): frames a second of his own plane over the last 3 s.
+  WHAT IT WOULD CHANGE, AND THE RISK: a plane on HB is seen 10 times a second instead of 4 by everybody within 12 km
+    (PLANE_RELAY_NEAR_M: every frame relayed, each its own datagram). Smoother motion, less dead reckoning between
+    frames. Cost: his upload 0.4 -> 1 kB/s, and for each client near him 6 more datagrams a second - with nine planes
+    on HB around, 90 datagrams/s instead of 36 into the 256-slot input queue the lag work is about. Unknown: what
+    that does to a slipped queue (a lap would pass in a third of the time), to the padding rates, to the Python
+    relay under 40 pilots. Hence one pilot at a time, locally first.
+  LOCAL TEST: fly; `hb` -> 'own frames 4.x/s'; `hb <your pilot> on` -> the client's message window shows 'HB accepted';
+    `hb` again -> about 10/s; the vcncnet log shows the 96-byte datagram every 100-120 ms. Leave to the lobby and
+    re-enter with `hb <pilot> off` first -> 4/s again. With a second client: how the HB plane looks from the other.
+  Tests: _scratch/test_10f.py (moderator's 0x87 answered with the one byte; no rights = rejected, nothing sent; once
+    per arena visit; left before the send; the rate meter reads 4.0 and 10.0; the console lines through the real
+    console_handler). With --old .bak_v968f10e: no answer. All earlier tests pass.
+  Files: server.py (2,790,635 B), MODERATION.md. Backup _scratch/server.py.bak_v968f10e. Patch _scratch/patch_10f.py.
+    Live server = v968f9y. Working copy v968f10f NOT deployed, NOT banked (bank = v968f10e).
+
+2026-11-29  ROLLED BACK: v968f10f (the msg 135 HighBandwidth test switch)   (Alon 07:50: 'lets role this back the risk is
+            to great to break our stable build')
+  server.py is again byte-identical to the bank _scratch/bank/server.py.v968f10e (2,783,660 B). The v968f10f file is kept
+  as _scratch/server.py.v968f10f_rolled_back (with patch_10f.py and test_10f.py) and is in no build. The `hb` row is out
+  of MODERATION.md. The FINDINGS of the entry above stand (4 frames a second per client, '/PPS:5' without effect, what
+  msg 135 does); nothing of them is in the server. A moderator's ##HighBandwidth is dropped again, as before.
+
+2026-11-29  MSG 94 ('object number changed') INSPECTED - NOT A RENUMBER, NOT USED   (Alon 07:50: 'if you think this is safer
+            then lets implement it')
+  Question: could msg 94 replace the delete-and-create of the lorry number rotation (v968f6r), the mechanism behind
+    Bama's crash of 11-27 (fixed in v968f10e)?
+  THE HANDLER (FA.exe 0x4F7520, 'Receive reassign Client=%i, Old=%i, New=%i'; layout 5E, i16 client, i16 old, i16 new):
+    - with a local player: if his 'hit from' pair (object at player+0x1AC, client at +0x1B0) is (old, client) the object
+      becomes new; then his list of recent hitters (player+0x1C0: entries with time, client, object; entries older than
+      300 s are dropped) gets the same replacement.
+    - without a local player: the same two replacements on every entity in the 2048-slot object table.
+    It never touches the object table itself: no object moves from the old number to the new one.
+  SO: msg 94 only renames a HUNTER inside the victims' kill-credit records - the companion of the client's msg 14
+    (its plane changed number at a respawn). After a 94 the lorry would still exist under its old number, and the
+    server would be sending frames for a number the client has no object for. It cannot replace the rotation.
+  DECISION: nothing implemented. The rotation stays as it is with the three guards of v968f10e. server.py = the bank.
+
+2026-11-29  MSG 65 AND MSG 46 INVESTIGATED - WHAT THEY ASK FOR, WHAT THE 2009 HOST ANSWERED; NOTHING CHANGED
+  Request: Alon 07:58 'lets investigate this: Types 65 and 46: the client asks for these ... and we never answer'.
+  Sources: FA.exe; live run 11-23..11-28 (202 sessions sent each, 90 ms apart, both dropped by the length rule: a
+    1-byte message has type byte 0x12); and messages04.log of 2009-05-16 = a session on the ORIGINAL server (client
+    v.258, protocol 119) which shows what came back.
+  MSG 46 (0x2E, one byte) - 'the HQ screen has opened'
+    Sent from Hq_dlg.cpp when the HQ dialog is built (FUN_006DE130): first msg 68 with camp FF, then 46.
+    2009 host's answer, four times out of four: msg 45 (58 bytes) once per country (three there), then msg 49 (1, 47,
+    218, 218 bytes), then the answer to 61. msg 49 = text lines for the same mission store that 103 fills (same
+    listener, the object built with the HQ dialog; entries without type or number).
+    On the 2009 host the periodic production message was msg 40 with 38 bytes (184 in that session) and msg 43 with 102
+    (365); msg 45 came ONLY as the answer to 46 (12 = 3 countries x 4 HQ entries). So the friend's inventory is right:
+    45 is the 58-byte block, 40 the 38-byte one. Ours sends 58 bytes under 40; the client reads the first 38.
+    What we lose by not answering: nothing found. The production figures reach the client through our 40 / 43 (the
+    'valid' flag DAT_00C84600 that the Ctrl-L 'Players' row tests is also set by 43), the mission lines through 103.
+  MSG 65 (0x41, one byte) - 'send me the ships'
+    Sent at the join, when the HQ opens and at every flight start. Answer = msg 65, 10 bytes per ship (handler
+    FUN_004FAD80, SERVER_SHIPS_COORD_MESSAGE): class u8, floating-airfield number u8 (FF none), u8 camp (bits 0-2) +
+    bit 4 airfield open, heading u8, object number u16, x s16 and y s16 in 16 m units.
+    For a ship the client does NOT hold as an object it creates / moves the carrier's floating airfield and sets it
+    open or closed, and puts / moves the ship's icon on the map; for a ship it holds it refreshes both every 25 s.
+    2009 host: never answered in that session (a land arena, no ships) - nine requests, no msg 65.
+    Ours: ships are net objects created in range plus msg 26 map boxes. No ship has been spawned on the live server
+    in the runs of 11-19..11-28. What 65 would add - a carrier usable as a start field and visible on the map for a
+    pilot who is too far away to hold the ship object - matters only once ships are in an arena.
+  ALSO SEEN in the 2009 session: 'WORLD_TIME::Init ...' is logged right before every 'out 61'6', and the host answered
+    61 with 6 bytes - msg 61 is most likely the world date / time question (we echo the client's own 6 bytes).
+    102 was answered with an empty 103 (1 byte) every time: the AI's mission lines travelled in 49 there, 103 carried
+    the pilots' own missions.
+  DECISION: no code change. server.py = the bank (v968f10e). When the naval work resumes: answer 65 from SHIPS.
+
+2026-11-29  MSG 45 vs MSG 40 CHECKED - 45 CARRIES NOTHING THE CLIENT SHOWS THAT 40 + 43 DO NOT; NOTHING CHANGED
+  Request: Alon 'so is this worth investigation too: Type 45 ... the 58-byte production block belongs to type 45;
+    type 40 reads only 38 bytes. We send 58 bytes under 40'.
+  Source: FA.exe only (handlers of 40 / 43 / 45, the host's own msg-40 builder, the readers of each field).
+  The per-country record (CAMP_SCORE_PRODUCTION_DATA, 0x9C bytes, country 0 at 0xC84568) and who writes what:
+    +0x00..+0x57  score block (88 bytes)                      43
+    +0x58         scenes owned                                43, 45
+    +0x5C         (unknown)                                   43, 45
+    +0x60..+0x68  three 'live object value' sums              40, 45   read by nothing but the host's own builder
+    +0x6C..+0x74  stored metal / fuel / ammo                  40, 45
+    +0x78..+0x80  units aircraft / tank / ship                40, 45
+    +0x84, +0x88  (two values, our guess: capacities)         45 ONLY  read by NOTHING (only a static initialiser)
+    +0x8C         players                                     43, 45
+    +0x90, +0x98  valid flags (+0x98 gates the Ctrl-L rows)   43 (both), 45 (+0x98)
+    +0x94         'production valid'                          40, 45
+  So 45 = the nine values of 40 + the three tail values of 43 + two values nobody reads.
+  MSG 40 handler FUN_004F6AB0: 38 bytes = 28 camp + 9 dwords -> +0x60..+0x80.
+  MSG 45 handler FUN_004F6E60: 58 bytes = 2D camp + 14 dwords -> +0x58..+0x8C.
+  MSG 43 handler FUN_004F6C90: 102 bytes = 2B camp + 88 bytes -> +0x00, then 3 dwords -> +0x58, +0x5C, +0x8C.
+  The ORIGINAL HOST's msg-40 builder is in the client (0x557420, 'GRND_send_msg40_camp_production_push'): every
+    60 s it recomputes every country's +0x60..+0x80 from its own tables and sends ONE country, 38 bytes, in
+    rotation. That is the 2009 capture exactly (184 x 'in 40'38' in about three hours). 45 went out there only as
+    the answer to 46 (HQ opened): one complete snapshot at once instead of waiting for the rotation.
+  WHAT OUR 58 BYTES UNDER 40 DO: the client takes the first 38.
+    d0 (scenes) -> +0x60, d1 (0) -> +0x64, d2 (players) -> +0x68 : the three sums nothing displays. Harmless, and
+      NOT where the comment 'Scenes = d0, Players = d2' thinks they go; the Ctrl-L Scenes / Players rows are fed by
+      the tail of our msg 43 (build_camp_score_43 packs scenes, 0, players there).
+    d3-5 stored and d6-8 units land where they belong.
+    d9-13 (three capacities, two zeros) = 20 bytes the client never reads.
+  The client's own minute task (same routine, also scheduled on a client 15 s after entering) rewrites stored and
+    units from its local tables whichever message wrote them - 45 would not cure that; PROD40_UNITS_PERIOD_S = 10 s
+    is what does.
+  WRONG IN OUR SOURCE (comments only): build_production_40's docstring cites FUN_004F6E60 and a 58-byte 'real
+    layout' (that is 45's handler); 'Scenes = d0, Players = d2'.
+  DECISION: no code change, no wire change. server.py = the bank (v968f10e). Not worth more work: nothing the
+    pilot sees depends on 45. If the HQ-open question 46 is ever answered the 2009 way, 45 is the message for it.
+
+2026-11-29  MSG 61 AND MSG 146 IDENTIFIED - 61 = COUNTRY-CHANGE LOCK (ANSWER REQUIRED, OUR ECHO SUPPLIES IT); 146 = LIVE
+            ARENA COMMENT; NOTHING CHANGED
+  Request: Alon 08:22 'Types 61 and 146 are unknown to both of us ... lets investigate these two and see if they
+    are worth while'.
+  Sources: FA.exe; our own server logs (the 6 bytes clients really send); client logs with message tracing; the
+    2009 capture messages04.log.
+  MSG 61 (0x3D) - 'which country am I tied to?'  (NOT the world date / time - the WORLD_TIME::Init line next to it in
+    the logs is a coincidence of the arena-entry sequence)
+    Sender: FUN_004F0900, called from ONE place, the arena main dialog's constructor (Mn_dlg.cpp, FUN_006F9D80), on
+      the first build after entering an arena online. It sends 6 bytes of which only the first (3D) is set - the
+      other five are whatever was on the stack. Seen in our logs: 3d ca 6f 00 00 00 / 3d ca 6f 00 06 00 (the Oct 29
+      2009 build; 'ca 6f 00' is the tail of a code address 0x006FCAxx of that constructor) and 3d a3 70 00 .. ..
+      (the Dec 8 2009 developer build).
+      Right after sending, the dialog DISABLES itself and arms a 10 s wait (FUN_005EB790(10000)).
+    Answer: 3D, u8 camp, u32 minutes -> handler FUN_004EDE70 -> listener FUN_006EE700 (Mn_dlg):
+      1. re-enables the dialog and cancels the wait.  No answer within 10 s = message box 'Timeout !' / OK
+         (Dlgs.str 0x5F1 / 0x5DC, FUN_006EE5D0), then the dialog is enabled anyway.
+      2. camp 0..7 and minutes < ChangeCampDelay: every OTHER country gets the stamp (now - minutes x 60); the
+         country list greys a country out until ChangeCampDelay minutes after its stamp (FUN_006EDEC0).
+         = 'you joined country X that many minutes ago' - the lock survives leaving and re-entering.
+      3. camp FF: all stamps cleared and DAT_00CAF278 = 1 = the client's own lock is off for this stay.
+      4. anything else: stamps cleared, the client's own lock stays on.
+    The client's OWN lock (no server needed): every time the HQ opens with a country chosen (FUN_006DE130), all
+      other countries are stamped 'now' unless DAT_00CAF278 is set.
+    ChangeCampDelay = GAME_DEF [Misc], u8 minutes, arena object +0x1DF4 (the byte 3 before CratersVanishDelay).
+      As served by us: 0 in Territorial Combat 1 and Free For All (and in every other parse in 136 client logs),
+      1 in 'Nations at war'. The 2009 arena: 0. With 0 nothing is ever locked, whatever the answer says.
+    OURS: 0x3D has no handler - it falls to the blind echo, so the client gets its own six bytes back within a
+      few ms. Camp byte CA / A3 = case 4. That is the right effect: the dialog is released at once and no lock is
+      invented. It works because the stray byte happens to be >= 8 in both builds; it is fixed per build (code
+      address residue), not random.
+    2009 host: answered every 61 with 6 bytes (payload not in the capture).
+    WORTH DOING? Not now. Only if ChangeCampDelay is ever raised on purpose (a side-switch rule for TC / events):
+      then the server should answer 61 itself - 3D camp minutes from what it remembers per pilot - because the
+      client forgets its own stamps on every arena entry. A fixed answer instead of the echo would only remove the
+      dependence on the stray byte; no pilot would see a difference.
+  MSG 146 (0x92) - 'the arena comment is now ...'   server -> client only
+    Handler 0x4F4920: assigns the zero-terminated text at payload +1 to the arena object's string at +0xA0 =
+      GAME_DEF Comment (+0x9C is Name; dump labels ' Name=%s' / ' Comment=%s').
+    Shown on the in-flight 'Arena Briefing' panel (FUN_004623E0): name, the comment in up to 5 lines of 80
+      characters, then 'Options: Realistic physics, limited ammo ...'.
+    The client has no sender for it; the 2009 capture has none in either direction; we never send it.
+    CAUTION if ever used: the panel sprintf's the comment into a stack buffer of about 1 kB - keep the text within
+      the 400 characters it can show, and it must end with a zero byte.
+    WORTH DOING? No need today. It would allow changing the briefing text of a running arena (event notice)
+      without anyone re-entering; the same text already reaches every pilot in the GAME_DEF at entry.
+  DECISION: no code change. server.py = the bank (v968f10e).
+
+2026-11-29  v968f10g  THE LOBBY'S 'COMBAT ACTION' BOX GETS ROWS (first cut: a short arena summary). NOT BANKED, NOT DEPLOYED
+  Request: Alon 11:22 (screenshot of the Arenas page) 'I think this is the "combat action" on the arena briefing page.
+    i never saw anything in it during the original server operation back in 2009. lets try and get something in
+    there, then we'll think about what can go in there, like actual arena data, maybe a summary of the current
+    arena state?'
+  WHAT FEEDS THE BOX (FA.exe; not msg 146 - that one is the in-flight Arena Briefing comment, see the entry above)
+    The box is a list box of the Arenas dialog (Arenas_dlg, control +0x38C). Its only feed is the list of
+    zero-terminated strings at the END OF MSG 213: handler FUN_004EF6E0 -> event chain 0xBFE96C -> receiver
+    0x6AD6C0 = clear the box, then one row per string (FUN_006ACE30; rows are not wrapped).
+    We knew the mechanism since v313 / v314 (pilot names sent that way 'appeared in Arena Action', messages17) and
+    switched it off then (ARENA_ROSTER_ENABLE = False) because names do not belong there.
+    THE 2009 HOST DID USE IT: in messages04.log every arena click is 'out 212'5' + 'out 213'21' and the 213
+    answers are 21 (empty arena), 885, 1897, 2489, 3197, 3246, 3655, 4102, 4109 and five times exactly 4112 bytes
+    - up to ~4 kB of strings, in three fragments. The pilots list is msg 224 (311 bytes for the arena whose 213
+    was 3197), so those strings were something else; the capture has sizes only, not the text. 4112 five times
+    looks like a full fixed-size buffer, i.e. a running log of arena events. (Alon remembers the box empty.)
+  TWO PROPERTIES THAT SHAPE THE BUILD
+    1. The strings carry no GameIndex and EVERY 213 replaces the box - a counts-only 213 empties it. We send
+       unasked 213s (all arenas after the list; a live push on every population change), the 2009 host sent 213
+       only as the answer to a click.
+    2. The client asks 213 when an arena is CLICKED, not when the page opens (2009: first request 28 s after the
+       list).
+  WHAT WAS BUILT
+    * arena_action_lines(room) - the rows of one arena, cached 5 s, read-only (no terrain probe, no clock or
+      event state created for an arena nobody is in). First cut:
+        'N pilots in the arena, M in action (K at headquarters).'  /  'Nobody is in this arena right now.'
+        TC arena:    'Territory held: GE 15, GB 12, ...'  (scenes per country, largest first; only once the arena
+                     has been entered since the server start)  and  'This war has been running for 5 d 9 h.'
+                     (since the arena's last reset = the arena clock epoch)
+        event arena: 'Event arena - the event has not started yet.'  /  'Event running since 20:05 UTC.'
+      plus any console lines (lobby action text ...) on top.
+    * build_arena_players_213(..., lines=) - the rows go out in the proven v313 record form (2 slack bytes per
+      record, the last row space-padded onto the bc*16+1 grid). Printable ASCII only, 76 characters per row,
+      8 rows, the whole message <= 801 bytes (one datagram).
+    * per lobby client: s.lobby_action_room = the arena it last clicked (handle_213_request). EVERY 213 sent to
+      that client carries the rows of THAT arena - the answer to the click, and the live count pushes about any
+      arena (broadcast_arena_count builds one packet per 'arena last clicked' among its targets). A fresh arena
+      list clears it (send_all_arena_counts): the page was rebuilt, the box is empty until a click.
+      push_arena_players_213 (to the pilots inside an arena) is unchanged - they are not on that page.
+    * switch ARENA_ACTION_ENABLE = True; console `lobby action [on|off]`, `lobby action text <line>|clear`.
+      Off = byte-identical to v968f10e (33-byte counts-only 213).
+  FILES: server.py (2792290 bytes, VERSION v968f10g), MODERATION.md (two console rows). web_server.py, fa_logging.py
+    unchanged. Backup of the bank state: _scratch/server.py.bak_pre_v968f10g (= _scratch/bank/server.py.v968f10e).
+  TESTS (_scratch): test_10g.py - the client's own record loop replayed over 3200 random line sets (rows read back
+    exactly, length on the grid, never a read past the packet), text cleaning, switch off, the summary rows,
+    'no state created', the per-client rule over a click / a count push for another arena / a fresh list;
+    test_10g_console.py - the console lines through the real console_handler. Both pass; test_10a, 10b,
+    10b_console, 10c, 10e, 9y, 9z still pass.
+  NOT SEEN IN THE GAME YET: nothing of this has been on a client. To check: open Arenas, click an arena.
+  OPEN: what the rows should be. The natural candidate is what the 2009 host most likely had there - a running
+    list of the arena's recent events (kills, captures, convoys, events started).
+
+2026-11-29  'GAME ACTION' BOX OF THE STRATEGIC SCREEN TRACED - IT IS MSG 49 (ANSWER TO MSG 46), NOT 146. NOTHING BUILT
+  Request: Alon 11:42 (screenshot of the Strategic screen) 'that seemed to work well ... I think we can keep it.
+    i'll see what people report about it. the in arena box "Game action" remains empty could this be the 146?'
+  (v968f10g, the lobby's Combat Action box: seen working by Alon on his client. Kept in the working copy; not
+   banked - he has not said so - and not deployed.)
+  THE BOX: Mn_dlg.txt control MISSIONS_LIST_BOX under the label 'Game action' (10 rows; the lobby's Combat Action is
+    also a MISSIONS_LIST_BOX, 6 rows - both wrap a long row, NonParagraphIndent 3). In Mn_dlg it is the member at
+    +0x3F40; it is refilled by FUN_006EBBA0: clear, then - only if the DynamicMissions store's flag (+0x3C) is set -
+    one row for every store item whose type is -1.
+  THE STORE (DAT_00CABFBC, built by FUN_006C4AB0) is REPLACED WHOLE by either of two messages (receiver FUN_006DC150):
+    msg 49  = 31 + zero-terminated strings (handler FUN_004EF9D0): every string becomes an item of type -1, flag = 1
+              -> these are the Game action rows.
+    msg 103 = 67 + N x [u8 type][u32 id][text] (FUN_004EFAE0): the Offensive / Defensive missions of the HQ, flag = 0
+              -> after a 103 the Game action box is EMPTY by construction.
+    (msg 50 adds / removes / changes one typed item - u8 type, so it cannot make a Game action row.)
+  WHEN: the client sends msg 46 each time the Strategic screen is about to be built (FUN_006DE130: 68, 46, then the
+    dialog whose constructor sends 61). 2009 capture: four 'out 46', each answered - with 45 per country and with
+    msg 49 of 218, 218, 47 and 1 bytes. So the original host did put text there (1 byte = no line).
+    The HQ sends 102 every time it opens and gets 103 (2009: 40 times, always empty).
+  OURS: msg 46 is swallowed by the length rule (a 1-byte message, 'no case for it'), nothing is sent -> the box is
+    empty. msg 146 has nothing to do with it (in-flight Arena Briefing comment).
+  WHAT A BUILD WOULD NEED (not done - an in-game message path, waiting for Alon's go):
+    1. a case for msg 46 that answers msg 49 with the rows (exact length 1 + sum(len + 1); in-game framing is exact);
+    2. while a pilot is on the Strategic screen (after his 46, until his next 102) hold our unasked 103 pushes to him -
+       one would empty the box; his HQ asks 102 on opening and gets the full list as today;
+    3. never send 49 unasked (it would wipe the HQ's mission boxes of a pilot who is there).
+    Optional, same moment: answer 46 with msg 45 per country as the 2009 host did, so the Resources table of this
+    screen is filled at once instead of with the next periodic 40 / 43.
+  DECISION (Alon 11:54): 'best not to risk it now. lets keep things as they are. but we can keep the main lobby
+    "game action" with your changes.' -> the in-arena Game action box (msg 46 -> 49, and the 45 answer) is NOT
+    built. v968f10g (the lobby's Combat Action box) stays in the working copy. Not banked, not deployed.
+
+2026-11-29  v968f10h  EVENTS: GREY FLY BUTTON WHEN THE TOURNAMENT WOULD REFUSE THE PILOT; A GHOST KEEPS SEEING THE FIGHT.
+            NOT BANKED, NOT DEPLOYED
+  Request: Alon 12:10 with Taurus's report (client log messages77 = his 11-21 Death Bowl evening): 'On game reset after
+    the winner is announced, the arena resets and the ##joindisable condition is set on the arena. Can we flip that
+    back to ##flydisable condition? Its better to have a greyed out button, vs an active button that blocks entry ...
+    To get people in after getting the blue screen, they must leave the arena and re-enter' and 'when pilots were shot
+    down and were ghosted, they could not see anyone on map nor in the air. Some reported 10-20 seconds of seeing
+    everyone, then everyone disappeared. I saw that same behavior myself.'
+  Sources: his client log; the live log of the 11-29 00:02-01:19 UTC Death Bowl rounds (room 232; live there =
+    v968f10e-stable, started 11-28 11:38:51 UTC - the working notes that still said 'live v968f9y' were out of date);
+    FA.exe Msn_Exit.cpp.
+  1. THE LIT BUTTON THAT DOES NOTHING
+    Nothing sets ##JoinDisable. What refuses the Fly ask is the tournament gate: a FINISHED round refuses everybody
+    until the host resets it ('The tournament is finished - wait for the host to restart it'), a closed joining
+    window refuses a latecomer (live 11-29: GRR_Mojo-Jojo 00:40:05, 00:40:42, 01:09:58) - while the button is LIT.
+    The winner message (0x30) sends every client to the lobby 10 s later; they come back into an arena whose round
+    is finished, click Fly, and sit on the blue start-place screen. 11-21: the reset came 3.5 min after the win.
+    On 11-29 Taurus already types reset / JoinEnable / FlyDisable within two seconds of each other.
+    Fix: msg 0x74 is per client, so the button now shows what the server will do for THAT pilot (fly_sync):
+      grey = the room's button is off OR tournament_fly_allowed() would refuse him.
+    Sent at: tournament clock start, joining closed, the fight (##StartEvent), the winner, ##EventReset, every HQ
+    open of a pilot in a room with a running / finished clock, and when an ask is refused. A finished round also
+    sets the arena-list join-disabled bit (red X; the re-joiner's button is grey from the first frame).
+    After the winner: every ordinary pilot grey. ##EventReset: back to the arena's own start state - Death Bowl has
+    'Fly button enabled from the start' unticked, so grey until ##FlyEnable = the condition Taurus asked for; an
+    arena that starts with the button on gets lit buttons from the reset itself. Sysops are never greyed.
+    Not changed: ##JoinDisable keeps its meaning (lit, refused). A pilot ALREADY on the blue screen is not rescued.
+    Switch TN_FLY_GREY, console `flygrey on|off`.
+  2. THE BLIND GHOST
+    The tournament ghost is made by the CLIENT: after a death with its own death count at Lives and Ghosting on it
+    calls FUN_004B1910 ('You are in Ghost Mode') and re-enters the plane with NO net object - no msg 4, no msg 7
+    (Taurus 11-21 01:03:27 crash, 01:03:31 ghost, 'out 84 / 25 / 26 / 24' only). The server stops relaying to a
+    pilot without a plane, so 29 s after the death the client times every plane out: 'Check discon. and del 545
+    (Snoman), (dif=29340)' x7 and a cull list 'out 3'15'. Live 11-29 shows that cull list 28-29 s after the death
+    of every pilot who lost his life (MILLHOUSE13 00:06:56, Meno 00:12:07, BZRD_Scraps 00:12:20) - '10-20 seconds
+    of seeing everyone, then everyone disappeared'. Same family as the v510f5 parachute blackout.
+    Fix: such a pilot is marked (_ghost_watch) and stays a RECEIVER in relay_telemetry: position unknown -> full
+    rate, no tiers, no radar gate; stamps = his own clock projected from his last frame without the 10 s cap
+    (_relay_stamp_for; his conductor follows the NET clock while silent, v968f8v). The mark begins at the plane loss
+    by which the client's count reaches Lives (the server keeps that count per pilot, sysops and ghosts included,
+    only for this) and ends at: HQ open (0x3a), msg 83, a new plane (ServerConfirm), leaving the arena, the round's
+    end, ##EventReset, or after an hour. The death-race rescue re-grant is not sent to a marked pilot.
+    Not covered: server-driven ground objects (tanks, trains, ...) are still not sent to a ghost - Death Bowl has
+    none. Switch TN_GHOST_WATCH, console `ghostwatch [on|off]` (no argument: who is watching).
+  FILES: server.py (VERSION v968f10h), EVENTS.md (two paragraphs in section 3), MODERATION.md (two console rows).
+    Backups: _scratch/server.py.bak_v968f10g, EVENTS.md.bak_pre_v968f10h, MODERATION.md.bak_pre_v968f10h.
+  TESTS (_scratch): test_10h.py (47 checks: the button through go / winner / refused ask / reset / FlyEnable in an
+    arena that starts off and one that starts on, switch off, an arena without a tournament unchanged; the ghost
+    mark incl. a sysop and two lives; the projected stamp; the real relay_telemetry sending to the ghost at full
+    rate and not to a pilot in the HQ; every end), test_10h_console.py. Pass. Still passing: 10a, 10b, 10b_console,
+    10c, 10e, 10g, 10g_console, 9k, 9l, 9m, 9n-9z.
+  NOT SEEN IN THE GAME: neither part has been on a client. Needs two clients and a tournament arena with ghosting.
+
+2026-11-29  v968f10i  REALISM FACTORS (OPTIONS > DIFFICULTY) AS SLIDERS IN THE ARENA EDITOR. NOT BANKED, NOT DEPLOYED
+  Request: Alon 12:54 (screenshot of Options > Difficulty, Intermediate: 1.00 / 1.00 / 0.60 / 0.30 / 0.50):
+    'Arena Feature Request: Can we get live sliders in the admin panel for the Realism Factors in the
+    Options>Difficulty screen. We would like to start adjusting these to find a way to address the infamous
+    Rudder Sway issue in game.'
+  WHERE THEY LIVE (FA.exe physopt.cpp; New_Arena_Phys_dlg.txt; the five arena blobs of the local database)
+    The GAME_DEF ends with three packed physics-option sets of 16 bytes - len-48 arcade, len-32 intermediate,
+    len-16 realistic (unpack FUN_005019C0, version byte 2 at +4) - and the arena's flight model (PhysicsNumber) is
+    the byte at len-50. The five sliders are the last five bytes of a set, in hundredths:
+      +11 DragOnAOA    Induced drag factor         10..150
+      +12 CriticalAOA  Critical angle of attack   100..150
+      +13 FuselMomPart Fuselage lateral stability   30..100
+      +14 TailMomPart  Tail lateral stability       10..100
+      +15 TailEffIncr  Rudder efficiency           -50..50 (signed; the game shows 1 + v/100 = 0.50..1.50)
+    (ranges = the ScrollRange of the game's own sliders). Templates: arcade 10/100/50/25/+25, intermediate and
+    realistic 100/100/60/30/-50 = the screenshot.
+    'LIVE': a plane copies the set when it is created (FUN_004A8C20) and no message changes it afterwards, so a
+    value cannot be changed under a flying plane. It reaches a pilot with the GAME_DEF of his next arena entry and
+    flies from his next plane. The server re-serves the GAME_DEF after a settings save (v702f5) and tells the
+    pilots inside to re-enter (v953f5e), so a tuning step is: move sliders, Save, everybody out and in.
+  BUILT
+    server.py:     extract_physics_from_gamedef (editor defaults), apply_realism_factors (in build_lz_gamedef, the
+                   set of the arena's own flight model only, five single-byte writes, refused unless the tail is
+                   the known layout with three version-2 sets), REALISM_FACTORS_ENABLED, one PHYSICS log line per
+                   change of what a room is served.
+    web_server.py: Arena editor > Flight & ground > 'Realism factors (Options > Difficulty)': the arena's flight
+                   model, a tick 'Use the values below instead of the arena's own', five sliders with the game's
+                   ranges and the game's numbers updating while dragged, the arena's own value beside each, a
+                   button that puts the sliders back. settings_json: ph_enabled, ph_drag_aoa, ph_crit_aoa,
+                   ph_fusel_mom, ph_tail_mom, ph_tail_eff (kept when unticked).
+  FILES: server.py (VERSION v968f10i) AND web_server.py - both must be deployed together (web_server.py had not
+    changed since the v968f10e bank). Backups _scratch/server.py.bak_v968f10h, web_server.py.bak_v968f10h.
+  TESTS: _scratch/test_10i.py (33 checks) - the real arena blobs through extract / apply and through
+    build_lz_gamedef, the result read back the way the client unpacks it; exactly five bytes of one set change;
+    clamping; refused on an unknown tail; the web page rendered and a save posted through the real request handler
+    on a copy of the database; untick keeps the values and serves the arena's own. Pass. 10a-10h, 9w-9z pass.
+  NOT SEEN IN THE GAME: check on a client with Options > Difficulty after re-entering the arena.
+  NOTE: every arena in the local database is Arcade; TC Reborn Beta II on live is Intermediate. The sliders always
+    edit the set of the model the arena uses.
+  ALSO (v968f10i): server.py no longer loses the web panel when it is deployed with an OLDER web_server.py - a
+    keyword the old file does not take is left out and a WEB log line says which (_web_kwargs_for). The sliders
+    then simply are not there until the matching web_server.py is deployed. server.py 2,810,311 bytes,
+    web_server.py 352,130 bytes.
+
+2026-11-29  v968f10j  REALISM FACTORS: THE WRONG SET WAS WRITTEN (FLIGHT-MODEL BYTE IS len-49, NOT len-50). NOT BANKED
+  Report: Alon 13:23 'changes don't reflect in game menu. no physics log line' (local server v968f10i, arena 49
+    Territorial Combat 1; saved Induced drag 1.50 at 13:19:39, Critical AoA 1.50 at 13:20:40).
+  The log lines were there (logs/run_20261129_131800.log):
+    13:19:44.167 PHYSICS room 49: realism factors served (Arcade set, hundredths): Induced drag factor 10 -> 150
+    13:20:45.474 PHYSICS room 49: ... Induced drag factor 10 -> 150; Critical angle of attack 100 -> 150
+  and they show the fault: 'Arcade set', '10 -> 150'. Territorial Combat 1 flies INTERMEDIATE (the client's own
+  dump, messages34 11-18: PhysicsNumber=1, Model=intermediate, DragOnAOA=100). v968f10i took the flight model from
+  the byte at len-50 (an old note in apply_show_ground_objects said so) - that byte is another parameter, 0 in every
+  arena. Deserialiser FUN_0057BEE0: 0x57f093 byte -> +0x4e4 (len-50), 0x57f0ab byte -> +0x3a8 (len-49) =
+  PhysicsNumber; the Options page shows the set at +0x204 + [+0x3a8] x 0x8c. So the server wrote the Arcade set,
+  the client showed (and flew) the untouched Intermediate one. My v968f10i test only proved the code agreed with
+  itself; and 'every arena in the local database is Arcade' in that entry was wrong - TC 1 and Nations at war are
+  Intermediate, Free For All / test / test-password Arcade.
+  FIX: PHYS_MODEL_OFF = 49 in _phys_sets_base / extract / apply / the log line.
+  SECOND PART - the values that first page saved: it had put three sliders on the ARCADE numbers (0.50 / 0.25 /
+    1.25) and saved them. Applied to the Intermediate set now they would mean rudder efficiency 1.25 instead of
+    0.50. So the page stores the flight model with the values (ph_model, hidden field) and the server uses them
+    only while the arena flies that model; a save without ph_model (= v968f10i) is ignored, with one PHYSICS line
+    'IGNORED - saved for flight model -1 ...', and the page shows the arena's own values, the box unticked and a
+    note. Arena 49 in the local database is in that state: open the page, tick, set, save.
+  FILES: server.py 2,812,701 bytes (VERSION v968f10j), web_server.py 353,448 bytes - both.
+    Backups _scratch/server.py.bak_v968f10i, web_server.py.bak_v968f10i.
+  TESTS: test_10i.py now 36 checks; new: the flight model read from each blob must equal what the CLIENT prints for
+    that arena (TC 1 / Nations at war 1, Free For All 0); TC 1 writes the set at len-32; a v968f10i save and a save
+    for another model are ignored (apply, the served blob, the page). Pass; 10a, 10e, 10g, 10h pass.
+  SEEN ELSEWHERE, NOT CHANGED: apply_score_global (line ~4230) and room_crash_on_enemy_runway accept a tail only
+    with byte len-49 in (0, 1) - a REALISTIC arena (2) would fail those two readers. No such arena exists here.
+
+2026-11-29  BANKED: v968f10j-stable   (user 13:32: "good you can bank this")   previous bank: v968f10e-stable (11-28)
+  SNAPSHOT: _scratch/bank/server.py.v968f10j (2812708 B, sha1 3ffd164f7ab5...) + web_server.py.v968f10j (353448 B, sha1 9e6fc2501841...)
+    + fa_logging.py.v968f10j (unchanged since v968f10e) + MODERATION.md / EVENTS.md .v968f10j
+    - both byte-identical to the working files at 11:33 UTC. VERSION string v968f10j -> v968f10j-stable is the only
+      difference to the server.py Alon ran locally from 11:27:57 UTC.
+    - server.py AND web_server.py belong together in this bank (web_server.py changed for the first time since v968f8y's
+      line of banks: the realism-factor section). An older web_server.py still starts, without the sliders.
+  IN THIS BANK (entries above, since the v968f10e bank):
+    10g the lobby's Combat Action box gets rows (msg 213 strings; per-client 'arena last clicked'); console lobby action.
+    10h events: grey Fly button when the tournament would refuse the pilot (per pilot, msg 0x74); a tournament ghost
+        stays a receiver of the room's planes; consoles flygrey / ghostwatch.
+    10i realism factors (Options > Difficulty) as sliders in the arena editor; server.py tolerates an older web_server.py.
+    10j the right physics set (flight-model byte len-49); saved values are tied to the flight model (ph_model).
+  STATE AT BANK - what has been seen working:
+    - 10g: Alon on his client 11:42 local ('that seemed to work well ... I think we can keep it').
+    - 10i/10j: Alon's local run of 11:27:57 UTC - log 11:28:37 'IGNORED - saved for flight model -1' (the v968f10i save),
+      then 11:29:20 and 11:29:46 'realism factors served (Intermediate set ...)'; his word 13:32 'good'.
+  STATE AT BANK - NOT yet seen working:
+    - 10h, both parts: tests only. Alon: 'will test with Taurus today'. Needs two clients and a tournament arena with
+      ghosting. If the ghost's planes jump or lag: console ghostwatch off; if buttons misbehave: flygrey off.
+    - the realism factors in flight (only the Options page and the log were checked); any arena that flies Realistic.
+    - the open list of the v968f10e bank (10e with convoys and several clients, 10a part B, 9z, 9x / 9y on a live air-drop).
+  KNOWN AND OPEN AT BANK:
+    - LIVE = v968f10e-stable (started 11-28 11:38:51 UTC). Nothing of 10g-10j is deployed.
+    - not built by decision: msg 135 high bandwidth (rolled back), msg 94, msg 65 / 46, msg 45, msg 61 answer,
+      msg 146, the in-arena Game action box (msg 46 -> 49).
+    - Combat Action content is a first cut; what else to show is open.

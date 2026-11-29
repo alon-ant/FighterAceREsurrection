@@ -285,6 +285,7 @@ SRV = {
     'reality_read': None,     # v948f5: extract_reality_from_gamedef(blob) -> {rw_*}
     'radar_read': None,       # v949f5: extract_radar_from_gamedef(blob) -> {rd_*}
     'tournament_read': None,  # v952f5: extract_tournament_from_gamedef(blob) -> {tn_*}
+    'physics_read': None,     # v968f10i: extract_physics_from_gamedef(blob) -> {ph_*}
     'log': print
 }
 
@@ -2283,6 +2284,75 @@ class WebInterfaceHandler(BaseHTTPRequestHandler):
                     + hesc(str(label)) + edited + '<br>'
                     + '<input type="number" step="1" name="s_' + hesc(str(key)) + '" value="'
                     + hesc(str(val)) + '" style="width:200px; padding:6px;"></label>')
+            # REALISM FACTORS (v968f10i): the five sliders of the client's Options > Difficulty page. Values are the
+            # game's own hundredths; 'Rudder efficiency' is stored as an increment (-50..50) and shown as 1 + v/100.
+            PH_SLIDERS = [
+                ('ph_drag_aoa',  'Induced drag factor',        10, 150,   0),
+                ('ph_crit_aoa',  'Critical angle of attack',  100, 150,   0),
+                ('ph_fusel_mom', 'Fuselage lateral stability', 30, 100,   0),
+                ('ph_tail_mom',  'Tail lateral stability',     10, 100,   0),
+                ('ph_tail_eff',  'Rudder efficiency',         -50,  50, 100),
+            ]
+            _phb = {}
+            try:
+                if SRV.get('physics_read') and gdef:
+                    _phb = SRV['physics_read'](bytes(gdef)) or {}
+            except Exception:
+                _phb = {}
+            ph_on = False
+            try:
+                ph_on = bool(int(overrides.get('ph_enabled') or 0))
+            except (TypeError, ValueError):
+                ph_on = False
+            # v968f10j: saved values count only for the flight model they were saved for (ph_model)
+            _ph_stale = False
+            try:
+                _ph_same = int(overrides.get('ph_model')) == int(_phb.get('ph_model'))
+            except (TypeError, ValueError):
+                _ph_same = False
+            if _phb and not _ph_same:
+                _ph_stale = any(k.startswith('ph_') for k in overrides)
+                ph_on = False
+            if not _phb:
+                realism_html = ('<p style="color:#a33; font-size:0.9em; max-width:560px;">The physics block of this arena could not '
+                                'be read (it was made from a template with a different layout) - the realism factors cannot be edited here.</p>')
+            else:
+                ph_edited = ' &bull; <span style="color:#c60;">edited</span>' if ph_on else ''
+                realism_html = (
+                    '<p style="font-size:0.9em; color:#333; margin:6px 0;">Flight model of this arena: <strong>'
+                    + hesc(str(_phb.get('ph_model_name', '?'))) + '</strong>' + ph_edited + '</p>'
+                    '<label style="display:block; margin:8px 0; font-size:0.9em; color:#333;">'
+                    '<input type="checkbox" name="s_ph_enabled" value="1"' + (' checked' if ph_on else '') + '> '
+                    'Use the values below instead of the arena\'s own</label>'
+                    '<input type="hidden" name="s_ph_model" value="' + str(int(_phb.get('ph_model', 0))) + '">'
+                    + ('<p style="color:#a33; font-size:0.85em; max-width:560px;">Slider values saved earlier were not for this flight model '
+                       '(or were saved by the first version of this page, which started three sliders from the wrong set). They are not in use; '
+                       'the sliders below stand on the arena\'s own values. Tick the box and save to use new ones.</p>' if _ph_stale else ''))
+                for pkey, plabel, plo, phi, padd in PH_SLIDERS:
+                    try:
+                        pbase = int(_phb.get(pkey, plo))
+                    except (TypeError, ValueError):
+                        pbase = plo
+                    try:
+                        pval = int(overrides[pkey]) if (pkey in overrides and _ph_same) else pbase
+                    except (TypeError, ValueError):
+                        pval = pbase
+                    pval = max(plo, min(phi, pval))
+                    realism_html += (
+                        '<label style="display:block; margin:14px 0; font-size:0.9em; color:#333;">'
+                        + hesc(plabel) + '<br>'
+                        + '<input type="range" class="phsl" min="' + str(plo) + '" max="' + str(phi) + '" step="1" '
+                        + 'name="s_' + pkey + '" value="' + str(pval) + '" data-base="' + str(pbase) + '" data-add="' + str(padd) + '" '
+                        + 'oninput="phShow(this)" style="width:320px; vertical-align:middle;">'
+                        + '<span style="display:inline-block; width:3.2em; text-align:center; font-weight:bold; color:#2a7;">'
+                        + ('%.2f' % ((pval + padd) / 100.0)) + '</span>'
+                        + '<span style="color:#999; font-size:0.8em;"> arena\'s own: ' + ('%.2f' % ((pbase + padd) / 100.0))
+                        + ' &nbsp; range ' + ('%.2f' % ((plo + padd) / 100.0)) + ' - ' + ('%.2f' % ((phi + padd) / 100.0)) + '</span>'
+                        + '</label>')
+                realism_html += (
+                    '<button type="button" onclick="phReset()" style="padding:5px 12px; margin:2px 0 10px;">Put the sliders back on the arena\'s own values</button>'
+                    '<script>function phShow(el){el.nextElementSibling.textContent=((parseInt(el.value,10)+parseInt(el.getAttribute("data-add"),10))/100).toFixed(2);}'
+                    'function phReset(){document.querySelectorAll("input.phsl").forEach(function(el){el.value=el.getAttribute("data-base");phShow(el);});}</script>')
             # EvP AA/Flak sliders (0..6, map 1:1 onto the GAME_DEF AA-quality bytes). Stored in
             # settings_json under their own keys; read per-arena by the game server at 212 serve.
             EVP_SLIDERS = [
@@ -2875,6 +2945,9 @@ class WebInterfaceHandler(BaseHTTPRequestHandler):
                     <h3>Arena settings</h3>
                     <p style="color:#888; font-size:0.85em; max-width:560px;">All values in <strong>feet</strong>. Leave a field blank to keep the value the arena was created with. Changes are written into the arena's GAME_DEF and take effect the next time the arena is entered (they are served fresh on entry).</p>
                     {fields_html}
+                    <h3>Realism factors (Options &gt; Difficulty)</h3>
+                    <p style="color:#888; font-size:0.85em; max-width:560px;">The five "Realism factors" sliders a pilot sees, read-only, on his Options &gt; Difficulty page, for the flight model this arena uses. The numbers are the ones the game shows. A pilot gets a new value the next time he <strong>enters the arena</strong> (leave to the lobby and come back) and flies with it from his next plane; pilots inside are told to re-enter when you save. Until everybody has re-entered, pilots can be flying with different values.</p>
+                    {realism_html}
                     <h3>Enemy defences (EvP)</h3>
                     <p style="color:#888; font-size:0.85em; max-width:560px;">Strength of the terrain's automatic anti-aircraft defences that fire at players (0 = off, 6 = strongest). Applied the next time the arena is entered.</p>
                     {evp_html}
@@ -4451,6 +4524,26 @@ tick();setInterval(tick,5000);
                         settings[skey] = max(0, min(6, int(round(float(v)))))
                     except ValueError:
                         pass
+            # REALISM FACTORS (v968f10i): checkbox + five range inputs (they always post). Stored regardless of the
+            # checkbox so that ticking it again brings the last values back; only ph_enabled=1 makes the server use them.
+            settings['ph_enabled'] = 1 if qs.get('s_ph_enabled', [''])[0].strip() else 0
+            _ph_any = False
+            for _pk, _plo, _phi in (('ph_drag_aoa', 10, 150), ('ph_crit_aoa', 100, 150), ('ph_fusel_mom', 30, 100),
+                                    ('ph_tail_mom', 10, 100), ('ph_tail_eff', -50, 50)):
+                _pv = qs.get('s_' + _pk, [''])[0].strip()
+                if _pv != '':
+                    try:
+                        settings[_pk] = max(_plo, min(_phi, int(round(float(_pv)))))
+                        _ph_any = True
+                    except ValueError:
+                        pass
+            if not _ph_any:
+                settings.pop('ph_enabled', None)       # the arena's physics block was not readable: nothing to store
+            else:
+                try:                                   # v968f10j: the flight model these values belong to
+                    settings['ph_model'] = max(0, min(2, int(qs.get('s_ph_model', [''])[0].strip())))
+                except ValueError:
+                    settings['ph_enabled'] = 0
             # WAR DATE (v383): opt-in checkbox + full date. The checkbox only posts when ticked, so
             # its absence means off. The date values are stored regardless so toggling back on
             # remembers them. The game server reads war_enabled/war_year/war_month/war_day per arena.
@@ -4973,7 +5066,8 @@ def start_web_server(db_path, get_ticket_fn, gen_ticket_fn, log_fn, settings_rea
                      password_read_fn=None, arena_reset_fn=None, craters_defaults_fn=None,
                      server_py=None, version=None, push_lobby_news_fn=None, plane_roster_fn=None,
                      reality_read_fn=None, radar_read_fn=None, tournament_read_fn=None,
-                     evs_parse_fn=None, online_players_fn=None):
+                     evs_parse_fn=None, online_players_fn=None, physics_read_fn=None):
+    SRV['physics_read'] = physics_read_fn            # v968f10i: realism-factor sliders
     SRV['online_players'] = online_players_fn        # v968f7a: web_online_players() -> dict (/whosonline)
     SRV['reality_read'] = reality_read_fn   # v948f5: date/time/weather editor defaults
     SRV['radar_read'] = radar_read_fn       # v949f5: radar editor defaults
