@@ -353,7 +353,7 @@ for _stream in (sys.stdout, sys.stderr):
 # what a session log is read against when reconstructing which code served a run - so it must never
 # drift from the docstring again. v286 shipped with the banner still hardcoded to 'v285', which made
 # a live log claim the wrong build and sent a diagnosis down the wrong path. Bump VERSION only.
-VERSION = 'v968f10k-stable'
+VERSION = 'v968f10l'
 
 HOST = "0.0.0.0"; PORT = 38999
 FA_EPOCH = 0x7C558180; STATUS_INDEX = 0x1FF
@@ -2702,6 +2702,184 @@ def evs_schedule_start(room_id, at, by='clock'):
         t = threading.Timer(delay, evs_start, args=(room_id, by)); t.daemon = True; t.start()
         _EVS_START_TIMERS[room_id] = t
         log('EVS', f'room {room_id}: scoring starts in {delay:.0f} s (competition start)')
+
+# --- v968f10l SERVER-WIDE FOX HUNT -------------------------------------------------------------------------------
+# Alon 11-29, after talking to Taurus: 'the FOX hunt is a server wide event, the FOX and his team move from arena to
+# arena. when the fox is shot down then an arena wide message should be posted with the killer and the current tally
+# for the hunt. this should all be protected behind a ## or console command: ##foxhunt on/off, foxhunt on/off'.
+# The fox hunt of v958f5c is an objective inside ONE arena's event script (kill_target) - it scores only while that
+# arena's script runs. This one is a switch on the SERVER: while it is on, a credited kill of the fox in ANY arena
+# posts one yellow line to that arena - who got him and the hunt's tally so far - and the tally follows the fox from
+# arena to arena. Nothing else changes: no scores, no arena settings, nothing in any GAME_DEF, and with the switch
+# off the kill hook returns at its first line.
+# The fox is a pilot NAME (default FOX@FA; `foxhunt on <pilot> [<pilot> ...]` names another one or several - every
+# name on the list is a fox, e.g. the fox and his escorts if they are to count). A name without '@' also matches the
+# tagged pilot ('fox' = FOX@FA). A fox shooting down another fox does not count. Switch, fox list and tally are kept
+# in foxhunt_state.json next to the database, so a server restart in the middle of a hunt loses nothing.
+FOXHUNT_DEFAULT_FOX = 'FOX@FA'
+FOXHUNT_FILE = os.path.join(SERVER_DIR, 'foxhunt_state.json')
+FOXHUNT_TALLY_TOP = 8            # names in the arena line; the rest is '+N more'
+FOXHUNT_MAX_FOXES = 6
+FOXHUNT = {'on': False, 'foxes': [FOXHUNT_DEFAULT_FOX], 'tally': {}, 'downs': 0, 'since': 0.0, 'ended': 0.0, 'by': ''}
+_FOXHUNT_LOADED = [False]
+_FOXHUNT_LOCK = threading.RLock()
+
+def _foxhunt_load():
+    if _FOXHUNT_LOADED[0]:
+        return
+    _FOXHUNT_LOADED[0] = True
+    try:
+        with open(FOXHUNT_FILE, 'r', encoding='utf-8') as f:
+            d = json.load(f) or {}
+        foxes = [str(x).strip() for x in (d.get('foxes') or []) if str(x).strip()][:FOXHUNT_MAX_FOXES]
+        FOXHUNT.update({'on': bool(d.get('on')), 'foxes': foxes or [FOXHUNT_DEFAULT_FOX],
+                        'tally': {str(k): int(v) for k, v in (d.get('tally') or {}).items() if int(v) > 0},
+                        'downs': int(d.get('downs', 0)), 'since': float(d.get('since', 0.0)),
+                        'ended': float(d.get('ended', 0.0)), 'by': str(d.get('by', ''))})
+        if FOXHUNT['on']:
+            log('FOXHUNT', f'fox hunt is ON (restored): fox {foxhunt_fox_text()}, shot down {FOXHUNT["downs"]}x so far - {foxhunt_tally_text()}')
+    except FileNotFoundError:
+        pass
+    except Exception:
+        logx('FOXHUNT', 'foxhunt_state.json unreadable - the fox hunt starts switched off')
+
+def _foxhunt_save():
+    try:
+        tmp = FOXHUNT_FILE + '.tmp'
+        with open(tmp, 'w', encoding='utf-8') as f:
+            json.dump(FOXHUNT, f)
+        os.replace(tmp, FOXHUNT_FILE)
+    except Exception:
+        logx('FOXHUNT', 'foxhunt_state.json not written')
+
+def foxhunt_is_fox(name):
+    n = str(name or '').strip().lower()
+    if not n:
+        return False
+    for f in FOXHUNT['foxes']:
+        fl = str(f).strip().lower()
+        if n == fl or ('@' not in fl and n.split('@')[0] == fl):
+            return True
+    return False
+
+def foxhunt_fox_text():
+    return ', '.join(FOXHUNT['foxes']) or FOXHUNT_DEFAULT_FOX
+
+def foxhunt_tally_text(top=None):
+    top = FOXHUNT_TALLY_TOP if top is None else top
+    items = sorted(FOXHUNT['tally'].items(), key=lambda kv: (-kv[1], kv[0].lower()))
+    if not items:
+        return 'nobody has shot the fox down yet'
+    txt = ', '.join(f'{n} {c}' for n, c in items[:top])
+    if len(items) > top:
+        txt += f' (+{len(items) - top} more)'
+    return txt
+
+def foxhunt_say_all(text):
+    """One yellow line to every arena that has pilots in it. Returns the number of arenas."""
+    rooms = sorted({x.current_room for x in get_all_sessions()
+                    if getattr(x, 'entered_game', False) and getattr(x, 'current_room', None) is not None})
+    for rid in rooms:
+        try:
+            room_system_msg(rid, msg_prefixed('EVENT', text))
+        except Exception:
+            logx('FOXHUNT', 'arena line failed')
+    return len(rooms)
+
+def foxhunt_status_lines():
+    _foxhunt_load()
+    where = sorted({(x.current_pilot, x.current_room) for x in get_all_sessions()
+                    if getattr(x, 'current_pilot', None) and foxhunt_is_fox(x.current_pilot)
+                    and getattr(x, 'entered_game', False) and getattr(x, 'current_room', None) is not None})
+    out = []
+    if FOXHUNT['on']:
+        out.append(f'fox hunt is ON since {time.strftime("%Y-%m-%d %H:%M", time.gmtime(FOXHUNT["since"]))} UTC (by {FOXHUNT["by"] or "?"}) - '
+                   f'fox: {foxhunt_fox_text()}; shot down {FOXHUNT["downs"]}x')
+    else:
+        out.append(f'fox hunt is OFF - fox: {foxhunt_fox_text()}'
+                   + (f'; the last hunt ended with the fox shot down {FOXHUNT["downs"]}x' if FOXHUNT['ended'] else ''))
+    out.append('tally: ' + foxhunt_tally_text(top=40))
+    out.append('the fox is ' + (', '.join(f'{p} in arena {r}' for p, r in where) if where else 'not in any arena right now'))
+    return out
+
+def foxhunt_command(args, by='console'):
+    """foxhunt on [pilot ...] | off | status | reset | fox <pilot ...> | tally  ->  the reply (lines joined by \n)."""
+    args = [str(a) for a in (args or [])]
+    verb = args[0].lower() if args else 'status'
+    names = [a.strip()[:32] for a in args[1:] if a.strip()][:FOXHUNT_MAX_FOXES]
+    with _FOXHUNT_LOCK:
+        _foxhunt_load()
+        if verb == 'on':
+            was = FOXHUNT['on']; old = list(FOXHUNT['foxes'])
+            if names:
+                FOXHUNT['foxes'] = names
+            if not was:
+                FOXHUNT.update({'on': True, 'tally': {}, 'downs': 0, 'since': time.time(), 'ended': 0.0, 'by': str(by)})
+            _foxhunt_save()
+            if was and FOXHUNT['foxes'] == old:
+                return f'the fox hunt is already on - fox: {foxhunt_fox_text()}; tally: {foxhunt_tally_text()}'
+            n = foxhunt_say_all(f'FOX HUNT is on! Shoot down {foxhunt_fox_text()} - the fox moves from arena to arena.')
+            log('FOXHUNT', f'fox hunt ' + ('ON' if not was else 'fox changed') + f' by {by} - fox: {foxhunt_fox_text()}'
+                           + ('' if was else '; tally cleared') + f'; announced in {n} arena(s)')
+            return (f'fox hunt ON - fox: {foxhunt_fox_text()}; ' + ('the tally starts at zero' if not was else 'the tally is kept')
+                    + f'; announced in {n} arena(s). `foxhunt off` ends it.')
+        if verb == 'off':
+            if not FOXHUNT['on']:
+                return 'the fox hunt is not on'
+            FOXHUNT.update({'on': False, 'ended': time.time()})
+            _foxhunt_save()
+            n = foxhunt_say_all(f'FOX HUNT is over. {foxhunt_fox_text()} was shot down {FOXHUNT["downs"]} time(s). Final tally: {foxhunt_tally_text()}')
+            log('FOXHUNT', f'fox hunt OFF by {by} - fox shot down {FOXHUNT["downs"]}x; final tally: {foxhunt_tally_text(top=40)}; announced in {n} arena(s)')
+            return f'fox hunt OFF - fox shot down {FOXHUNT["downs"]}x; final tally: {foxhunt_tally_text(top=40)}'
+        if verb in ('reset', 'clear'):
+            FOXHUNT.update({'tally': {}, 'downs': 0})
+            _foxhunt_save()
+            log('FOXHUNT', f'tally cleared by {by} (hunt is {"on" if FOXHUNT["on"] else "off"})')
+            return 'fox hunt tally cleared' + ('' if FOXHUNT['on'] else ' (the hunt is off)')
+        if verb == 'fox':
+            if not names:
+                return f'fox: {foxhunt_fox_text()}   (foxhunt fox <pilot> [<pilot> ...] names another)'
+            FOXHUNT['foxes'] = names
+            _foxhunt_save()
+            log('FOXHUNT', f'fox set to {foxhunt_fox_text()} by {by}')
+            if FOXHUNT['on']:
+                foxhunt_say_all(f'FOX HUNT: the fox is now {foxhunt_fox_text()}.')
+            return f'fox: {foxhunt_fox_text()}'
+        if verb in ('tally', 'say'):
+            if not FOXHUNT['on']:
+                return 'the fox hunt is not on - tally: ' + foxhunt_tally_text(top=40)
+            n = foxhunt_say_all(f'FOX HUNT tally: {foxhunt_tally_text()}')
+            return f'tally announced in {n} arena(s): {foxhunt_tally_text(top=40)}'
+        if verb in ('status', 'show', '?'):
+            return '\n'.join(foxhunt_status_lines())
+    return 'usage: foxhunt on [pilot ...] | off | status | tally | reset | fox <pilot ...>'
+
+def _cmd_foxhunt(s, args):
+    """##foxhunt on|off|status|tally|reset|fox <pilot> - sysops only."""
+    if not sess_rights(s):
+        return 'Sysops only.'
+    return foxhunt_command(args, by=getattr(s, 'current_pilot', None) or 'sysop')
+
+def foxhunt_on_kill(killer, victim):
+    """A credited kill. With the hunt on and the victim a fox: count it for the killer and tell the arena."""
+    if not FOXHUNT['on']:
+        return
+    try:
+        vname = getattr(victim, 'current_pilot', None); kname = getattr(killer, 'current_pilot', None)
+        if not vname or not kname or killer is victim or not foxhunt_is_fox(vname) or foxhunt_is_fox(kname):
+            return
+        with _FOXHUNT_LOCK:
+            FOXHUNT['tally'][kname] = int(FOXHUNT['tally'].get(kname, 0)) + 1
+            FOXHUNT['downs'] = int(FOXHUNT['downs']) + 1
+            _foxhunt_save()
+            line = f'FOX HUNT: {kname} shot down {vname}! Tally: {foxhunt_tally_text()}'
+            downs = FOXHUNT['downs']
+        rid = getattr(victim, 'current_room', None)
+        log('FOXHUNT', f'room {rid}: {kname} shot down the fox {vname} (fox down no. {downs}) - tally: {foxhunt_tally_text(top=40)}')
+        # off the packet-receive path: the yellow line is sent reliably and waits for each client's ACK
+        threading.Thread(target=lambda: room_system_msg(rid, msg_prefixed('EVENT', line)), name='foxhunt-say', daemon=True).start()
+    except Exception:
+        logx('FOXHUNT', 'kill hook failed')
 
 # ---- hooks (each is a no-op unless the room's scoring is running) ----
 def evs_on_kill(killer, victim):
@@ -9657,6 +9835,11 @@ def console_handler():
                     log('CONSOLE', f'reset: room {_rid} winner {_w} - running')
                 except (IndexError, ValueError):
                     log('CONSOLE', 'usage: reset <room> [winner_camp]')
+            elif cmd == 'foxhunt':
+                # v968f10l: foxhunt on [pilot ...] | off | status | tally | reset | fox <pilot ...>
+                _a = (parts[1].split() if len(parts) > 1 else [])
+                for _l in str(foxhunt_command(_a, by='console')).split('\n'):
+                    log('CONSOLE', _l)
             elif cmd == 'rotate':
                 # v968f10k: rotate | rotate <room> | rotate <room> cw|ccw|random|original | rotate on|off
                 _a = (parts[1].split() if len(parts) > 1 else [])
@@ -12764,6 +12947,7 @@ CHAT_SERVER_COMMANDS = {
     'gunshot':  lambda s, a: _cmd_guns(s, a, False),
     'gunsstatus': lambda s, a: ' / '.join(guns_status_text(getattr(s, 'current_room', None))),
     'clockrebase': lambda s, a: _cmd_clockrebase(s, a),   # v968f7g: ##clockrebase on|off|status (sysops)
+    'foxhunt':  lambda s, a: _cmd_foxhunt(s, a),          # v968f10l: ##foxhunt on|off|status|tally|reset|fox <pilot> (sysops)
 }
 
 def _cmd_clockrebase(s, args):
@@ -30936,6 +31120,7 @@ def score_on_death(victim, death_payload, hunter_obj=None, victim_obj=None, pilo
 
     if killer is not None:
         evs_on_kill(killer, victim)                       # v958f5 event script
+        foxhunt_on_kill(killer, victim)                   # v968f10l server-wide fox hunt (returns at once when off)
     return killer, _bailed   # v368f5: also report bail so the caller can fire the announce-only
                              # msg-33 (the bail path never self-announces on the shooter's client)
 
@@ -33678,6 +33863,15 @@ def _handle_chat_pl(s, pl):
         msg       = parts[1].decode('ascii', 'replace') if len(parts) > 1 else ''
         reconstructed = (chr(slot_char) + rest) if 0x20 <= slot_char <= 0x7e else rest
         sender = s.current_pilot or reconstructed
+    if msg.strip().lower().startswith('##foxhunt'):   # v968f10l: the one ## command the lobby chat takes (server-wide switch)
+        try:
+            _fr = _cmd_foxhunt(s, msg.strip().split()[1:])
+            log('MODERATOR', f'lobby ## command {msg.strip()!r} by "{sender}" (rights {sess_rights(s)}) -> {_fr}')
+            for _fl in str(_fr).split('\n'):
+                _submit_send(send_rel, s, build_chat_broadcast('Server', _fl.strip()), '<- foxhunt reply (lobby)', to=3.0)
+        except Exception:
+            logx('FOXHUNT', 'lobby command failed')
+        return
     msg, _nh = chat_filter(msg, who=sender)          # v780f5: word filter (lobby path)
     # v950f5: a GagAll (all rooms) silences the lobby too; a room gag does not (the lobby is not a room)
     _grec = GAGS.get((sender or '').lower())

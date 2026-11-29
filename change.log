@@ -16890,3 +16890,34 @@ BANKED: v968f10k-stable   (user 14:11 local: "looks good. bank")   previous bank
   KNOWN AND OPEN AT BANK:
     - LIVE = v968f10e-stable (started 11-28 11:38:51 UTC). Nothing of 10g-10k is deployed.
     - 'clockwise' was derived from the grid formula; Alon saw the result and did not object, not confirmed in words.
+
+v968f10l  SERVER-WIDE FOX HUNT   (2026-11-29 16:32 local, Alon after speaking to Taurus: "the FOX hunt is a server wide
+          event, the FOX and his team move from arena to arena. when the fox is shot down then an arena wide message
+          should be posted with a the killer and the current tally for the hunt. this should all be protected behind a
+          ## or console command: ##foxhunt on/off, foxhunt on/off - console")
+  NOT DEPLOYED, NOT BANKED. server.py only, on top of the v968f10k-stable bank (web_server.py unchanged).
+  Backups: the bank itself (_scratch/bank/server.py.v968f10k), _scratch/MODERATION.md.bak_v968f10k, EVENTS.md.bak_v968f10k.
+  WHAT WAS THERE: the fox hunt of v958f5c is an objective (kill_target) inside ONE arena's event script - it only
+    scores while that arena's script runs, its count lives in that arena. Left as it is.
+  WHAT IS NEW: FOXHUNT, a switch on the server. While on, score_on_death -> foxhunt_on_kill: a credited kill whose
+    victim is on the fox list adds 1 to the killer in the hunt's tally and posts ONE yellow line to the victim's arena
+    ('EVENT: FOX HUNT: <killer> shot down <fox>! Tally: A 2, B 1, ...', top 8 + '(+N more)', wraps at 74 chars; sent
+    from its own thread, off the packet-receive path). The tally is per hunt, not per arena.
+    on  -> empty tally, 'FOX HUNT is on! Shoot down <fox> - the fox moves from arena to arena.' to every arena with pilots
+    off -> 'FOX HUNT is over. <fox> was shot down N time(s). Final tally: ...' to every arena
+    fox list: default FOX@FA; `on <pilot ...>` / `fox <pilot ...>`; up to 6 names, each is a fox; a name without '@'
+    matches the tagged pilot; fox-on-fox does not count; a kill with no credited shooter does not count.
+    State in foxhunt_state.json (switch, foxes, tally, count) - restored at start, a restart mid-hunt loses nothing.
+    Switch off = the hook returns at its first line; no scores, settings or GAME_DEF touched in either state.
+  COMMANDS: console foxhunt on [pilot ...] | off | status (default) | tally | reset | fox <pilot ...>;
+    in game ##foxhunt ... (CHAT_SERVER_COMMANDS, sysops only, reply to the sender);
+    lobby chat: a line starting with ##foxhunt is taken by the server (sysops only, reply as a 'Server' chat line to
+    the sender, never broadcast) - the only ## word the lobby chat takes.
+  TEST: _scratch/test_10l.py, 37 checks (off = nothing; kills in two arenas, tally carried over; restart; several
+    foxes; long tally; off; rights; ## in arena; lobby; console). test_10e/g/h/i/k pass (test_10k's version check now
+    accepts later versions).
+  NOT CHECKED - needs clients: the yellow line on a real client; whether the LOBBY client sends a line starting with
+    '##' as ordinary chat at all (the in-arena client is known to forward unknown ## words as chat); a hunt with the
+    fox really changing arenas.
+  NOTE: an arena whose own event script ALSO has a kill_target for the same pilot prints its own 'bagged' line as
+    well - two lines per fox kill there. Use one or the other.

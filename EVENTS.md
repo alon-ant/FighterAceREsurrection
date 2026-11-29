@@ -221,6 +221,13 @@ most points - or most air kills with `"victory": "kills"` - wins ("GE WINS", or 
   GB +1 (fox down x3)`. The hunt is announced to the arena when scoring starts. The fox kill also
   earns the normal `kill_*` points if the table has them. Optional `"teams"` limits who can score.
   The web builder has a Fox hunt block (pilot, points, teams); there is a ready example script.
+  **Server-wide fox hunt (v968f10l).** The objective above lives in one arena's script. When the fox and his
+  team move from arena to arena, use the server switch instead: `##foxhunt on` (sysops, from an arena or the
+  lobby chat) or `foxhunt on` on the console. Every time the fox is shot down, the arena he is in reads
+  `FOX HUNT: <killer> shot down FOX@FA! Tally: Skyyr 2, Celt 1` - one tally for the whole hunt, whatever arena
+  the kills happened in. `foxhunt off` ends the hunt and reads the final tally to every arena. `foxhunt on <pilot>`
+  names another fox, `foxhunt` shows the state, `foxhunt tally` reads the tally out, `foxhunt reset` clears it.
+  It gives no points and needs no arena setting; see MODERATION.md for the full row.
 - `messages`: every arena broadcast the engine makes is a template you may override, e.g.
   `"messages": {"win": "And the winner is {winner}!", "personal": "-"}`. Keys: `start`, `personal`,
   `objective`, `fox_start`, `score_team`, `score_personal`, `fox_team`, `fox_personal`, `pps_hit`,
