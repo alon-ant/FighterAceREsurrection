@@ -16970,3 +16970,103 @@ v968f10n  ARENA SWITCH: A BAIL-OUT COUNTS AS A DEATH   (2026-11-29 17:22 local, 
   NOT CHECKED - needs clients: a real bail in a ticked arena (the order of the SCORE / BAILKILL / BAILDEATH lines, the
     yellow line, the scoreboard), a Death Bowl with a bail (out of the round at once; the grey Fly button of 10h after
     it), what the bailed pilot's own client shows while he hangs under the canopy already out of lives.
+
+v968f10o  THE MAGENTA LINE CARRIES THE HOST'S NAME   (2026-11-29 18:03 local, Alon: "when an operator channel message
+          comes in then it displays correctly in magenta but it is printed as if the receiving player is the one that
+          sent it. for example: FOX@FA sent a guns cold, all the messages pop up but the magenta messages comes up as
+          Bigalon: Guns Cold! ... check my last online test with the event, local logs on my computer and online logs")
+  NOT DEPLOYED, NOT BANKED. server.py only. Backup _scratch/server.py.bak_v968f10n, MODERATION.md.bak_v968f10n.
+  LIVE is v968f10n since 15:38:42 UTC (before it: v968f10k-stable 12:16, v968f10l 14:44).
+  WHAT THE LOGS SHOW (online run_20261129_144438 = v968f10l, room 232; client DebugLogs/messages72.log, both UTC):
+    15:10:14.489 server: FOX@FA ##StartEvent -> TOURNAMENT GO, 'EVENT: STARTED' (yellow) + banners 'FIGHT!', 'EVENT STARTED'
+    15:10:14.370 / .702 client (Bigalon): in 20'17, in 20'33  = the two banners (10 B header + text, padded to 16n+1)
+    15:11:21.731 client: in 20'49 = 'TOURNAMENT: BIGALON HAS WON'; 15:13:55.430 in 20'33 = 'HOLD FIRE' (##EventReset);
+    15:14:34 the same pair again; 15:19:54.967 in 20'49 = 'TOURNAMENT: TAURUS_HQ HAS WON'.
+    No ##GunsCold in the three runs of the day - the user's example stands for these banners; same code path.
+  CAUSE (known since v950f5, written down then as 'cosmetic'): room_banner sends chat msg 20 on channel 4 and stamps
+    each copy with the READER's own PlayerIndex. The client's chat printer (FUN_004f6030) resolves the index in its own
+    roster, prints '<name>: TEXT' and drops the line for an unknown index - there is no nameless form, and the reader's
+    own index is the only one every client is certain to know.
+  FIX: the copy carries the index of the arena's HOST = the sysop who last gave a ## command there
+    (room_host_note in chat_server_command for the server's own ## words and in enact_mod_action for the client's
+    native ones) and is still in the arena, within 6 h. Used for a reader only when the host is on that reader's own
+    roster (_roster_have) - else the reader's own index as before, so no line can be lost to an unknown index.
+    Unchanged on purpose: console `say <room>` (by='' -> own index: the console's words are not put in a sysop's
+    mouth), the server-wide `broadcast` / update countdown (broadcast_everyone), an arena with no host.
+    room_banner(room_id, text, by=None | '<pilot>' | ''); log tag BANNER; console bannerhost [on|off].
+  TEST: _scratch/test_10o.py, 17 checks (no host; ##GunsCold by a sysop; reader without the host on his roster; wire
+    bytes; timer banner; non-sysop ## word; console say; other arena; host left; stale host; switch).
+    test_9k/l/m/r, 10a..10n pass.
+  NOT CHECKED - needs clients: the line on a real client ('FOX@FA: FIGHT!'), and that nobody loses a banner.
+  OPEN: console say / broadcast / update countdown still read '<own name>: TEXT'. A neutral name needs a roster player
+    the client knows (the old 'AI' roster entry, msg 62, v577f5-v960: one more name in the pilots list and an
+    '... entering game' line per arena entry) - not built, to be decided.
+
+v968f10p  A NEUTRAL SIGNER: 'HOST'   (2026-11-30 06:28 local, Alon with a screenshot of his local v968f10o: console guns
+          cold -> magenta 'AC2E_Bigalon^CO: GUNS COLD - WEAPONS HOLD' on his own client: "I sent the message from the
+          server console, my point is that any receiving client will see the last message as if they themselves sent
+          it. it should be HOST or something neutral")
+  NOT DEPLOYED, NOT BANKED. server.py only. Backups _scratch/server.py.bak_v968f10o, MODERATION.md.bak_v968f10o.
+  v968f10o had answered a narrower question (a sysop's command -> the sysop's name) and left exactly his case - the
+  console, no sysop in the arena - on the reader's own name. The fix he asks for needs a sender every client knows.
+  - HOST roster player: (PlayerIndex 0x1fd, camp 7 neutral, rights byte 0x02 = 'Sysops' group, name 'HOST') appended to
+    the ENTRY roster of every client (push_player_roster_62; also when the arena is empty - until now a lone pilot got
+    no msg 62 at entry at all, now he gets this one record). s._host_roster = the arena it was given for, dropped in
+    handle_leave_arena. Never added in flight.
+    Client check (FA.exe, msg-62 handler FUN_004fa5f0): the '<name> entering game' line (Texts 0xbc) is behind
+    'cmp [0xc7e2f8], 0 / je' at 0x4fa819 - printed only while a mission is running; the entry roster arrives before
+    (the reason the pilots already in an arena are not announced to a newcomer, v959f5d). A roster player without a
+    plane = any sysop on the HQ screen; the 'AI' roster player (0x1fe) lived the same way v577f5..v960f5.
+  - BANNER_SENDER 'host' (default) | 'sysop' | 'self': room_banner and broadcast_everyone stamp HOST's index for a
+    client that was given HOST for the arena it is in; 'sysop' = v968f10o (the room's sysop host for readers who know
+    him), HOST otherwise; a client without HOST keeps its own index (never an index it does not know).
+    by='' (console say) -> HOST.
+  - private message to index 0x1fd: 'HOST is the server - it does not read private messages.'
+  - console bannerhost [host|sysop|self] (on = host, off = self) | bannerhost roster on|off.
+  TEST: _scratch/test_10p.py (replaces test_10o.py), 27 checks: the entry roster bytes alone and with peers, HOST for
+    console / sysop command / say / broadcast, a client without HOST, another arena, the three modes, whisper,
+    roster switch off = byte-identical entry, console. test_9k..9z, 10a..10n pass.
+  NOT CHECKED - needs a client: that 'HOST: TEXT' is what the chat pane prints; that no 'HOST entering game' line
+    appears at entry (if a client finishes loading before the roster arrives it would print one - then the roster
+    has to go out earlier); how HOST looks in the pilots window (expected: under Sysops) and on the score lists;
+    the lone-pilot entry with its new msg 62.
+
+v968f10q  HOST WITHOUT A ROSTER PLAYER (FLASH MESSAGE)   (2026-11-30 06:38 local, Alon on v968f10p: "HOST should be
+          invisible jus like we do with AI. the message is correct now. loading time of the game into the game world is
+          unusually long")
+  NOT DEPLOYED, NOT BANKED. server.py only. Backups _scratch/server.py.bak_v968f10p, MODERATION.md.bak_v968f10p.
+  1) HOST INVISIBLE
+  - A roster player cannot be hidden on this client. FA.exe: the pilot lists are rebuilt by walking the whole player
+    list [0xc84548] (0x6bd4ac Flight_Chat, 0x6d7366, 0x6e8596) and calling the add-row FUN_006e7ff0 for each - no test;
+    one row under the camp (camp < 0 too), a second one marked 'Sysops' when FUN_006b8e80(rights). msg 63 knows only
+    camp change (op 1) and remove. The chat printer FUN_004f6030 (ch 3 / 4) always prints '<player name>: text'.
+    The AI is invisible because its lines are msg 66 / 121 with the client's own prefix Texts[0x108] 'AI: %s'.
+  - The one free-text, player-less message with an on-screen effect: FlashP, msg 142 / 0x8e [0x8e][name 32][text] ->
+    FUN_004f42c0: prints text (+0x21) on the event pane in colour 12 and FUN_0046a920(2, 12, 7, text) = 7 s flash.
+    The name field is not read. In use for ##GSM since v950f5c.
+  - BANNER_SENDER 'flash' (new default): room_banner and broadcast_everyone send one FlashP per in-game reader, text
+    'HOST: <text>' (build_host_flash, cut at 200 chars). No channel-4 line -> nothing in the magenta pane, no yellow
+    10 s banner; red 7 s flash instead. HOST_ROSTER_ENABLED = False: the v968f10p entry record is not sent (lone entry
+    byte-identical to v968f10o). `bannerhost host|sysop` switch the roster player back on, `bannerhost self` = own name.
+  TEST: _scratch/test_10q.py (replaces test_10p.py), 34 checks. test_9k..9z, 10a..10n pass.
+  NOT CHECKED - needs a client: how the red flash reads for an event banner compared with the yellow one.
+  2) THE LONG LOAD - NOT THE SERVER, NOT HOST
+  - client DebugLogs: 'Loaded TRN02 (Mediterrain). Objects=1565 ... 44763.7 ms' (messages74, v968f10p) and
+    '45315.4 ms' (messages73, v968f10o, 14 minutes earlier - before HOST existed). Server side both times: Fly request
+    answered at once, spawn confirmed 2.1 s later.
+  - the terrain load is paced by FRAMES: one 'LOAD OBJECT' line per frame. Median gap between objects per session:
+      11-17 .. 11-29 12:10 UTC   2 ms    (~500 /s)  -> 3.3-3.9 s   (27 of 29 loads; the other two, 11-18 14:11 and
+                                                                  14:21, 6-7 ms -> 11 s)   Intel UHD, the game's D3D8 renderer
+      11-29 12:47                13 ms   (77 /s)    -> 20 s         dgVoodoo D3D8 wrapper (files dated 12:40-12:45)
+      11-29 12:56 .. 14:50       6-8 ms  (144 /s)   -> 11-13 s      D3D9 renderer; from 13:05 on the NVIDIA RTX 3050 Ti
+      11-30 04:22, 04:36         7 ms for the first ~6 s, then 46 ms (21 /s) -> 45 s
+    144 /s = the display's refresh rate (debug log: 'windowed mode (1920 x 1080 ..., 144 Hz)', 'VSync: 1').
+  - debugNN.htm: until debug64 (12:11) 'd8: adapter ... [igdumdim32.dll] Intel(R) UHD Graphics' and a d8 device;
+    debug65 (12:48) 'driver=[dgVoodoo DirectX Wrapper]'; debug70 (13:05) NVIDIA; debug81 (14:49, after the test files
+    were moved to dgVoodoo2_test\root at 14:21) and debug84/85 (today): 'd9: Activate', NVIDIA GeForce RTX 3050 Ti,
+    d9 device. So two things are still as the graphics test left them: the game renders through its D3D9 path and runs
+    on the NVIDIA card - with vsync that is one object per 1/144 s.
+  - today's fall to 21 /s six seconds into the load, both runs: cause not established (nothing arrives from the server
+    at that moment; consistent with the game window going to the background). Client-side either way.
+  - also seen in today's client log: 'Translation=0->4,1->3,2->0,3->1,4->2' in the GAME_DEF printout = the rotated
+    territory table of v968f10k as the client read it (room 49, rotated 3x) - the client does print the table.

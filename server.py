@@ -353,7 +353,7 @@ for _stream in (sys.stdout, sys.stderr):
 # what a session log is read against when reconstructing which code served a run - so it must never
 # drift from the docstring again. v286 shipped with the banner still hardcoded to 'v285', which made
 # a live log claim the wrong build and sent a diagnosis down the wrong path. Bump VERSION only.
-VERSION = 'v968f10n'
+VERSION = 'v968f10q'
 
 HOST = "0.0.0.0"; PORT = 38999
 FA_EPOCH = 0x7C558180; STATUS_INDEX = 0x1FF
@@ -3600,6 +3600,7 @@ def enact_mod_action(s, op, body):
     """
     by = getattr(s, 'current_pilot', None) or '?'
     room = getattr(s, 'current_room', None)
+    room_host_note(s)                                  # v968f10o: the banners his command causes carry his name
     try:
         if op == 0x55:                         # v950f5: BAN family - Ban / BanAll (hours >= 0), UnBan / UnBanAll (-1)
             name, hours, scope_all = _mod_name_and_dur(body)
@@ -9638,7 +9639,7 @@ def console_handler():
                     else:
                         _rid = int(_tgt, 0)
                         room_system_msg(_rid, _txt)
-                        _b = room_banner(_rid, _txt)
+                        _b = room_banner(_rid, _txt, by='')            # v968f10o/p: the console's words are nobody's - signed HOST
                         log('CONSOLE', f'say: room {_rid} banner -> {_b}')
                 except (IndexError, ValueError):
                     log('CONSOLE', 'usage: say <room|all> <text>')
@@ -9982,6 +9983,30 @@ def console_handler():
                     log('CONSOLE', f'reset: room {_rid} winner {_w} - running')
                 except (IndexError, ValueError):
                     log('CONSOLE', 'usage: reset <room> [winner_camp]')
+            elif cmd == 'bannerhost':
+                # v968f10q: bannerhost [flash|host|sysop|self] - how a server-made banner goes out and who signs it
+                _a = (parts[1].split() if len(parts) > 1 else [])
+                _v = {'on': 'flash', 'off': 'self'}.get(_a[0].lower(), _a[0].lower()) if _a else ''
+                if _v in ('flash', 'host', 'sysop', 'self'):
+                    globals()['BANNER_SENDER'] = _v
+                    globals()['HOST_ROSTER_ENABLED'] = (_v in ('host', 'sysop'))     # the roster player only where it is used
+                elif _v == 'roster' and len(_a) > 1 and _a[1].lower() in ('on', 'off'):
+                    globals()['HOST_ROSTER_ENABLED'] = (_a[1].lower() == 'on')
+                elif _v:
+                    log('CONSOLE', 'usage: bannerhost [flash|host|sysop|self] | bannerhost roster on|off')
+                _hh = []
+                for _r, (_nm, _at) in sorted(_ROOM_HOST.items()):
+                    _hs = room_host_session(_r)
+                    _hh.append(f'room {_r}: {_nm} ({int(time.time() - _at)} s ago' + ('' if _hs is not None else ', not in the arena now') + ')')
+                _gave = sum(1 for _x in get_all_sessions() if host_pi_for(_x) is not None)
+                _in = sum(1 for _x in get_all_sessions() if getattr(_x, 'entered_game', False) and getattr(_x, 'current_room', None) is not None)
+                log('CONSOLE', f'bannerhost = {BANNER_SENDER}: a server-made banner (FIGHT!, GUNS COLD, X HAS WON, console say, broadcast) goes out as '
+                               + {'flash': f'the game\'s flash message - "{HOST_ROSTER_NAME}: TEXT", red, 7 s on screen, no roster player, nothing in the pilots list',
+                                  'host': f'a channel-4 chat line signed {HOST_ROSTER_NAME}, a roster player every client is given at arena entry (magenta line + yellow banner; {HOST_ROSTER_NAME} is listed in the pilots window)',
+                                  'sysop': f'a channel-4 chat line signed by the sysop who last gave a ## command in that arena while he is there, else {HOST_ROSTER_NAME} (roster player)',
+                                  'self': "a channel-4 chat line under each reader's own name (the old form)"}[BANNER_SENDER]
+                               + f'. {HOST_ROSTER_NAME} in the entry roster: {"on" if HOST_ROSTER_ENABLED else "off"} ({_gave} of {_in} pilot(s) in arenas have it). '
+                                 f'Sysop hosts: {"; ".join(_hh) or "none"}. `bannerhost flash|host|sysop|self`')
             elif cmd == 'baildeath':
                 # v968f10n: baildeath [on|off] - server switch for the arena setting 'a bail-out counts as a death'
                 _a = (parts[1].split() if len(parts) > 1 else [])
@@ -13134,6 +13159,7 @@ def chat_server_command(s, disp):
     fn = CHAT_SERVER_COMMANDS.get(parts[0].lower())
     if fn is None:
         return False
+    room_host_note(s)                                  # v968f10o: the banners his command causes carry his name
     try:
         reply = fn(s, parts[1:])
     except Exception as e:
@@ -13169,6 +13195,10 @@ def handle_direct_chat_21(s, pl):
         dest = next((p for p in get_sessions_in_room(room) if p is not s and getattr(p, 'entered_game', False)
                      and (getattr(p, 'player_index', None) == tgt_pi or getattr(p, 'client_number', None) == tgt_pi)), None)
         if dest is None:
+            if HOST_ROSTER_ENABLED and tgt_pi == HOST_ROSTER_PI:                 # v968f10p
+                send_system_msg(s, 'HOST is the server - it does not read private messages.')
+                log('CHAT21', f'{me} -> HOST ({tgt_pi}): {text!r}')
+                return
             if tgt_pi == AI_CLIENT_ST:
                 send_system_msg(s, 'The AI does not read private messages.')
                 log('CHAT21', f'{me} -> the AI station ({tgt_pi}): {text!r} (local 17:16 test target)')
@@ -14340,10 +14370,13 @@ def push_player_roster_62(s, reason=''):
     peers = [x for x in get_sessions_in_room(room_id) if x is not s]
     s._rejoin_pending = False                     # v959f5d: see below - the entry IS the exchange
     s.__dict__['_roster_have'] = {}
-    if not peers:
+    _hrec = host_roster_record(s)                 # v968f10p: the neutral 'HOST' roster player, at entry only
+    if not peers and _hrec is None:
         log('PLAYER62', f'no peers in room {room_id} to advertise to {s.current_pilot} {reason}')
         return
     records = [(p.player_index, p.nation, p.current_pilot or 'Player', mod_wire_rights(sess_rights(p))) for p in peers]
+    if _hrec is not None:
+        records.append(_hrec)
     pkt = build_msg13(build_add_player_62(records))   # WRAP in msg-13 batch (build_add_player_62
                                                       # returns a RAW sub-message; sending it
                                                       # unwrapped made the client read bc=0x3e=62)
@@ -14354,7 +14387,7 @@ def push_player_roster_62(s, reason=''):
     # rebuild: 'Termanator102359 entering game' on his screen and a second 'Bigalon entering game' on
     # Termanator's. That is the user's 'players already in the arena get announced' report.
     s._rejoin_pending = False
-    send_rel(s, pkt, f'<- AddPlayer 62 ({len(records)} peer(s)){(" " + reason) if reason else ""}', to=5.0)
+    send_rel(s, pkt, f'<- AddPlayer 62 ({len(peers)} peer(s){" + HOST" if _hrec is not None else ""}){(" " + reason) if reason else ""}', to=5.0)
 
 def broadcast_player_join_62(joiner, reason=''):
     """Tell every OTHER player in joiner's room to add `joiner` as a REMOTE_PLAYER
@@ -25780,20 +25813,166 @@ def chat_clear_on_enter(s):
             logx('CHAT', 'chat clear failed')
     threading.Thread(target=_run, name='chat-clear', daemon=True).start()
 
-def room_banner(room_id, text):
+# v968f10o [WHOSE NAME IS ON THE MAGENTA LINE] (Alon 11-29 18:03: 'when an operator channel message comes in then it
+# displays correctly in magenta but it is printed as if the receiving player is the one that sent it ... FOX@FA sent
+# a guns cold ... the magenta messages comes up as Bigalon: Guns Cold!'). Live 11-29 15:10:14 UTC, room 232: FOX@FA's
+# ##StartEvent -> banners 'FIGHT!' and 'EVENT STARTED'; Alon's client took both ('in 20'17', 'in 20'33') and printed
+# them under his own name.
+# Why: the banner is chat msg 20 on channel 4, and the client's chat printer (FUN_004f6030) has no nameless form - it
+# looks the PlayerIndex up in ITS roster, prints '<name>: TEXT', and DROPS the line when the index is unknown. A
+# server-made line has no player, so since v950f5 every reader got it stamped with his own index (the one index every
+# client is sure to know) - hence his own name.
+# Now: the line carries the index of the room's HOST - the sysop whose command caused it, i.e. the last sysop who gave
+# a ## command in this arena (the server's own ## words and the client's native ones: ##StartEvent, ##GunsCold,
+# ##EventReset ...) and who is still flying or sitting in it. Banners that follow from his event by themselves (the
+# countdown's FIGHT!, '5 MIN LEFT', 'EVENT OVER', 'X HAS WON') go under his name too. A reader gets the host's index
+# only when the host is on that reader's own roster (the server keeps each client's roster: _roster_have) - otherwise,
+# and when there is no host in the arena (console `say`, an arena nobody runs), he gets his own index as before: a line
+# under the wrong name is better than a line the client throws away.
+BANNER_FROM_HOST = True
+BANNER_HOST_TTL_S = 6 * 3600.0
+_ROOM_HOST = {}          # room_id -> (sysop pilot name, when he last gave a command in it)
+
+def room_host_note(s):
+    """A sysop gave a command in his arena: he is that arena's host for the lines that follow."""
+    try:
+        rid = getattr(s, 'current_room', None)
+        if rid is not None and getattr(s, 'current_pilot', None) and sess_rights(s):
+            _ROOM_HOST[rid] = (s.current_pilot, time.time())
+    except Exception:
+        pass
+
+def room_host_session(room_id, by=None):
+    """The session whose name a server-made broadcast line of this room is printed under, or None."""
+    if not BANNER_FROM_HOST or room_id is None:
+        return None
+    name = str(by) if by else None
+    if not name:
+        h = _ROOM_HOST.get(room_id)
+        if h and time.time() - h[1] < BANNER_HOST_TTL_S:
+            name = h[0]
+    if not name:
+        return None
+    for x in get_sessions_in_room(room_id):
+        if getattr(x, 'entered_game', False) and (getattr(x, 'current_pilot', None) or '') == name \
+                and getattr(x, 'player_index', None) is not None:
+            return x
+    return None
+
+# v968f10p [A NEUTRAL NAME: 'HOST'] (Alon 11-30 06:28, screenshot: console `guns ... cold` -> the magenta line reads
+# 'AC2E_Bigalon^CO: GUNS COLD - WEAPONS HOLD' on his own client: 'any receiving client will see the last message as
+# if they themselves sent it. it should be HOST or something neutral').
+# v968f10o put the name of the sysop who gave the command on the line; a line nobody in the arena caused (the
+# console, a timer in an arena without a sysop, the server-wide broadcast) still carried the reader's own name,
+# because the client prints a chat line only for a PlayerIndex on ITS roster and under that player's name.
+# So the roster gets a player for the server: every client is given one more REMOTE_PLAYER at arena ENTRY -
+# index HOST_ROSTER_PI, name 'HOST', neutral camp, the sysop bit (the pilots window lists him under 'Sysops').
+# It rides in the entry roster (msg 62, push_player_roster_62): the client's msg-62 handler FUN_004fa5f0 prints
+# '<name> entering game' only while a mission is running (DAT_00c7e2f8 != 0), and the entry roster arrives before
+# that - the same reason the pilots already in an arena are not announced to a newcomer. Nothing is added in
+# flight. A roster player without a plane is what every sysop sitting on the HQ screen is; the server ran one
+# named 'AI' the same way from v577f5 to v960f5 (index 0x1fe) for the AI chat lines.
+# Who signs a server-made broadcast line now (console `bannerhost host|sysop|self`):
+#   host  (default) every such line - sysop command, console, timer, server-wide broadcast - reads 'HOST: TEXT'
+#   sysop           the sysop who gave the last ## command in that arena when he is there (v968f10o), else HOST
+#   self            each reader's own name (the form before v968f10o)
+# A client that was not given HOST for the arena it is in falls back to the sysop / his own index: a line under
+# the wrong name is still better than a line the client throws away for an unknown index.
+# v968f10q [HOST MUST NOT BE IN THE PILOTS LIST] (Alon 11-30 06:38 on v968f10p: 'HOST should be invisible just like
+# we do with AI. the message is correct now.').
+# A roster player cannot be hidden on this client: the pilot lists are rebuilt by walking the whole player list
+# (FA.exe 0x6bd4ac / 0x6d7366 / 0x6e8596 -> add-row FUN_006e7ff0, no test of any kind - one row under the camp, a
+# second one under 'Sysops' when the sysop bit is set), and the chat printer has no nameless form. The AI is
+# 'invisible' because its lines are a different message (66) with the prefix 'AI: ' built into the client - no
+# player behind them. The game has one more message of that kind: FlashP, 142 / 0x8e, [0x8e][name 32][text]. Its
+# handler (FUN_004f42c0) does not look at the name or at any roster: it prints the text as it comes on the event
+# pane in colour 12 and flashes it on the screen for 7 s (FUN_0046a920(2, 12, 7, text)). It is what ##GSM has
+# delivered private messages with since v950f5c. So the DEFAULT is now BANNER_SENDER 'flash': a server-made banner
+# is one FlashP whose text reads 'HOST: GUNS COLD - WEAPONS HOLD' - neutral name, nothing on any roster, no line in
+# the magenta operator pane. What it costs: the flash is red and 7 s (the channel-4 banner blinked yellow for 10 s).
+# The roster player of v968f10p stays in the code, switched OFF: no HOST record at entry (a lone pilot's entry is
+# byte-identical to v968f10o again). `bannerhost host` brings it back (magenta 'HOST: TEXT' + the yellow banner,
+# HOST listed in the pilots window) for pilots who enter after the switch.
+HOST_ROSTER_ENABLED = False
+HOST_ROSTER_PI      = 0x1fd       # next to the old AI roster player (0x1fe); real player indices are small
+HOST_ROSTER_NAME    = 'HOST'
+HOST_ROSTER_NATION  = 7           # neutral
+HOST_ROSTER_RIGHTS  = 0x02        # mod_wire_rights of a visible sysop -> the 'Sysops' group of the pilots window
+BANNER_SENDER       = 'flash'     # 'flash' | 'host' | 'sysop' | 'self'
+
+def build_host_flash(text):
+    """FlashP (142 / 0x8e) carrying a server-made banner: '<HOST>: text', printed and flashed by the client as it is."""
+    line = f'{HOST_ROSTER_NAME}: {str(text).strip()}'[:ANNOUNCE_MAX_CHARS]
+    rec = bytes([0x8e]) + HOST_ROSTER_NAME.encode('latin1', 'replace')[:31].ljust(32, b'\x00') + line.encode('latin1', 'replace') + b'\x00'
+    return build_ingame_pkt(rec)
+
+def host_roster_record(s):
+    """The HOST record for s's entry roster (and the note that s has it), or None when switched off."""
+    if not HOST_ROSTER_ENABLED or getattr(s, 'current_room', None) is None:
+        s.__dict__.pop('_host_roster', None)
+        return None
+    s.__dict__['_host_roster'] = s.current_room
+    return (HOST_ROSTER_PI, HOST_ROSTER_NATION, HOST_ROSTER_NAME, HOST_ROSTER_RIGHTS)
+
+def host_pi_for(p):
+    """HOST's index when this client was given HOST for the arena it is in, else None."""
+    try:
+        if HOST_ROSTER_ENABLED and p.__dict__.get('_host_roster') is not None \
+                and p.__dict__.get('_host_roster') == getattr(p, 'current_room', None):
+            return int(HOST_ROSTER_PI)
+    except Exception:
+        pass
+    return None
+
+def room_banner(room_id, text, by=None):
     """v950f5: the ~10 s on-screen banner (msg-20 channel 4, the server announce form) to every in-game
-    client of one room. Returns the recipient count."""
-    n = 0
+    client of one room. Returns the recipient count.
+    v968f10p: signed by HOST (BANNER_SENDER 'host'), by the room's sysop host ('sysop'; by='<pilot>' names him,
+    by='' = nobody's words: HOST), or by each reader himself ('self')."""
+    n = 0; n_host = 0; n_sys = 0
     text = str(text).strip()[:ANNOUNCE_MAX_CHARS]
+    if BANNER_SENDER == 'flash':                     # v968f10q: no player behind it - the game's flash message
+        try:
+            _fpkt = build_host_flash(text)
+            for p in get_sessions_in_room(room_id):
+                if getattr(p, 'entered_game', False):
+                    _submit_send(send_rel, p, _fpkt, f'<- room banner (flash 0x8e, {HOST_ROSTER_NAME})', to=3.0)
+                    n += 1
+        except Exception:
+            logx('BANNER', 'flash banner failed')
+        if n:
+            log('BANNER', f'room {room_id}: {text[:60]!r} -> {n} reader(s) as a flash signed {HOST_ROSTER_NAME} (msg 142, no roster player)')
+        return n
+    src = None
+    try:
+        if BANNER_SENDER == 'sysop' and by != '':
+            src = room_host_session(room_id, by)
+    except Exception:
+        src = None
     for p in get_sessions_in_room(room_id):
         if not getattr(p, 'entered_game', False):
             continue
         try:
             _pi = getattr(p, 'player_index', 0) or 0
+            if BANNER_SENDER != 'self':
+                _spi = None
+                if src is not None:
+                    _spi = int(src.player_index) if p is src else (p.__dict__.get('_roster_have') or {}).get(src.current_pilot)
+                if _spi is not None:
+                    _pi = int(_spi); n_sys += 1
+                else:
+                    _hp = host_pi_for(p)
+                    if _hp is not None:
+                        _pi = _hp; n_host += 1
             _submit_send(send_rel, p, build_chat_display_20(4, text, player_index=_pi), f'<- room banner (ch4, PI={_pi})', to=3.0)
             n += 1
         except Exception:
             pass
+    if n and BANNER_SENDER != 'self':
+        _own = n - n_host - n_sys
+        log('BANNER', f'room {room_id}: {text[:60]!r} -> {n} reader(s): signed {HOST_ROSTER_NAME} for {n_host}'
+                      + (f', {src.current_pilot} for {n_sys}' if src is not None else '')
+                      + (f', own name for {_own} (not given HOST at entry)' if _own else ''))
     return n
 
 def room_system_msg(room_id, text, camp=None):
@@ -33244,6 +33423,7 @@ def handle_leave_arena(s):
     s.__dict__.pop('_dead_snapshot_room', None)   # v556f5: next world gets the dead snapshot again
     s.__dict__.pop('_ai_client_room', None)       # v563f5: the AI station must be re-registered too
     s.__dict__.pop('_ai_roster_room', None)       # v577f5: and the AI roster player
+    s.__dict__.pop('_host_roster', None)          # v968f10p: and HOST (given again at the next entry)
     for _t in TANKS.values():                      # v563f5: the world is gone with the leave
         _t['peers'].discard(getattr(s, 'addr', None))
     for _sd in SOLDIERS.values():                  # v598f5: soldiers too (rejoin re-creates them)
@@ -33407,7 +33587,13 @@ def broadcast_everyone(text, src='console'):
     for s2 in get_all_sessions():
         try:
             if getattr(s2, 'entered_game', False):
+                if BANNER_SENDER == 'flash':                                      # v968f10q: the flash message, signed HOST
+                    _submit_send(send_rel, s2, build_host_flash(text), f'<- server announce (flash 0x8e, {HOST_ROSTER_NAME})', to=3.0)
+                    n_game += 1
+                    continue
                 _pi = getattr(s2, 'player_index', 0) or 0
+                if BANNER_SENDER != 'self' and host_pi_for(s2) is not None:      # v968f10p: signed HOST
+                    _pi = host_pi_for(s2)
                 pkt20 = build_chat_display_20(4, text, player_index=_pi)
                 _submit_send(send_rel, s2, pkt20,
                              f'<- server announce (in-game ch4 banner, PI={_pi})', to=3.0)
@@ -33417,7 +33603,7 @@ def broadcast_everyone(text, src='console'):
                 n_lobby += 1
         except Exception:
             pass
-    log('ANNOUNCE', f'[{src}] {text!r} -> {n_game} in-game (ch4 banner) + {n_lobby} lobby (0xcd)')
+    log('ANNOUNCE', f'[{src}] {text!r} -> {n_game} in-game ({"flash, signed " + HOST_ROSTER_NAME if BANNER_SENDER == "flash" else "ch4 banner"}) + {n_lobby} lobby (0xcd)')
     return n_game + n_lobby
 
 def build_room_echo_pkt(db_id):
