@@ -18173,3 +18173,223 @@ RESEARCH (no code change)  THE BOMB SIGHT, OFFLINE AGAINST ONLINE   (2026-12-05 
      NO SERVER-SIDE FIX EXISTS for the sight itself (sight tables in the exe, bomb table in the client data). Note for v968f11l:
      ORDN_WAIT_S = 20 s is shorter than a fall from above about 1,700 m (27 s from 3,000 m) - 'ordn wait 60' before using the
      release log on level bombers.
+
+LAUNCHER v5.7 (L-FIX-15)  OPTIONAL SAVED PASSWORD   (2026-12-05 07:15 local, Alon 06:56: "a new version of the launcher: one that
+     will allow the user to save the password ... much like we do with the username, only we should have the password encrypted
+     ... even if someone take the file with the stored password they shouldn't be able to decrypt it correctly on their computer
+     ... The 'save password' should be optional via a checkbox")
+  WHAT: falauncher/fa_launcher.cpp - a second native checkbox 'Save password  (stored encrypted, for this computer only)' above
+     the Debug mode box (strip 26 -> 48 px, the login page keeps its size, the window is 22 px taller). OFF by default; state is
+     SavePassword=1/0 in launcher.ini. With it ticked: the account name + password typed on the login form are held in memory at
+     the submit (BeforeNavigate2) and written to savedlogin.dat beside the exe only when the server answers with a ticket that
+     carries a pid (DownloadTicketAndLaunch, before LaunchGame) - a mistyped password never reaches the disk. On DocumentComplete
+     of the login form the password box is filled in when the account name in the form (the lastuser.txt prefill, or the stored
+     name if the box is empty) equals the stored one. Unticking deletes savedlogin.dat at once and takes the fill-in back out of
+     the page. A submitted login that comes back to the login form without a ticket stops the fill-in for the rest of that run
+     (a password changed on the website), and the next good login overwrites the file.
+  THE ENCRYPTION: Windows DPAPI - CryptProtectData, user scope, CRYPTPROTECT_UI_FORBIDDEN - with a second secret
+     'FighterAceREsurrection.launcher.savedlogin.v1|' + HKLM\SOFTWARE\Microsoft\Cryptography\MachineGuid. File = 'FALOGIN1' + the
+     blob in hex. The key never exists in the launcher or in the file: Windows derives it from the logged-in user's own
+     credentials, so the file opens only for the SAME Windows user on the SAME Windows installation. Chosen over a key made from
+     the MAC address: a MAC is readable by anyone on the network segment and by any program, so a file + the MAC would be enough
+     to decrypt; with DPAPI the thief needs the Windows account itself.
+     NOT COVERED: a program already running as that Windows user on that PC (it can ask Windows for the same decryption - true of
+     every remembered password, browsers included); the login still travels the way the page sends it (LoginUrl is http).
+     Never logged: the password and the account name do not appear in launcher_stage.txt (only P0..P4 / C: status lines).
+  SCOPE RULES: only a form with ONE password input named 'password' (or unnamed) and not on a /register URL is read or filled;
+     the admin page (new_password boxes) is never touched. Two different Windows users sharing one game folder overwrite each
+     other's savedlogin.dat (each can only read his own).
+  FILES: fa_launcher.cpp (LAUNCHER_VERSION 5.7; helpers SaveLoginEncrypted / LoadLoginEncrypted / LoginEntropy,
+     PrefillSavedPassword, CaptureLoginAttempt, CommitSavedLogin, ForgetSavedLogin; FindLoginFields also hands out the password
+     input and the count; IDC_SAVEPW, STRIP_ROW), default_launcher.ini (;SavePassword=0 documented), README.md, build_mingw.bat /
+     build_msvc.bat (+ crypt32, and the bcrypt / ws2_32 they were missing since v5.4), fa_launcher_v5.7.exe in falauncher\ and
+     falauncher\compiled\ (1,216,000 bytes, sha256 6f0d50f6fd0c0643...8f40734d4e, mingw 13 static, unsigned),
+     launcher_version_v5.7.txt (the manifest, PREPARED). Backup: _scratch\fa_launcher.cpp.bak_v56; patch + test source in
+     _scratch\launcher_v57\. The same toolchain rebuilds v5.6 to the byte count of the shipped exe (1,202,688).
+  NOT PUBLISHED: compiled\fa_launcher.exe and launcher_version.txt are still v5.6 - no pilot gets this by self-update until
+     both are replaced and pushed (copy fa_launcher_v5.7.exe over compiled\fa_launcher.exe, launcher_version_v5.7.txt over
+     launcher_version.txt; if the exe is signed first, make_manifest.bat 5.7 "..." instead - signing changes the hash).
+  TESTED HERE (Wine 9, two separate Windows installations): the encryption helpers compiled as they stand in the source - save,
+     file has no readable name or password (ANSI or UTF-16), load returns the same pair (unicode, spaces, punctuation, 1-char),
+     truncated / garbage / empty files rejected, 492 single-digit corruptions never produce a different login, the file made on
+     installation 1 does NOT decrypt on installation 2, and does on 1; the launcher itself: both checkboxes drawn, ticked from
+     the ini, untick -> savedlogin.dat deleted + SavePassword=0 + 'C: save password off - stored password deleted', tick ->
+     SavePassword=1 appended under its comment, Debug mode box still works on its new row.
+  NOT TESTED: everything on the login PAGE - the fill-in, the capture at submit, the save after the ticket, the P4 rule. Wine
+     here has no HTML engine, so the embedded page never rendered. That part reuses the calls L-FIX-2 already makes for the
+     account name (get_value / put_value on the input element); the form-POST test behind P4 is the one new browser fact.
+  VERIFY (Windows, 2 minutes): 1) start fa_launcher_v5.7.exe from the launcher folder - two checkboxes, 'V: launcher v5.7
+     (L-FIX-15)' in launcher_stage.txt. 2) tick Save password, log in, launch -> 'P2: login submitted ...' then 'P3: password
+     saved ...', savedlogin.dat appears and shows only hex. 3) start again -> name and password filled in ('P1: saved password
+     filled in'), Login + Launch without typing. 4) untick -> savedlogin.dat gone. 5) wrong password on purpose -> Login Failed
+     -> Back: the box stays empty ('P4: ...') and savedlogin.dat still holds the good one. 6) copy savedlogin.dat to another PC
+     (or another Windows user) with SavePassword=1 -> box stays empty, 'P0: savedlogin.dat cannot be decrypted ...'.
+
+WEB 2026-12-05  THE CONSOLE TRACEBACK 'Exception occurred during processing of request from (127.0.0.1, ...)'   (07:30 local, Alon 07:18:
+     "other bug:" + the traceback printed right after 'Web health watchdog started', 07:11)
+  WHAT IT WAS: not a failure of anything. Frames socketserver process_request_thread -> finish_request -> __init__ ->
+     http/server.py handle -> handle_one_request -> rfile.readline -> socket recv_into, and NO web_server.py frame between
+     handle and handle_one_request - so the handler was not WebInterfaceHandler (whose own handle_one_request has swallowed
+     ConnectionReset/Aborted since the launcher days) but the plain handler of the port-80 http->https redirector, which runs
+     whenever the two TLS files are present (they are, in this folder). The launcher's ini here says LoginUrl=http://localhost/
+     login, so every launcher start goes through port 80 (launcher_stage.txt: 'http://localhost/login' x2 with the retry, then
+     'https://localhost/login'); the embedded browser leaves a connection open on port 80 that never carries another request,
+     and when the launcher closes after starting the game Windows resets it - the worker waiting in readline gets the reset
+     and socketserver's default handle_error prints 20 lines on the console. The last line of the paste (the exception name)
+     was cut off; reproduced here frame for frame with a reset idle connection: 'ConnectionResetError'. The live server has
+     the same redirector and pilots' inis say http://fa-re-srv.ddns.net/login, so its console has been getting the same text
+     on launcher exits; it never reached the log files, which is why it was not in any log read this week.
+  FIX (web_server.py only; server.py untouched, VERSION stays v968f11m): _QuietErrorsMixin.handle_error on both server classes
+     (_ThreadedWebServer, and with it the TLS one; new _RedirectServer) - ConnectionError (reset / aborted / broken pipe),
+     TimeoutError and ssl.SSLError are silent; any OTHER exception that escapes a handler is now ONE line in the server log,
+     '[WEB] ERROR: request from ip:port failed: <exception> at file:line func <- ...' (last four frames), instead of console-only
+     text; with no logger the old print is kept. _RedirectHandler moved to module level with timeout = 30: a connection that
+     never sends a request is dropped after 30 s instead of holding a thread until the peer goes away (port 80 is public on the
+     live box). _start_http_redirector(port=80) returns the server (for the test).
+  NOT CHANGED: what the redirector answers (301 to https://<host><path>, 'Connection: close'), the main handler, the watchdog.
+  TEST: _scratch/test_web_1205.py - 19 PASS on the new file; on the old file 5 FAIL exactly where the bug is (the two redirector
+     resets, and reset / abort / broken pipe escaping a handler of the main server class). test_10w_web still passes. Not run on
+     Windows / Python 3.14 (same stdlib path; the Windows error is 10054 = ConnectionResetError).
+  VERIFY: restart the server, start the launcher with the http:// LoginUrl, log in, launch, let the launcher close - the console
+     stays clean. Backup: _scratch/web_server.py.bak_20261205_pre_quiet. Deploy = web_server.py (goes with the v968f11m set).
+
+v968f11n  THE MAPS OUTSIDE fa_scenes.json HAD NO SCENE TYPES (Classic II / III: no units, 'out of range of any tanks units', fields
+     running dry) + THE ORDNANCE LOG READS COUNTERS, SPEED AND ARMING TIME   (2026-12-05 20:15 local, Alon 18:59: "Classic III,
+     Classic II maps having resource constraints. Showing no Aircraft, Tanks or Ships available. In Classic III tanks not withing
+     range messages when triggering a scene ... Tank factories well within range" + Taurus: "a bomb not explode ... I have one flag
+     in there", "Resources seem to run out everywhere after an hour or so"; client logs messages21 / 22, live run_20261205_064452
+     = v968f11m, arena 241 'TC Classic III' on terrain 50)
+  ONE CAUSE FOR THE THREE MAP REPORTS: every rule that asks what a scene IS reads its type name through scene_type_for(), and
+     that reads fa_scenes.json - typed by hand for 14 terrains (2, 3, 4, 6, 8, 10, 14, 16, 17, 22, 23, 29, 30, 45). v968f11j brought
+     the tables of all the game's terrains, not this list. On terrain 38 / 50 / 51 (and 5, 7, 9, 11, 12, 13, 15, 19, 24, 39, 48,
+     49, 60, 61) the answer is None for every scene, so:
+       - no scene builds, holds or is seeded with a unit        -> the panel's Aircraft / Tank / Ship units 0 for all five
+         countries; 60 spawns in the arena logged '[no units built at all - spawned anyway]'
+       - no scene is a tank factory ('tank' in the name)        -> tc_nearest_tank_factory() = None -> 10 x 'The scene ... is out
+         of range of any tanks units' (14:46 GB Tank Factory 76,BC: the US factory, scene 18, stands 21.9 km away; 15:05 GE
+         Fighter Airfield 71,BJ: 18.8 km; 15:13 GB Tank Factory 72,AQ: 11.8 km - the rule allows 60)
+       - no scene is an airfield                                -> no 10x airfield storage (v757f5): a Fighter Airfield kept
+         16,000 kg of ammo and 15,100 kg of fuel instead of 160 / 151 t. A fighter draws 1,258 kg, a bomber 5-6 t: 16:32
+         Soup_Maker's bomber asked 5,236 / 6,178 kg at a GB field holding 0 (flags 0x03 / 0x01), 16:37 'most GB fields are out of
+         ammo'. The countries' totals in the panel stay high (270 t metal, 1,475 t fuel, 1,964 t ammo) - it sits in the factories.
+       - the trains have no rear ('bomber') / front base to start from; link radius 0.
+     Mediterrain (room 172, same run) is in the list and worked: '[aircraft unit spent]'.
+  FIX: scene_class_for(terrain, scene) at the 12 places that decide by keyword (tank factory search, unit kinds / build / seed /
+     loss / link radius, airfield storage x10, nearest-airfield draw order, the trains' bomber / front / depot scenes, the ship
+     console's port test). A terrain IN fa_scenes.json: its hand-typed name, unchanged (tested on 2 and 6: identical for every
+     scene, gaps included). Any other terrain: from its own tables -
+       Airfield        the scene holds a runway object (object class with destroy_mode 3: 'Airfield', 'Bomber Airfield', 'Long
+                       Strip', 'Third Strip', 'Runway', ...); on the hand-typed terrains 2, 3, 4, 6, 8, 10, 14, 17, 29, 45 this
+                       picks exactly the scenes named '...Airfield'. 'Bomber Airfield' when the scene's name or its runway
+                       class says bomber, 'Front Airfield' when the name says front
+       Tank Factory    the scene's profile has a tank unit producer (the client's UNIT_PRODUCER table)
+       Port            ... a ship unit producer          Factory   it produces a resource          Scene   anything else
+     Classic III: 35 x Tank Factory (30 + the five Industrial Centers), 25 x Airfield, 5 x Bomber Airfield (the '... Air Base'
+     scenes), 10 x Factory (Support Factory), 5 x Scene (Radar Station). One [SUPPLY] line per terrain says so at first use.
+     Each country then starts with 60 aircraft units (6 airfields x 10) and 189 tank units (7 producers x 27) - the seeds of
+     v656f5 - no ship units (no port on the map); airfields 160 t ammo / 151 t fuel, an Air Base 820 / 656 t.
+     The display names (AI lines, logs) still come from the terrain's own scene names. The economy lives in memory: a restart
+     seeds the arena afresh.
+  SEEN ON THE WAY, NOT CHANGED: on the hand-typed maps the keyword 'port' also matches 'Sup-port Factory' - a Mediterrain Support
+     Factory is seeded with 10 ship units and counted as a ship builder (it never reaches the price of a ship, so nothing sails
+     from it; the panel's ship units come from there). fa_scenes.json disagrees with the runways on terrains 22, 23 and 30 (46,
+     54, 10 scenes) - those hand lists look shifted. 'terrain 12: no rail stations yet' is logged once a minute while a Midway
+     room is open. Soup_Maker 15:10 'rammed a building to get trigger, no lost plane no lost pilot' - not looked into.
+  TAURUS'S BOMB (flag = his chat line 'bomb did not explode' 15:48:54, F4U-4C, SU Tank Factory 58,AZ): the release log shows
+     two bombs, 15:48:18.8 at 457 m and 15:48:20.6 at 348 m above sea level (109 m lower 1.8 s later), and his client
+     reported ONE explosion - one damage message 15:48:27.4 (the Metal Factory, +280) and one crater 15:48:28.4. 8.6 s of fall
+     fits the first bomb from level flight; nothing came back from the second. So a bomb did go without a trace; the server
+     moved or judged nothing. WHY is not established: the v968f11l lines had no speed or sink rate. The client has a rule
+     that makes duds (body init 0x4ff3a7, fuse test FUN_004ff9b0, BOMB update 0x47f91e / 0x47fa9e): a bomb is live only after
+     4.5 s - speed/100 - 3 x sink/100 of fall (sink only while descending; at least 0.2 s); touching the ground or a building
+     sooner removes it with no explosion, damage or crater. Level at 100 m/s that is 3.5 s = 60 m of height, at 130 m/s 3.2 s =
+     50 m; in a 60 m/s dive at 150 m/s 1.2 s. By the heights of this drop the second bomb should have been armed (about 250 m
+     above the factory if the first one fell 8.6 s) - so this one stays open.
+  ORDNANCE LOG (v968f11l) REWORKED: the word is counters, not one bit per store (FUN_004adc80; the day's 430 lines: Lancaster
+     0x0e -> 0x0d ..., F4U-4C 0x14140000 = a bomb and four rockets a wing) - '0x04040000 -> 0x04030000' is one rocket, which the
+     old line called 'bit 18 released, bits 16, 17 back on board (re-arm)'. Lines now: 'released 1 bomb (wing 2) - word .. at
+     58,AZ, 348 m / 1143 ft above sea level, about 150 m/s (540 km/h), sinking 60 m/s -> the client arms this bomb 1.2 s after
+     release (a dud if it touches anything sooner)'; the outcome line lists each report with its time after the release
+     ('+8.6 s damage on ground objects (msg 31); +9.6 s crater (msg 52)'); wait 20 -> 45 s (a bomb from 3,000 m falls 27 s); the
+     loadout arriving after a spawn (0 -> full) is no longer logged as a re-arm (43 such lines on 12-05).
+  FILES: server.py (VERSION v968f11n, sha1 2705ee00554e, 3,107,283 B; scene_class_for, _scene_class_from_tables, _trn_strips,
+     ordn_fields / ordn_delta / ordn_arming_s / _ordn_motion, ORDN_WAIT_S 45), MODERATION.md (ordn row). Backup of the build
+     before: _scratch/server.py.bak_v968f11m; this one: .bak_v968f11n. Patches _scratch/patch_11n.py, patch_11n_ordn.py.
+  TEST: _scratch/test_11n.py - 56 PASS on the real tables of terrains 2, 6, 12, 19, 38, 50; the same file on v968f11m fails where
+     the live arena failed (class None, no tank factory for the four triggers of 12-05, 0 units, 16 t airfields). test_11l's
+     ordnance part hands over to test_11n from this version on. Regression: 11l 21, 11k 46, 11j 17, 11i 54, 11g 22, 11f 39, 11e 82,
+     11d 19, 11c 15, 11b 15, 10z 21, 10w 150, 10w_web 8, 10v 9, 10u 17, 10t 37, 10r 72, 10q 34, 10n 35, 10k 71, 10h 47, 10e 8,
+     10a 10, 9w 25, 9x 17, 9y 21, 9n 19 - all pass. NOT run: a client; a trigger raising a real column on Classic III.
+  DEPLOY: server.py (+ web_server.py of 12-05 if not up yet), restart, then in 'TC Classic III': the Resources panel shows
+     aircraft and tank units; the log has 'terrain 50: not in fa_scenes.json - scene classes from the terrain tables: 35 x Tank
+     Factory, ...'; a trigger answers with a battalion forming instead of 'out of range'; a field's stock reads six figures.
+
+==================================================================================================
+v968f11o  THE TERRAIN TABLES DECIDE WHAT A SCENE IS ON EVERY MAP ('port' inside 'Support Factory'; the hand lists of terrains
+          22 / 23) + A NEW ARENA NO LONGER MAKES THE LOBBY PING ONCE A SECOND (the PROTOWATCH flood)      2026-12-05
+==================================================================================================
+  ASKED (Alon 12-05 19:25, on three points of the v968f11n report + one new): (1) the keyword 'port' matching 'Support Factory'
+     on the hand-typed maps - "take care of that"; (2) the hand list disagreeing with the runways on terrains 22, 23, 30 -
+     "investigate"; (3) the pilot who rammed a building and kept plane and pilot - "could this be before the arena def was
+     changed to enable scoring?"; (4) "a flood of protowatch" on the live server.
+  (3) ANSWER, no change: yes. Live log 12-05 (UTC): 15:07:58.793 'Soup_Maker died in a NON-SCORING arena (category
+     'Intermediate') -> no career changes' - the crash WAS seen as a death (exit MEC 1), the arena simply booked nothing. The
+     last 'NOT booked (room 241 is outside the scored arena modes)' is 15:13:27, the settings change + reset 15:15:03, the
+     first booked score in room 241 15:21:30.
+  (1) + (2) FOUND:
+     - 'port' in 'support factory' is True. v968f11n kept the hand-typed names for the 14 terrains of fa_scenes.json, so there a
+       Support Factory was a port to five rules: 10 ship units at the start (Mediterrain: 20 per country, on a map with no
+       harbour), 'ship' among what a country builds, a port's 10.5 km link circle, the ship console, the train depot test.
+       Mediterrain 10 such scenes, Two Islands 4, terrain 4: 5, terrain 8: 9, terrain 22: 12. The Channel has none.
+     - terrain 22 (Two Islands II, 54 scenes with place names) carries a 28-entry list that is Two Islands' (terrain 3, 28
+       scenes); terrain 23 (Western Desert II, 85 scenes) a 72-entry list that is Western Desert's (terrain 17). The names sit
+       on other scenes: 22 - 4 airfields by name against 50 scenes with a runway, a ship yard called 'Tank Factory 1'; 23 -
+       'Front Line Airfield' on the Pyramids. Every scene of both maps gets a different answer from the tables (54 of 54, 85
+       of 85).
+     - terrain 30 is NOT mis-listed (names match 15 of 15); its ten 'FAB' scenes are airfields the keyword 'airfield' cannot
+       see. Smaller: terrain 4 scene 16 missing; 14 two tank factories typed 'Tank'; 16 scene 35 (a Grass Airfield) typed
+       'Tank Factory', scene 46 missing; 8 / 17 / 29 / 30 / 45 scenes that also produce or build tanks, which a one-word name
+       cannot say.
+     - asked scene by scene, hand names (with 'port' as a word) and tables give the SAME answers to every keyword rule on
+       Mediterrain (2), Two Islands (3), the Channel (6) and Guadalcanal (10). _scratch/cmp_11o.py prints the table per terrain.
+  CHANGED (1) + (2): scene_class_for() asks the terrain's own tables on every terrain that has them (runway object = airfield,
+     unit_producers = tank factory / port, producing objects = factory - the v968f11n derivation, unchanged) and falls back to
+     fa_scenes.json only for a terrain without tables. SCENE_CLASS_FROM_TABLES = False is v968f11n. class_is_port(): 'port'
+     counts as a word, for the fallback path too. One [SUPPLY] line per terrain says what the tables gave and whether
+     fa_scenes.json agrees ('same answers' / 'answers differently on N of M scenes'). Display names (console, web) still come
+     from fa_scenes.json - on 22 / 23 those are still the wrong map's names (not touched).
+     WHAT A PILOT SEES: Mediterrain - no ship units in the Resources panel (was 20 per country), a Support Factory's block is
+     the factory alone; aircraft 30 / tanks 162 per country and all storage as before. The Channel - nothing. Five Towers (45)
+     - only the station a supply train starts from can differ (5 airfields also count as depots). Classic II / III, Midway,
+     Circle - nothing (they were on the tables since v968f11n). 22 / 23 / 30 / 29 / 16 / 14 / 8 / 17 / 4: units, tank
+     factories and x10 airfield storage now follow the real scenes - no arena runs on them today.
+  (4) FOUND: the console flood was '_Skyyr_ out-msg 67 (0x43) len=5 pl=0012000043', one a second. Msg 220 (0xdc) is the
+     answer to the pilot who CREATED a game; the client's handler (FUN_004edec0 -> FUN_004f1b10) readies it for entering that
+     game and starts a once-a-second msg-67 poll that only a join answer (201) ends. v968f9u stopped sending it to pilots
+     inside an arena (it crashed one); it still went to everyone in the lobby. 12-05: arenas 242 (16:08:56) and 243 (16:18:40)
+     '-> 2 other session(s) in the lobby'; one of the two entered an arena at 17:11, the other stayed in the lobby and kept
+     polling. Each poll = one reliable packet to acknowledge and five DEBUG lines (RX/RAW, POST-AUTH x 2, RX/REL/PL, PROTOWATCH -
+     live console and the ring, not the INFO files); from the lobby the server does not answer it ('no room, not responding'). The earlier belief that the Arenas page re-asks for the list every second does not
+     hold on 12-05 (ARENALIST lines: eight sends between 16:05 and 16:30), so the lobby does need to be told.
+  CHANGED (4): ROOM_CREATE_NOTIFY = 'list' - a new arena is announced to the pilots in the lobby with the ARENA LIST (0xd2),
+     the message their own Arenas page asks for, sent through the same function and the send pool as an answer to a request.
+     Client FUN_004efda0 (msg 210; handler table 0xc81ed8 + 4 x msg): the list is parsed and handed to the subscribers at
+     0xbfe95c - the Arenas page while open; with none it is dropped. No 0xdc to anyone but the creator. Not told: a pilot in an
+     arena (flying or in its hangar), a session at the login. Console `roomnotify list|echo|off` ('echo' = v968f9u exactly,
+     'off' = nothing). Msg 67 taken out of PROTO_WATCH_SUBS (it is mapped; a pilot waiting in an arena's hangar sends it
+     legitimately).
+  FILES: server.py (VERSION v968f11o, sha1 f991032f52c8, 3,114,197 B; scene_class_for, class_is_port, _class_answers,
+     SCENE_CLASS_FROM_TABLES, ROOM_CREATE_NOTIFY, broadcast_room_creation, PROTO_WATCH_SUBS, console roomnotify), MODERATION.md
+     (roomnotify row). Backups: _scratch/server.py.bak_v968f11n (before), .bak_v968f11o (this). Patch _scratch/patch_11o.py
+     (+ the two follow-up edits to broadcast_room_creation described above).
+  TEST: _scratch/test_11o.py - 30 PASS on the real tables (2, 3, 6, 10, 22, 23, 30); on v968f11n it fails the four Support
+     Factory checks. test_11n (56) made version-aware (same ANSWERS on terrains 2 / 6, no longer the same string); test_10z's
+     made-up three scenes stub scene_class_for too. Regression all pass: 11l 21, 11k 46, 11j 17, 11i 54, 11g 22, 11f 39, 11e 82,
+     11d 19, 11c 15, 11b 15, 10z 21, 10w 150, 10w_web 8, 10v 9, 10u 17, 10t 37, 10r 72, 10q 34, 10n 35, 10k 71, 10h 47, 10e 8,
+     10a 10, 9w 25, 9x 17, 9y 21, 9n 19. NOT run: a client. Not seen on a client: a second pilot's Arenas page picking up the
+     pushed list; an arena on terrain 22 / 23.
+  DEPLOY: server.py, restart. Then: (a) with a second pilot on the Arenas page, create an arena - it must appear in his list;
+     the log says 'ROOM-ECHO new room db_id=N: arena list (0xd2) pushed to 1 pilot(s) in the lobby ... - no 0xdc', and no
+     'out-msg 67' lines follow for him. If the list does not appear or anything looks wrong: `roomnotify echo` (no restart).
+     (b) Mediterrain: 'terrain 2: scene classes from the terrain tables: 30 x Tank Factory, 10 x Factory, 5 x Airfield, 5 x
+     Bomber Airfield, 5 x Front Airfield, 5 x Scene - same answers as fa_scenes.json' and no ship units in the panel.

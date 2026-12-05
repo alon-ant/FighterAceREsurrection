@@ -3,6 +3,18 @@
 # main server file). Login / launcher / ladder / admin panel / arena settings / live console.
 #
 # CHANGELOG
+# 2026-12-05: QUIET DROPPED CONNECTIONS on the port-80 redirector too.
+#   A client that resets its connection while a worker waits for its request line (the FA
+#   launcher's embedded browser closing after the game starts, a port scanner) raised
+#   ConnectionResetError out of the handler, and socketserver's default handle_error printed a
+#   20-line traceback on the console ('Exception occurred during processing of request from
+#   ...'). WebInterfaceHandler has swallowed that since the launcher days; the http->https
+#   redirector (plain BaseHTTPRequestHandler) never did - and a launcher whose LoginUrl is
+#   http://... goes through it on every start. Now: _QuietErrorsMixin.handle_error on BOTH
+#   servers - a dropped / timed-out / TLS-torn connection is silent, anything else becomes ONE
+#   [WEB] ERROR line in the server log (exception + the last frames) instead of console-only
+#   text; and the redirector's connections get a 30 s idle timeout, so a socket that never
+#   sends a request no longer parks a thread forever.
 # 2026-09-30: /auth - login API for the game website / forum.
 #   POST /auth (JSON account_name + password) -> authorization token + the account's pilots;
 #   GET /auth (Authorization: Bearer) re-checks a token; OPTIONS /auth answers the CORS
@@ -171,6 +183,8 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, HTTPServer, ThreadingHTTPServer
 import os
 import ssl
+import sys
+import traceback
 import subprocess
 import sqlite3
 import hashlib
@@ -4942,7 +4956,26 @@ tick();setInterval(tick,5000);
 # auto-refreshing console and walked away) can no longer wedge the single accept loop and freeze
 # the whole web UI - which is what made it "stop responding after a few hours" under the plain
 # serial HTTPServer.
-class _ThreadedWebServer(ThreadingHTTPServer):
+# 2026-12-05: what socketserver does with an exception that escapes a request handler. The
+# default prints a traceback to stderr - console only, never in the log file, and most of the
+# time it is just a client that went away. A dropped connection is not news; anything else is,
+# and belongs in the log.
+_NET_NOISE = (ConnectionError, TimeoutError, ssl.SSLError)   # reset / aborted / broken pipe / timed out / TLS teardown
+
+class _QuietErrorsMixin:
+    def handle_error(self, request, client_address):
+        exc_type, exc, tb = sys.exc_info()
+        if isinstance(exc, _NET_NOISE):
+            return
+        try:
+            where = ' <- '.join(f'{os.path.basename(f.filename)}:{f.lineno} {f.name}'
+                                for f in reversed(traceback.extract_tb(tb)[-4:]))
+            SRV['log']('WEB', f'ERROR: request from {client_address[0]}:{client_address[1]} failed: '
+                              f'{exc!r} at {where}')
+        except Exception:
+            super().handle_error(request, client_address)     # no logger yet: keep the old print
+
+class _ThreadedWebServer(_QuietErrorsMixin, ThreadingHTTPServer):
     daemon_threads = True          # worker threads don't block process/thread shutdown
     allow_reuse_address = True     # let a restart re-bind port 80 immediately (no TIME_WAIT wait)
 
@@ -5015,35 +5048,43 @@ def _build_httpd():
     httpd.request_queue_size = 64
     return httpd
 
-def _start_http_redirector():
+class _RedirectHandler(BaseHTTPRequestHandler):
+    # 2026-12-05: was nested in _start_http_redirector with no timeout - a connection that
+    # never sent a request held its thread until the peer went away (and then raised).
+    timeout = 30                    # idle / silent connections are dropped after 30 s
+    def _redir(self):
+        # Redirect to whatever host the client asked for (minus any :port), so both
+        # fa-re-srv.ddns.net and localhost tests land on the right https URL.
+        host = (self.headers.get('Host') or 'fa-re-srv.ddns.net').split(':')[0]
+        self.send_response(301)
+        self.send_header('Location', f'https://{host}{self.path}')
+        self.send_header('Content-Length', '0')
+        self.send_header('Connection', 'close')
+        self.end_headers()
+    do_GET  = _redir
+    do_HEAD = _redir
+    do_POST = _redir
+    def log_message(self, fmt, *args):
+        pass                    # silent - redirect hits are not worth log lines
+
+class _RedirectServer(_QuietErrorsMixin, ThreadingHTTPServer):
+    daemon_threads = True
+
+def _start_http_redirector(port=80):
     """2026-08-23: When serving HTTPS on 443, keep a tiny listener on port 80 that 301s
     every request to its https:// equivalent, so old http:// bookmarks and bare-hostname
     entries keep working. Runs as a daemon thread with no watchdog - if it ever dies the
     main site is unaffected. If port 80 is already taken the failure is logged and the
-    redirector is simply skipped."""
-    class _RedirectHandler(BaseHTTPRequestHandler):
-        def _redir(self):
-            # Redirect to whatever host the client asked for (minus any :port), so both
-            # fa-re-srv.ddns.net and localhost tests land on the right https URL.
-            host = (self.headers.get('Host') or 'fa-re-srv.ddns.net').split(':')[0]
-            self.send_response(301)
-            self.send_header('Location', f'https://{host}{self.path}')
-            self.send_header('Content-Length', '0')
-            self.send_header('Connection', 'close')
-            self.end_headers()
-        do_GET  = _redir
-        do_HEAD = _redir
-        do_POST = _redir
-        def log_message(self, fmt, *args):
-            pass                    # silent - redirect hits are not worth log lines
+    redirector is simply skipped. Returns the server (None when it could not bind)."""
     try:
-        redirector = ThreadingHTTPServer(('', 80), _RedirectHandler)
+        redirector = _RedirectServer(('', port), _RedirectHandler)
     except OSError as e:
-        SRV['log']('WEB', f'http->https redirector could not bind port 80 ({e!r}) - skipped')
-        return
+        SRV['log']('WEB', f'http->https redirector could not bind port {port} ({e!r}) - skipped')
+        return None
     threading.Thread(target=redirector.serve_forever, name='web-http-redirect',
                      daemon=True).start()
-    SRV['log']('WEB', 'http->https redirector listening on port 80')
+    SRV['log']('WEB', f'http->https redirector listening on port {port}')
+    return redirector
 
 def _start_httpd_thread():
     """(Re)build the httpd and start its serving thread. Any previous instance must already be

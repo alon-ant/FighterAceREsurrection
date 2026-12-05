@@ -353,7 +353,7 @@ for _stream in (sys.stdout, sys.stderr):
 # what a session log is read against when reconstructing which code served a run - so it must never
 # drift from the docstring again. v286 shipped with the banner still hardcoded to 'v285', which made
 # a live log claim the wrong build and sent a diagnosis down the wrong path. Bump VERSION only.
-VERSION = 'v968f11m'
+VERSION = 'v968f11o'
 
 HOST = "0.0.0.0"; PORT = 38999
 FA_EPOCH = 0x7C558180; STATUS_INDEX = 0x1FF
@@ -9247,6 +9247,14 @@ def console_handler():
                                f'it exits: "N elements remains"). Takes effect at the next arena-list request of each pilot. `gdprime on|off`')
             elif cmd == 'ordn':                                                         # v968f11l: ordnance release log
                 ordn_console((parts[1].split() if len(parts) > 1 else []), _src)
+            elif cmd == 'roomnotify':                                                   # v968f11o: what the lobby hears of a new arena
+                global ROOM_CREATE_NOTIFY
+                _a = (parts[1].split() if len(parts) > 1 else [])
+                if _a and _a[0].lower() in ('list', 'echo', 'off'):
+                    ROOM_CREATE_NOTIFY = _a[0].lower()
+                log('CONSOLE', f'roomnotify = {ROOM_CREATE_NOTIFY}: when an arena is created, the pilots in the lobby get - list: the arena list (0xd2); '
+                               f'echo: the creator\'s 0xdc as before (starts a once-a-second msg-67 poll on each of them until they enter an arena); '
+                               f'off: nothing. Pilots inside an arena are never told. `roomnotify list|echo|off`')
             elif cmd == 'killscore':                                                    # v968f11k: stat block behind the kill entry
                 global KILL_SCORE_BEHIND_ENTRY, GK36_FIGHTER_TOTAL
                 _a = (parts[1].split() if len(parts) > 1 else [])
@@ -23551,7 +23559,7 @@ def water_console(args):
             xy = tc_scene_xy(terrain, int(tok))
             if xy is None:
                 return None
-            anc = sea_port_anchor(terrain, int(tok)) if scene_type_for(terrain, int(tok)) and 'port' in str(scene_type_for(terrain, int(tok))).lower() else None
+            anc = sea_port_anchor(terrain, int(tok)) if class_is_port(scene_class_for(terrain, int(tok))) else None
             return (float(anc[0]), float(anc[1])) if anc else (float(xy[0]), float(xy[1]))
         except (ValueError, TypeError):
             return None
@@ -25846,7 +25854,7 @@ def tc_nearest_tank_factory(room_id, terrain, camp, tx, ty, n_want=0, all_candid
     for sidx, c in table.items():
         if c != camp:
             continue
-        tn = (scene_type_for(terrain, sidx) or '').lower()
+        tn = (scene_class_for(terrain, sidx) or '').lower()   # v968f11n: also on the maps outside fa_scenes.json
         if 'tank' not in tn:
             continue
         sxy = tc_scene_xy(terrain, sidx)
@@ -28025,9 +28033,9 @@ def spawn_supply_train(rid, camp, road_idx, reason='', start='rear'):
     # v623f5: start at the producer station (factory / rail yard / port) nearest the camp's rear
     # Bomber Airfield(s) - the back-area depot - rather than the lowest node number
     rear = [tc_scene_xy(terrain, s) for s, c in (SCENE_CAMP_BY_TERRAIN.get(terrain) or {}).items()
-            if c == camp and 'bomber' in (scene_type_for(terrain, s) or '').lower()]
+            if c == camp and 'bomber' in (scene_class_for(terrain, s) or '').lower()]
     front = [tc_scene_xy(terrain, s) for s, c in (SCENE_CAMP_BY_TERRAIN.get(terrain) or {}).items()
-             if c == camp and 'front' in (scene_type_for(terrain, s) or '').lower()]
+             if c == camp and 'front' in (scene_class_for(terrain, s) or '').lower()]
     rear = [r for r in rear if r]; front = [f for f in front if f]
     def _dist_to(sidx, pts):
         xy = tc_scene_xy(terrain, sidx)
@@ -28035,8 +28043,8 @@ def spawn_supply_train(rid, camp, road_idx, reason='', start='rear'):
             return 0.0
         return min(math.hypot(xy[0] - r[0], xy[1] - r[1]) for r in pts)
     def _is_depot(sidx):
-        t = (scene_type_for(terrain, sidx) or '').lower()
-        return any(k in t for k in ('factory', 'rail', 'port', 'depot'))
+        t = (scene_class_for(terrain, sidx) or '').lower()
+        return any(k in t for k in ('factory', 'rail', 'depot')) or class_is_port(t)
     if start == 'front' and front:
         ni, sidx = min(stations, key=lambda st: _dist_to(st[1], front))
     elif start == 'mid' and rear and front:
@@ -36844,9 +36852,50 @@ def send_all_room_echoes(sess):
         tag = ' [OWN]' if db_id == own_id else ''
         send_room_echo(sess, db_id, label=f'<- room echo db_id={db_id} creator="{creator}"{tag}')
 
+# v968f11o [A NEW ARENA MADE EVERY PILOT IN THE LOBBY PING ONCE A SECOND] (Alon 12-05 19:25 'a flood of protowatch' on the
+# live console: '_Skyyr_ out-msg 67 (0x43) len=5', one a second). Msg 220 (0xdc) is the answer to the pilot who CREATED a
+# game; its handler readies the client for entering that game and starts the once-a-second msg-67 poll that only a join
+# answer (201) ends (v968f9u, where it was stopped for pilots inside an arena). It still went to everyone in the LOBBY: on
+# 12-05 arenas 242 (16:08:56) and 243 (16:18:40) were announced to the two pilots sitting there; one entered an arena an hour
+# later, the other stayed and kept polling. Each poll is a reliable packet to acknowledge and five DEBUG lines (RX/RAW,
+# POST-AUTH x 2, RX/REL/PL, PROTOWATCH); from the lobby it gets no answer ('no room, not responding'). ROOM_CREATE_NOTIFY:
+#   'list'  (default) the pilots in the lobby get the arena list (0xd2), the message their own Arenas page asks for - the new
+#           arena is in it, nothing is started on their side. Client FUN_004efda0 (msg 210): the list is parsed and handed to
+#           whoever subscribed at 0xbfe95c - the Arenas page while it is open; with no page open it is parsed and dropped. The
+#           server already pushes a list nobody asked for in the leave-watch (v968f7r). The permanent arenas were never
+#           announced with a 0xdc and are entered every day, so nothing a joiner needs comes from it.
+#   'echo'  the 0xdc as before (v968f9u)        'off'  nothing: they see the arena the next time their Arenas page asks
+# Not told in any mode: a pilot who is in an arena (flying or in its hangar), a session still at the login.
+# Console: `roomnotify list|echo|off`.
+ROOM_CREATE_NOTIFY = 'list'
+
 def broadcast_room_creation(db_id, exclude_sess=None):
-    """Send the 0xdc echo for a newly-created room to every other authenticated
-    session, so their arena lists show the new room."""
+    """A room was created: let the other pilots in the lobby know (see ROOM_CREATE_NOTIFY)."""
+    if ROOM_CREATE_NOTIFY != 'echo':
+        n = 0; skipped = []
+        if ROOM_CREATE_NOTIFY == 'list':
+            try:
+                rooms = db_get_open_rooms()
+            except Exception:
+                rooms = None
+            for sess in (get_all_sessions() if rooms is not None else []):
+                if sess is exclude_sess or getattr(sess, 'closing', False):
+                    continue
+                if getattr(sess, 'current_room', None) is not None:
+                    skipped.append(getattr(sess, 'current_pilot', None) or '?')   # in an arena (flying or in its hangar): no Arenas page there
+                    continue
+                if not getattr(sess, 'current_pilot', None) or not getattr(sess, 'auth_done', True):
+                    continue                                   # still at the login / pilot choice: asks for the list itself
+                try:                                           # on the send pool, as the answers to a pilot's own request: nobody waits for a slow link
+                    _submit_send(send_arenalist_with_gamedefs, sess, rooms, f'<- ArenaList 0xd2 (new arena {db_id})')
+                    n += 1
+                except Exception:
+                    logx('ROOM-ECHO', f'arena list push to {getattr(sess, "current_pilot", "?")} failed')
+        log('ROOM-ECHO', f'new room db_id={db_id}: ' + (f'arena list (0xd2) pushed to {n} pilot(s) in the lobby' if ROOM_CREATE_NOTIFY == 'list'
+                                                         else 'nobody told (roomnotify off)')
+                         + (f'; not sent to {len(skipped)} pilot(s) in an arena: {skipped}' if skipped else '')
+                         + ' - no 0xdc (it starts the once-a-second msg-67 poll)')
+        return
     pkt = build_room_echo_pkt(db_id)
     if pkt is None:
         log('ROOM-ECHO', f'broadcast skipped (no pkt) db_id={db_id}')
@@ -39347,17 +39396,59 @@ def trn_scene_damage_frac(room, scene):
 # miss. But every plane update carries the plane's ordnance word: FUN_004c8930 hands the dword at +0x22 of the update
 # (position at +0, so pl[43:47] here; update 79 B, 81 / 83 with gunner bytes) to FUN_004adc80, which compares it with the
 # ordnance the plane still carries and, when the new word is SMALLER, makes the dropped bomb / rocket / torpedo on the peers.
-# One bit per loaded store; a release clears bits. Log only - nothing is sent, nothing is changed:
-#   ORDN  <pilot> (<plane>): released store bit(s) [..] at <grid>, <alt> above sea level, N s after spawn
-#   ORDN  <pilot>: 20 s after the release of hh:mm:ss ..: <what he reported in that time> | NOTHING reported
-# A word that changes more than ORDN_MAX_PER_LIFE times in a life is not an ordnance word (wrong offset): that life goes
-# quiet, and after three such lives the log switches itself off. `ordn`, `ordn on|off`, `ordn offset <n>`, `ordn wait <s>`.
+# Log only - nothing is sent, nothing is changed.
+# v968f11n (Taurus 12-05 15:48 'bomb did not explode' - the first report with this log running): the word is not one bit per
+# store, it is COUNTERS (FUN_004adc80): byte 0 = bombs on the centre racks; byte 1 = centre rockets (low 4 bits), torpedoes /
+# other stores (bits 4-6), one special store (bit 7); bytes 2 and 3 = the two wing groups, each rockets (low 4 bits), bombs
+# (or torpedoes, bits 4-6), special (bit 7). The v968f11l lines read a counter going 4 -> 3 as 'bit 18 released, bits 16, 17
+# back on board (re-arm)' - one rocket fired. The lines now say what left the plane:
+#   ORDN  <pilot> (<plane>): released 1 bomb (wing 1) - word .. at <grid>, <alt> above sea level, about 150 m/s, sinking 60 m/s
+#         -> the client arms this bomb 1.2 s after release, N s after spawn
+#   ORDN  <pilot>: 45 s after the release of hh:mm:ss (1 bomb (wing 1)): +8.6 s damage on ground objects (msg 31); +9.6 s crater
+#         (msg 52)          | NOTHING reported by his client
+# ARMING (client, body init at 0x4ff3a7 / fuse test FUN_004ff9b0): a bomb is live only after
+#   4.5 s - speed/100 - 3 x sink/100 (the sink term only while descending), never less than 0.2 s
+# of fall; one that touches the ground or a building sooner is removed without explosion, damage or crater - the client's own
+# 'dud' (level at 100 m/s: 3.5 s = 60 m of height; level at 130 m/s: 3.2 s = 50 m; a 60 m/s dive at 150 m/s: 1.2 s).
+# Speed and sink are worked out here from the plane's own frames of the last second, so they are 'about'.
+# ORDN_WAIT_S 20 -> 45: a bomb from 3,000 m falls 27 s. A word that changes more than ORDN_MAX_PER_LIFE times in a life is not
+# an ordnance word (wrong offset): that life goes quiet, and after three such lives the log switches itself off.
+# `ordn`, `ordn on|off`, `ordn offset <n>`, `ordn wait <s>`.
 ORDN_LOG = True
 ORDN_OFFSET = 43            # index into the msg-7 frame as relay_telemetry sees it: 4 head + [7][tick u16][onum u16] + 0x22
-ORDN_WAIT_S = 20.0          # how long after a release the pilot's own reports are collected before the outcome line
+ORDN_WAIT_S = 45.0          # how long after a release the pilot's own reports are collected before the outcome line
 ORDN_MAX_PER_LIFE = 40
+ORDN_ARM_BASE_S = 4.5       # the client's arming rule (see above)
+ORDN_ARM_MIN_S  = 0.2
 _ORDN_NOISY = [0]
 _ORDN_KIND = {31: 'damage on ground objects (msg 31)', 51: 'hit on a tank / lorry / train (msg 51)', 52: 'crater (msg 52)', 75: 'hit on a ship (msg 75)'}
+
+def ordn_fields(w):
+    """The counters of an ordnance word, as [(key, count, singular, plural, where)]."""
+    b0, b1, b2, b3 = w & 0xff, (w >> 8) & 0xff, (w >> 16) & 0xff, (w >> 24) & 0xff
+    out = [('c_bomb', b0, 'bomb', 'bombs', 'centre'), ('c_rocket', b1 & 0x0f, 'rocket', 'rockets', 'centre'),
+           ('c_other', (b1 >> 4) & 7, 'torpedo / other store', 'torpedoes / other stores', 'centre'),
+           ('c_special', (b1 >> 7) & 1, 'special store', 'special stores', 'centre')]
+    for n, b in ((1, b2), (2, b3)):
+        out += [(f'w{n}_bomb', (b >> 4) & 7, 'bomb', 'bombs', f'wing {n}'), (f'w{n}_rocket', b & 0x0f, 'rocket', 'rockets', f'wing {n}'),
+                (f'w{n}_special', (b >> 7) & 1, 'special store', 'special stores', f'wing {n}')]
+    return out
+
+def ordn_delta(old, new):
+    """(released text, re-armed text, a bomb among the released) between two ordnance words."""
+    gone = []; back = []; bomb = False
+    for (k, a, one, many, where), (_k, c, _o, _m, _w) in zip(ordn_fields(old), ordn_fields(new)):
+        if c < a:
+            gone.append(f'{a - c} {one if a - c == 1 else many} ({where})')
+            if k.endswith('_bomb') or k == 'c_other':
+                bomb = True
+        elif c > a:
+            back.append(f'{c - a} {one if c - a == 1 else many} ({where})')
+    return ', '.join(gone), ', '.join(back), bomb
+
+def ordn_arming_s(speed, sink):
+    """The client's arming time for a bomb released at this speed / sink rate (m/s, sink > 0 = descending)."""
+    return max(ORDN_ARM_MIN_S, ORDN_ARM_BASE_S - 0.01 * float(speed) - (0.03 * float(sink) if sink > 0 else 0.0))
 
 def ordn_report(s, kind):
     """One of the pilot's own explosion / hit reports has arrived (31, 51, 52, 75) - remembered for the outcome line."""
@@ -39373,18 +39464,33 @@ def ordn_report(s, kind):
 def _ordn_outcomes(s, st, now, final=''):
     """Write the outcome line of every release that is ORDN_WAIT_S old (all of them when the life has ended)."""
     keep = []
-    for (t, bits) in st['pend']:
+    for (t, what_left) in st['pend']:
         if not final and now - t < ORDN_WAIT_S:
-            keep.append((t, bits)); continue
-        cnt = {}
-        for (tt, k) in s.__dict__.get('_ordn_rep', ()):
-            if t - 0.5 <= tt <= t + ORDN_WAIT_S:
-                cnt[k] = cnt.get(k, 0) + 1
-        what = ', '.join(f'{n} x {_ORDN_KIND.get(k, "msg %d" % k)}' for k, n in sorted(cnt.items()))
+            keep.append((t, what_left)); continue
+        ev = sorted((tt, k) for (tt, k) in s.__dict__.get('_ordn_rep', ()) if t - 0.5 <= tt <= t + ORDN_WAIT_S)
+        what = '; '.join(f'{tt - t:+.1f} s {_ORDN_KIND.get(k, "msg %d" % k)}' for tt, k in ev[:8])
+        if len(ev) > 8:
+            what += f'; and {len(ev) - 8} more'
         span = f'{min(ORDN_WAIT_S, now - t):.0f} s after' if not final else f'{final} {now - t:.0f} s after'
-        log('ORDN', f'{s.current_pilot}: {span} the release of {time.strftime("%H:%M:%S", time.gmtime(t))} (store bit(s) {bits}): '
+        log('ORDN', f'{s.current_pilot}: {span} the release of {time.strftime("%H:%M:%S", time.gmtime(t))} ({what_left}): '
                     + (what if what else 'NOTHING reported by his client - no damage (31 / 51 / 75), no crater (52)'))
     st['pend'] = keep
+
+def _ordn_motion(hist, now):
+    """(speed, sink) in m/s from the plane's own frames of the last second, or None."""
+    try:
+        cur = hist[-1]
+        old = None
+        for h in hist[:-1]:
+            if 0.35 <= cur[0] - h[0] <= 1.6:
+                old = h; break                      # the oldest frame in the window
+        if old is None:
+            return None
+        dt = cur[0] - old[0]
+        dx, dy, dz = cur[1] - old[1], cur[2] - old[2], cur[3] - old[3]
+        return math.sqrt(dx * dx + dy * dy + dz * dz) / dt, -dz / dt
+    except Exception:
+        return None
 
 def ordn_frame(s, pl, x, y, z):
     """Called for every frame of the pilot's OWN plane (relay_telemetry): watch the ordnance word."""
@@ -39398,9 +39504,14 @@ def ordn_frame(s, pl, x, y, z):
     if st is None or st['obj'] != obj:
         if st is not None and st['pend']:
             _ordn_outcomes(s, st, now, final='the plane was gone')
-        s.__dict__['_ordn'] = {'obj': obj, 'w': w, 't0': now, 'n': 0, 'pend': [], 'quiet': False}
+        s.__dict__['_ordn'] = {'obj': obj, 'w': w, 't0': now, 'n': 0, 'pend': [], 'quiet': False, 'hist': [(now, x, y, z)]}
         s.__dict__['_ordn_rep'] = []
         return
+    _h = st.setdefault('hist', [])
+    _h.append((now, x, y, z))
+    if len(_h) > 24 or now - _h[0][0] > 1.6:
+        while len(_h) > 2 and (len(_h) > 24 or now - _h[0][0] > 1.6):
+            del _h[0]
     if st['pend']:
         _ordn_outcomes(s, st, now)
     if w == st['w'] or st['quiet']:
@@ -39416,8 +39527,10 @@ def ordn_frame(s, pl, x, y, z):
             log('ORDN', f'ordnance release log switched OFF by itself: three lives with a constantly changing word at offset {ORDN_OFFSET}. '
                         f'`ordn offset <n>` then `ordn on`.')
         return
-    gone = [i for i in range(32) if (old >> i) & 1 and not (w >> i) & 1]
-    back = [i for i in range(32) if (w >> i) & 1 and not (old >> i) & 1]
+    gone, back, bomb = ordn_delta(old, w)
+    if not gone and old == 0 and st['n'] == 1 and now - st['t0'] < 20.0:
+        st['n'] = 0                                # the loadout arriving after the spawn (0 -> full): not a re-arm, no line
+        return
     try:
         _pn = PLANE_ROSTER[int(getattr(s, 'plane_type', -1))]
     except Exception:
@@ -39428,10 +39541,19 @@ def ordn_frame(s, pl, x, y, z):
         _where = '?'
     _first = (st['n'] == 1)
     _pw = s.__dict__.get('_payload24')
+    _mv = _ordn_motion(_h, now) if gone else None
+    _fly = ''
+    if _mv is not None:
+        _sp, _sink = _mv
+        _fly = (f', about {_sp:.0f} m/s ({_sp * 3.6:.0f} km/h), '
+                + (f'sinking {_sink:.0f} m/s' if _sink >= 1.0 else f'climbing {-_sink:.0f} m/s' if _sink <= -1.0 else 'level'))
+        if bomb:
+            _fly += f' -> the client arms this bomb {ordn_arming_s(_sp, _sink):.1f} s after release (a dud if it touches anything sooner)'
     log('ORDN', f'{s.current_pilot} ({_pn}): '
-                + (f'released store bit(s) {gone}' if gone else '')
-                + (f'{", " if gone else ""}store bit(s) {back} back on board (re-arm)' if back else '')
-                + f' - ordnance word 0x{old:08x} -> 0x{w:08x} at {_where}, {z:.0f} m / {z * 3.28084:.0f} ft above sea level, '
+                + (f'released {gone}' if gone else '')
+                + (f'{", " if gone else ""}back on board (re-arm): {back}' if back else '')
+                + ('' if (gone or back) else 'ordnance word changed')
+                + f' - word 0x{old:08x} -> 0x{w:08x} at {_where}, {z:.0f} m / {z * 3.28084:.0f} ft above sea level{_fly}, '
                   f'{now - st["t0"]:.0f} s after spawn'
                 + (f' [pylon words of the spawn {bytes(_pw).hex()}]' if (_first and _pw) else ''))
     if gone:
@@ -39456,8 +39578,9 @@ def ordn_console(args, src='console'):
     except Exception:
         pass
     log('CONSOLE', f'ordn = {"on" if ORDN_LOG else "off"}: log only - a line when the plane of a pilot drops a bomb, rocket or torpedo (the ordnance word of his own '
-                   f'plane updates, frame offset {ORDN_OFFSET}), and {ORDN_WAIT_S:.0f} s later a line with what his client reported in that time '
-                   f'(damage, crater) or that it reported nothing. Tag ORDN. `ordn on|off`, `ordn offset <9..84>`, `ordn wait <seconds>`')
+                   f'plane updates, frame offset {ORDN_OFFSET}) with height, speed, sink rate and the time the client needs to arm that bomb, and '
+                   f'{ORDN_WAIT_S:.0f} s later a line with what his client reported in that time and when (damage, crater) or that it reported nothing. '
+                   f'Tag ORDN. `ordn on|off`, `ordn offset <9..84>`, `ordn wait <seconds>`')
 
 def _handle_ground_damage_31(s, body, via=''):
     """FA msg 31 (0x1f) - GROUND-OBJECT DAMAGE REPORT (HitToGO), client->server ONLY. The
@@ -41165,8 +41288,8 @@ PARA_WATCH_TYPES = {0x1e, 0x48, 0x49, 0x14, 0x1f, 0x28}
 # trim the set) once mapped. msg 20 (parachuter) and the high-rate flight msgs
 # (24/25/26/28/34/57) are excluded - already mapped or too chatty to be state toggles.
 PROTO_WATCH = True
-PROTO_WATCH_SUBS = {14, 31, 32, 33, 65, 67, 68, 76, 77, 84, 96, 102,
-                    125, 200, 203, 206, 210, 212, 213, 220, 222, 224, 225, 228}
+PROTO_WATCH_SUBS = {14, 31, 32, 33, 65, 68, 76, 77, 84, 96, 102,       # v968f11o: 67 taken out - it is mapped (the game-connect
+                    125, 200, 203, 206, 210, 212, 213, 220, 222, 224, 225, 228}   # poll, one a second) and was the flood
 
 def _ingame_msg_instrument(s, sub, pl):
     """v258: while a bail is in progress (parachuter alive), dump the FULL bytes of any watched
@@ -41501,6 +41624,145 @@ def scene_type_for(terrain, scene_id):
     """Scene TYPE string ('Front Line Airfield', 'FAB', ...) for a terrain+scene id, else None."""
     return _SCENES['terrains'].get(str(_tbase(terrain)), {}).get(str(scene_id))
 
+# v968f11n [A MAP OUTSIDE fa_scenes.json HAD NO SCENE TYPES - NO UNITS, NO TANKS, SMALL AIRFIELD STORES]
+# (Alon 12-05 18:59, Taurus on 'TC Classic III' / Classic II: Aircraft / Tank / Ship units 0 for every country, every trigger
+# answered 'out of range of any tanks units' with tank factories 12-25 km away, 'resources seem to run out everywhere after an
+# hour or so', 'most GB fields are out of ammo'.)
+# Every rule that asks WHAT a scene is - does it build aircraft, tanks, ships; is it an airfield (10x storage, v757f5); is it a
+# tank factory a trigger can call on; the camp's bomber / front base for the trains - reads the scene's type NAME from
+# fa_scenes.json. That file was typed by hand for 14 terrains (2, 3, 4, 6, 8, 10, 14, 16, 17, 22, 23, 29, 30, 45). v968f11j
+# brought the tables of ALL the game's terrains (scenes, objects, stores, producers, rails), but not this name list: on
+# Classic II (38), Classic III (50/51), Terra Nova, Korea, ... scene_type_for() answers None for every scene, so no scene
+# builds or holds a unit, no scene counts as a tank factory, and an airfield keeps its bare table storage (16 t of ammo -
+# three bomber loads) instead of ten times that.
+# Names cannot carry these rules on the other maps anyway ('Walsh Air Base', 'Fighter Field', 'Henderson Field', 'Alexandria').
+# scene_class_for() therefore answers, for a terrain that is NOT in fa_scenes.json, from the terrain's own tables:
+#   AIRFIELD      the scene holds a runway object - an object class with destroy_mode 3 (value -1: 'Airfield', 'Bomber
+#                 Airfield', 'Long Strip', 'Third Strip', 'Runway', 'Grass Airfield', ...). On the ten hand-typed terrains
+#                 whose names are in order this picks exactly the scenes named '...Airfield' (2, 3, 4, 6, 8, 10, 14, 17, 29, 45).
+#                 'Bomber Airfield' when the scene's own name or its runway class says bomber, 'Front Airfield' when the
+#                 name says front.
+#   TANK FACTORY  the scene's profile has a tank unit producer (the client's own UNIT_PRODUCER table) - without a profile
+#                 file, an object class named 'Tank Factory'
+#   PORT          the profile has a ship unit producer
+#   FACTORY       it produces a resource (a depot for the trains) and is none of the above
+#   'Scene'       anything else (radar, village, AA site)
+# The answer is a string made of those words only, so the keyword rules below read it as they read a hand-typed name - and a
+# 'Support Factory' of such a map is no longer mistaken for a port (the word 'port' sits inside 'Support').
+# A terrain that IS in fa_scenes.json kept its hand-typed names in v968f11n; since v968f11o the tables answer there too (below).
+_SCENE_CLASS_CACHE = {}        # (base terrain, scene) -> class string / None
+_TRN_STRIPS = {}               # base terrain -> {scene: [runway class names]}
+
+def _trn_strips(terrain):
+    t = _tbase(terrain)
+    m = _TRN_STRIPS.get(t)
+    if m is None:
+        m = {}
+        tt = trn_tables(t) or {}
+        cls = {int(c['i']): str(c.get('name') or '') for c in (tt.get('got') or []) if c.get('destroy_mode') == 3}
+        if cls:
+            for o in (tt.get('goi') or []):
+                sc = o.get('scene')
+                if sc is not None and int(sc) >= 0 and int(o.get('type', -1)) in cls:
+                    m.setdefault(int(sc), []).append(cls[int(o['type'])])
+        _TRN_STRIPS[t] = m
+    return m
+
+def _scene_class_from_tables(terrain, sidx):
+    tt = trn_tables(terrain) or {}
+    g = tt.get('gsi') or []
+    if not (0 <= int(sidx) < len(g)):
+        return None
+    low = str(g[int(sidx)].get('type_name') or '').strip().lower()
+    strips = _trn_strips(terrain).get(int(sidx)) or []
+    data = scene_profiles_for(terrain)
+    sc = ((data or {}).get('scenes') or {}).get(str(int(sidx))) or {}
+    units = {str(u.get('unit') or '').lower() for u in (sc.get('unit_producers') or [])}
+    if not data:                                   # no profile file for the terrain: the buildings themselves
+        names = {str(e.get('name') or '').strip().lower() for e in ((tt.get('scene_objects') or {}).get(str(int(sidx))) or [])}
+        if 'tank factory' in names:
+            units.add('tank')
+    words = []
+    if strips:
+        sn = ' '.join(strips).lower()
+        words.append('Bomber Airfield' if ('bomber' in low or 'bomber' in sn) else 'Front Airfield' if 'front' in low else 'Airfield')
+    if 'tank' in units:
+        words.append('Tank Factory')
+    if 'ship' in units:
+        words.append('Port')
+    if not any('Factory' in w for w in words):
+        try:
+            if any(int(v or 0) > 0 for v in (sc.get('rates') or {}).values()):
+                words.append('Factory')
+        except (TypeError, ValueError):
+            pass
+    return ' + '.join(words) if words else 'Scene'
+
+# v968f11o [THE TABLES DECIDE ON EVERY MAP] (Alon 12-05 19:25: 'take care of that' - a Support Factory read as a port;
+# 'investigate' - the hand list against the runways on terrains 22, 23, 30).
+#   - 'port' in 'support factory' is True: on every hand-typed map a Sup-PORT Factory was seeded with 10 ship units, listed as
+#     a ship builder and given a port's link circle.
+#   - fa_scenes.json for terrain 22 (Two Islands II, 54 scenes of place names) is the 28-scene list of Two Islands (3), and for
+#     23 (Western Desert II, 85 scenes) the 72-scene list of Western Desert (17): the names sit on other scenes altogether (22:
+#     4 scenes called airfields against 50 with a runway; 23: 'Front Line Airfield' on the Pyramids, Cairo, Tobruk ...).
+#     Terrain 30 is in order - its ten 'FAB' scenes are airfields that the keyword 'airfield' does not see.
+#   - smaller ones: 4 (scene 16 missing), 14 (two tank factories typed 'Tank'), 16 (scene 35, a Grass Airfield, typed Tank
+#     Factory), 8 / 17 / 29 / 30 / 45 (scenes that also produce or build, which a name cannot say).
+# Asked scene by scene, the hand names (with 'port' read as a word) and the tables give the SAME answers to every keyword
+# rule on Mediterrain (2), Two Islands (3), the Channel (6) and Guadalcanal (10) - the tables are the same thing, without the
+# typing. So scene_class_for() now asks the tables on every terrain that has them and keeps fa_scenes.json for a terrain
+# without tables. SCENE_CLASS_FROM_TABLES = False is v968f11n (hand names where they exist).
+SCENE_CLASS_FROM_TABLES = True
+
+def class_is_port(t):
+    """'port' as a WORD of a scene class / type name - not the letters inside 'Support Factory' or 'Airport'."""
+    return _re.search(r'(?<![a-z])port(?![a-z])', str(t or '').lower()) is not None
+
+def _class_answers(t):
+    t = str(t or '').lower()
+    return ('airfield' in t, 'tank factory' in t or 'metal factory' in t, 'tank' in t, class_is_port(t), 'bomber' in t, 'front' in t,
+            any(k in t for k in ('factory', 'rail', 'depot')) or class_is_port(t))
+
+def scene_class_for(terrain, scene_id):
+    """What a scene IS, as the keyword rules read it ('airfield', 'bomber', 'front', 'tank factory', 'port', 'factory').
+    From the terrain's own tables (see _scene_class_from_tables); a terrain without tables - or with
+    SCENE_CLASS_FROM_TABLES off, a terrain listed in fa_scenes.json - answers with its hand-typed type name."""
+    t = _tbase(terrain)
+    listed = str(t) in _SCENES['terrains']
+    if listed and not SCENE_CLASS_FROM_TABLES:
+        return scene_type_for(terrain, scene_id)
+    try:
+        key = (t, int(scene_id))
+    except (TypeError, ValueError):
+        return scene_type_for(terrain, scene_id)
+    if key in _SCENE_CLASS_CACHE:
+        c = _SCENE_CLASS_CACHE[key]
+        return c if c is not None else scene_type_for(terrain, scene_id)
+    c = None
+    try:
+        c = _scene_class_from_tables(terrain, int(scene_id))
+    except Exception:
+        logx('SUPPLY', f'scene class for terrain {t} scene {scene_id} not worked out')
+    if c is not None or trn_tables(t) is None:
+        _SCENE_CLASS_CACHE[key] = c
+    if c is not None and not _SCENE_CLASS_CACHE.get(('said', t)):
+        _SCENE_CLASS_CACHE[('said', t)] = True
+        try:
+            n = len((trn_tables(t) or {}).get('gsi') or [])
+            cnt = {}; differ = 0
+            for i in range(n):
+                k = _scene_class_from_tables(terrain, i) or '?'
+                cnt[k] = cnt.get(k, 0) + 1
+                if listed and _class_answers(k) != _class_answers(scene_type_for(terrain, i)):
+                    differ += 1
+            log('SUPPLY', f'terrain {t}: scene classes from the terrain tables: '
+                          + ', '.join(f'{v} x {k}' for k, v in sorted(cnt.items(), key=lambda kv: (-kv[1], kv[0])))
+                          + (f' - fa_scenes.json answers differently on {differ} of {n} scenes' if listed and differ
+                             else ' - same answers as fa_scenes.json' if listed else ' - not in fa_scenes.json'))
+        except Exception:
+            logx('SUPPLY', f'terrain {t}: scene class summary failed')
+    return c if c is not None else scene_type_for(terrain, scene_id)
+
 SUPPLY_CAP_MULT = 3.0   # v612f5/v617f5: multiplier on every profile's storage caps (user: bases drain too fast;
                         # 1.0 = the wiki-derived volumes). Applied where caps are read.
 # v655f5 [PER-SCENE PROFILES FROM THE CLIENT'S TABLES]: fa_scene_profiles_trnNN.json (built by
@@ -41544,7 +41806,7 @@ def scene_profile_per_scene(terrain, scene_id):
         # the only source of a pilot's fuel/ammo (v753), one heavy bomber emptied a front airfield
         # (online 09-18 14:45: a Lancaster's arm took the last 1,583 kg of fuel at 68,AX). Bomber
         # airfields and the production scenes keep their table values.
-        _st = (scene_type_for(terrain, scene_id) or '').lower()
+        _st = (scene_class_for(terrain, scene_id) or '').lower()   # v968f11n
         _mult = 1.0
         for _k, _m in SCENE_CAP_MULT_BY_TYPE.items():
             if _k in _st:
@@ -41749,7 +42011,7 @@ def camp_supply_take(room_id, terrain, camp, ammo_kg, fuel_kg, prefer_xy=None):
     if not own:
         return None
     def _is_af(sidx):
-        t = scene_type_for(terrain, sidx) or ''
+        t = scene_class_for(terrain, sidx) or ''
         return 'airfield' in t.lower()
     if prefer_xy is not None:
         def _dist(sidx):
@@ -41798,12 +42060,12 @@ def _camp_unit_types(terrain, camp):
     for sidx, c in table.items():
         if c != camp:
             continue
-        t = (scene_type_for(terrain, sidx) or '').lower()
+        t = (scene_class_for(terrain, sidx) or '').lower()
         if 'airfield' in t:
             kinds.add('aircraft')
         if 'tank factory' in t or 'metal factory' in t:
             kinds.add('tank')
-        if 'port' in t:
+        if class_is_port(t):
             kinds.add('ship')
     return kinds
 
@@ -41915,11 +42177,11 @@ def scene_units_on_destroy(room_id, obj_ids):
         sidx = info.get('scene')
         if sidx is None:
             continue
-        t = (scene_type_for(terrain, sidx) or '').lower()
+        t = (scene_class_for(terrain, sidx) or '').lower()
         kinds = []
         if 'airfield' in t: kinds.append('aircraft')
         if 'tank factory' in t or 'metal factory' in t: kinds.append('tank')
-        if 'port' in t: kinds.append('ship')
+        if class_is_port(t): kinds.append('ship')
         if not kinds:
             continue
         try:
@@ -41995,12 +42257,12 @@ LINK_DEFAULTS = {'plane_producer_link': 21, 'tank_producer_link': 6, 'ship_produ
 def scene_link_radius_m(room_id, terrain, scene_id):
     """v662f5: the link radius that applies to a scene = its own unit producer's kind (airfields ->
     plane, tank/metal factories -> tank, ports -> ship); scenes without a producer link nothing."""
-    t = (scene_type_for(terrain, scene_id) or '').lower()
+    t = (scene_class_for(terrain, scene_id) or '').lower()
     if 'airfield' in t:
         key = 'plane_producer_link'
     elif 'tank factory' in t or 'metal factory' in t:
         key = 'tank_producer_link'
-    elif 'port' in t:
+    elif class_is_port(t):
         key = 'ship_producer_link'
     else:
         return 0.0
@@ -42078,12 +42340,12 @@ def _camp_build_units(room_id, terrain, camp):
     for sidx, c in table.items():
         if c != camp:
             continue
-        t = (scene_type_for(terrain, sidx) or '').lower()
+        t = (scene_class_for(terrain, sidx) or '').lower()
         if 'airfield' in t:
             producers['aircraft'].append(sidx)
         if 'tank factory' in t or 'metal factory' in t:
             producers['tank'].append(sidx)
-        if 'port' in t:
+        if class_is_port(t):
             producers['ship'].append(sidx)
     for kind, scenes in producers.items():
         if not scenes:
@@ -42351,7 +42613,7 @@ def seed_room_economy(room_id):
         # v656f5: seed the unit stocks like the offline arena at startup (user 09-12): every
         # airfield starts with UNIT_SEED['aircraft'] aircraft units, every tank factory with
         # UNIT_SEED['tank'] tank units. Only on first touch (the stock is then live).
-        t = (scene_type_for(trn, sidx) or '').lower()
+        t = (scene_class_for(trn, sidx) or '').lower()   # v968f11n
         with _SUPPLY_UNITS_LOCK:
             if (room_id, int(sidx)) not in _SCENE_UNITS:
                 su = {'aircraft': 0, 'tank': 0, 'ship': 0}
@@ -42359,7 +42621,7 @@ def seed_room_economy(room_id):
                     su['aircraft'] = int(UNIT_SEED['aircraft'])
                 if 'tank factory' in t or 'metal factory' in t:
                     su['tank'] = int(UNIT_SEED['tank'])
-                if 'port' in t:
+                if class_is_port(t):
                     su['ship'] = int(UNIT_SEED['ship'])
                 _SCENE_UNITS[(room_id, int(sidx))] = su
     return n
