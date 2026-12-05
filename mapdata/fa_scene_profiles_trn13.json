@@ -1,0 +1,283 @@
+{
+ "terrain": 13,
+ "defs": {
+  "storage": [
+   {
+    "resource": "fuel",
+    "max": 3000
+   },
+   {
+    "resource": "fuel",
+    "max": 3000
+   },
+   {
+    "resource": "fuel",
+    "max": 3000
+   },
+   {
+    "resource": "metal",
+    "max": 2500
+   },
+   {
+    "resource": "ammo",
+    "max": 18000
+   }
+  ],
+  "producer": [
+   {
+    "resource": "ammo",
+    "max": 5000,
+    "rate_per_min": 80,
+    "f3": 2000
+   },
+   {
+    "resource": "ammo",
+    "max": 8000,
+    "rate_per_min": 400,
+    "f3": 2000
+   },
+   {
+    "resource": "fuel",
+    "max": 30000,
+    "rate_per_min": 1000,
+    "f3": 5000
+   },
+   {
+    "resource": "ammo",
+    "max": 45000,
+    "rate_per_min": 4500,
+    "f3": 5000
+   },
+   {
+    "resource": "metal",
+    "max": 5000,
+    "rate_per_min": 1000,
+    "f3": 8000
+   }
+  ],
+  "unit": [
+   {
+    "unit": "plane",
+    "resource": "metal",
+    "max": 4000,
+    "rate_per_min": 80,
+    "cost": 1000,
+    "flags": 7
+   },
+   {
+    "unit": "plane",
+    "resource": "metal",
+    "max": 4000,
+    "rate_per_min": 80,
+    "cost": 1000,
+    "flags": 7
+   },
+   {
+    "unit": "tank",
+    "resource": "metal",
+    "max": 4000,
+    "rate_per_min": 250,
+    "cost": 5000,
+    "flags": 7
+   },
+   {
+    "unit": "plane",
+    "resource": "metal",
+    "max": 6000,
+    "rate_per_min": 500,
+    "cost": 8000,
+    "flags": 7
+   },
+   {
+    "unit": "plane",
+    "resource": "metal",
+    "max": 6000,
+    "rate_per_min": 80,
+    "cost": 35000,
+    "flags": 7
+   }
+  ]
+ },
+ "scenes": {
+  "0": {
+   "name": "Front Line Airfield",
+   "camp": 4,
+   "x": -5199.5,
+   "y": -14287.01171875,
+   "caps": {
+    "metal": 0,
+    "fuel": 0,
+    "ammo": 0
+   },
+   "rates": {
+    "metal": 0,
+    "fuel": 0,
+    "ammo": 0
+   },
+   "unit_producers": [],
+   "buildings": []
+  },
+  "1": {
+   "name": "Front Line Airfield",
+   "camp": 1,
+   "x": -2579.68359375,
+   "y": 5872.6484375,
+   "caps": {
+    "metal": 0,
+    "fuel": 0,
+    "ammo": 0
+   },
+   "rates": {
+    "metal": 0,
+    "fuel": 0,
+    "ammo": 0
+   },
+   "unit_producers": [],
+   "buildings": []
+  },
+  "2": {
+   "name": "Front Line Airfield",
+   "camp": 2,
+   "x": 5261.7734375,
+   "y": 1736.328125,
+   "caps": {
+    "metal": 0,
+    "fuel": 0,
+    "ammo": 0
+   },
+   "rates": {
+    "metal": 0,
+    "fuel": 0,
+    "ammo": 0
+   },
+   "unit_producers": [],
+   "buildings": []
+  },
+  "3": {
+   "name": "Front Line Airfield",
+   "camp": 3,
+   "x": 4591.15625,
+   "y": -5472.8984375,
+   "caps": {
+    "metal": 0,
+    "fuel": 0,
+    "ammo": 0
+   },
+   "rates": {
+    "metal": 0,
+    "fuel": 0,
+    "ammo": 0
+   },
+   "unit_producers": [],
+   "buildings": []
+  },
+  "4": {
+   "name": "Front Line Airfield",
+   "camp": 4,
+   "x": -2402.953125,
+   "y": -5890.390625,
+   "caps": {
+    "metal": 0,
+    "fuel": 0,
+    "ammo": 0
+   },
+   "rates": {
+    "metal": 0,
+    "fuel": 0,
+    "ammo": 0
+   },
+   "unit_producers": [],
+   "buildings": []
+  },
+  "5": {
+   "name": "Front Line Airfield",
+   "camp": 0,
+   "x": -6327.57421875,
+   "y": -120.67578125,
+   "caps": {
+    "metal": 0,
+    "fuel": 0,
+    "ammo": 0
+   },
+   "rates": {
+    "metal": 0,
+    "fuel": 0,
+    "ammo": 0
+   },
+   "unit_producers": [],
+   "buildings": []
+  },
+  "6": {
+   "name": "Front Line Airfield",
+   "camp": 2,
+   "x": 14380.2578125,
+   "y": 9352.203125,
+   "caps": {
+    "metal": 0,
+    "fuel": 0,
+    "ammo": 0
+   },
+   "rates": {
+    "metal": 0,
+    "fuel": 0,
+    "ammo": 0
+   },
+   "unit_producers": [],
+   "buildings": []
+  },
+  "7": {
+   "name": "Front Line Airfield",
+   "camp": 3,
+   "x": 13778.984375,
+   "y": -8462.265625,
+   "caps": {
+    "metal": 0,
+    "fuel": 0,
+    "ammo": 0
+   },
+   "rates": {
+    "metal": 0,
+    "fuel": 0,
+    "ammo": 0
+   },
+   "unit_producers": [],
+   "buildings": []
+  },
+  "8": {
+   "name": "Front Line Airfield",
+   "camp": 1,
+   "x": -6027.2734375,
+   "y": 14150.7890625,
+   "caps": {
+    "metal": 0,
+    "fuel": 0,
+    "ammo": 0
+   },
+   "rates": {
+    "metal": 0,
+    "fuel": 0,
+    "ammo": 0
+   },
+   "unit_producers": [],
+   "buildings": []
+  },
+  "9": {
+   "name": "Front Line Airfield",
+   "camp": 0,
+   "x": -15661.5234375,
+   "y": 376.6328125,
+   "caps": {
+    "metal": 0,
+    "fuel": 0,
+    "ammo": 0
+   },
+   "rates": {
+    "metal": 0,
+    "fuel": 0,
+    "ammo": 0
+   },
+   "unit_producers": [],
+   "buildings": []
+  }
+ }
+}

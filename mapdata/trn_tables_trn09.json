@@ -1,0 +1,972 @@
+{
+ "terrain": 9,
+ "counts": {
+  "gst": 31,
+  "gat": 2,
+  "got": 43,
+  "gsi": 3,
+  "goi": 15
+ },
+ "gst": [
+  {
+   "i": 0,
+   "name": "Airfield",
+   "raw_tail": "4ce13944000000000000000000401c46"
+  },
+  {
+   "i": 1,
+   "name": "00 Airfield Old",
+   "raw_tail": "ce457a44000000000000000000401c46"
+  },
+  {
+   "i": 2,
+   "name": "00 Airfield Old",
+   "raw_tail": "ce457a44000000000000000000401c46"
+  },
+  {
+   "i": 3,
+   "name": "00 Airfield Old",
+   "raw_tail": "ce457a44000000000000000000401c46"
+  },
+  {
+   "i": 4,
+   "name": "00 Airfield Old",
+   "raw_tail": "ce457a44000000000000000000401c46"
+  },
+  {
+   "i": 5,
+   "name": "Planes Factory",
+   "raw_tail": "8a51564303000000ffffffff00401c46"
+  },
+  {
+   "i": 6,
+   "name": "Tank Factory",
+   "raw_tail": "1cc46a4303000000ffffffff00401c46"
+  },
+  {
+   "i": 7,
+   "name": "Village",
+   "raw_tail": "e21c124302000000ffffffff00401c46"
+  },
+  {
+   "i": 8,
+   "name": "Village",
+   "raw_tail": "28f5f64202000000ffffffff00401c46"
+  },
+  {
+   "i": 9,
+   "name": "Planes Factory",
+   "raw_tail": "847b574303000000ffffffff00401c46"
+  },
+  {
+   "i": 10,
+   "name": "Tank Factory",
+   "raw_tail": "c54f684303000000ffffffff00401c46"
+  },
+  {
+   "i": 11,
+   "name": "Bomber Airfield ",
+   "raw_tail": "2939a844010000000000000000401c46"
+  },
+  {
+   "i": 12,
+   "name": "00 Bomber Airfield Old",
+   "raw_tail": "9e14bc44010000000000000000401c46"
+  },
+  {
+   "i": 13,
+   "name": "00 Bomber Airfield Old",
+   "raw_tail": "1113bc44010000000000000000401c46"
+  },
+  {
+   "i": 14,
+   "name": "00 Bomber Airfield Old",
+   "raw_tail": "0865bc44010000000000000000401c46"
+  },
+  {
+   "i": 15,
+   "name": "00 Bomber Airfield Old",
+   "raw_tail": "360ebc44010000000000000000401c46"
+  },
+  {
+   "i": 16,
+   "name": "Front Line Airfield",
+   "raw_tail": "350d0b44000000000000000000401c46"
+  },
+  {
+   "i": 17,
+   "name": "Front Line Airfield",
+   "raw_tail": "350d0b44000000000000000000401c46"
+  },
+  {
+   "i": 18,
+   "name": "Airfield",
+   "raw_tail": "4ce13944000000000000000000401c46"
+  },
+  {
+   "i": 19,
+   "name": "Bomber Airfield",
+   "raw_tail": "e714a844010000000000000000401c46"
+  },
+  {
+   "i": 20,
+   "name": "Front Line Airfield",
+   "raw_tail": "350d0b44000000000000000000401c46"
+  },
+  {
+   "i": 21,
+   "name": "Front Line Airfield",
+   "raw_tail": "350d0b44000000000000000000401c46"
+  },
+  {
+   "i": 22,
+   "name": "Front Line Airfield",
+   "raw_tail": "350d0b44000000000000000000401c46"
+  },
+  {
+   "i": 23,
+   "name": "Airfield",
+   "raw_tail": "4ce13944000000000000000000401c46"
+  },
+  {
+   "i": 24,
+   "name": "Airfield",
+   "raw_tail": "4ce13944000000000000000000401c46"
+  },
+  {
+   "i": 25,
+   "name": "Airfield",
+   "raw_tail": "4ce13944000000000000000000401c46"
+  },
+  {
+   "i": 26,
+   "name": "Bomber Airfield",
+   "raw_tail": "2939a844010000000000000000401c46"
+  },
+  {
+   "i": 27,
+   "name": "Bomber Airfield ",
+   "raw_tail": "2939a844010000000000000000401c46"
+  },
+  {
+   "i": 28,
+   "name": "Bomber Airfield ",
+   "raw_tail": "2939a844010000000000000000401c46"
+  },
+  {
+   "i": 29,
+   "name": "Railyard",
+   "raw_tail": "a52e8e4304000000ffffffff00401c46"
+  },
+  {
+   "i": 30,
+   "name": "Substation",
+   "raw_tail": "b48b834204000000ffffffff00401c46"
+  }
+ ],
+ "got": [
+  {
+   "i": 0,
+   "name": "Hangar",
+   "value": 150,
+   "life": 2000,
+   "repair": 200,
+   "radius": 0,
+   "category": 0,
+   "prod_num": 2000,
+   "prod_kind": 2,
+   "prod_index": 0,
+   "destroy_mode": 0
+  },
+  {
+   "i": 1,
+   "name": "Hangar",
+   "value": 150,
+   "life": 2000,
+   "repair": 200,
+   "radius": 0,
+   "category": 0,
+   "prod_num": 2001,
+   "prod_kind": 2,
+   "prod_index": 1,
+   "destroy_mode": 0
+  },
+  {
+   "i": 2,
+   "name": "Hardened Ammo Bunker",
+   "value": 500,
+   "life": 1000,
+   "repair": 100,
+   "radius": 0,
+   "category": 0,
+   "prod_num": 1000,
+   "prod_kind": 1,
+   "prod_index": 0,
+   "destroy_mode": 0
+  },
+  {
+   "i": 3,
+   "name": "Flak battery",
+   "value": 100,
+   "life": 600,
+   "repair": 60,
+   "radius": 0,
+   "category": 3,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 4,
+   "name": "Flak battery",
+   "value": 100,
+   "life": 600,
+   "repair": 60,
+   "radius": 0,
+   "category": 3,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 5,
+   "name": "AA battery",
+   "value": 100,
+   "life": 200,
+   "repair": 40,
+   "radius": 0,
+   "category": 1,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 6,
+   "name": "AA battery",
+   "value": 100,
+   "life": 300,
+   "repair": 60,
+   "radius": 0,
+   "category": 2,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 7,
+   "name": "Headquarters",
+   "value": 100,
+   "life": 2100,
+   "repair": 420,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 8,
+   "name": "Headquarters",
+   "value": 100,
+   "life": 2100,
+   "repair": 420,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 9,
+   "name": "Headquarters",
+   "value": 100,
+   "life": 2100,
+   "repair": 420,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 10,
+   "name": "Headquarters",
+   "value": 100,
+   "life": 2100,
+   "repair": 420,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 11,
+   "name": "Headquarters",
+   "value": 100,
+   "life": 2100,
+   "repair": 420,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 12,
+   "name": "Large Ammo Bunker",
+   "value": 120,
+   "life": 1000,
+   "repair": 100,
+   "radius": 0,
+   "category": 0,
+   "prod_num": 1001,
+   "prod_kind": 1,
+   "prod_index": 1,
+   "destroy_mode": 0
+  },
+  {
+   "i": 13,
+   "name": "Ammo Bunker",
+   "value": 100,
+   "life": 1000,
+   "repair": 100,
+   "radius": 0,
+   "category": 0,
+   "prod_num": 4,
+   "prod_kind": 0,
+   "prod_index": 4,
+   "destroy_mode": 0
+  },
+  {
+   "i": 14,
+   "name": "Shed",
+   "value": 10,
+   "life": 300,
+   "repair": 25,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 15,
+   "name": "Shed",
+   "value": 10,
+   "life": 200,
+   "repair": 25,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 16,
+   "name": "Shed",
+   "value": 5,
+   "life": 150,
+   "repair": 25,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 17,
+   "name": "Antenna",
+   "value": 120,
+   "life": 1000,
+   "repair": 50,
+   "radius": 50000,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 18,
+   "name": "Antenna",
+   "value": 100,
+   "life": 600,
+   "repair": 50,
+   "radius": 20000,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 19,
+   "name": "Tree",
+   "value": 0,
+   "life": 0,
+   "repair": 0,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 20,
+   "name": "Tree",
+   "value": 0,
+   "life": 0,
+   "repair": 0,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 21,
+   "name": "Tree",
+   "value": 0,
+   "life": 0,
+   "repair": 0,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 22,
+   "name": "Ammo Factory",
+   "value": 300,
+   "life": 2000,
+   "repair": 100,
+   "radius": 0,
+   "category": 0,
+   "prod_num": 1003,
+   "prod_kind": 1,
+   "prod_index": 3,
+   "destroy_mode": 0
+  },
+  {
+   "i": 23,
+   "name": "Tank Factory",
+   "value": 300,
+   "life": 2000,
+   "repair": 100,
+   "radius": 0,
+   "category": 0,
+   "prod_num": 2002,
+   "prod_kind": 2,
+   "prod_index": 2,
+   "destroy_mode": 0
+  },
+  {
+   "i": 24,
+   "name": "Plane Factory",
+   "value": 300,
+   "life": 2000,
+   "repair": 100,
+   "radius": 0,
+   "category": 0,
+   "prod_num": 2003,
+   "prod_kind": 2,
+   "prod_index": 3,
+   "destroy_mode": 0
+  },
+  {
+   "i": 25,
+   "name": "Fuel Factory",
+   "value": 450,
+   "life": 3000,
+   "repair": 120,
+   "radius": 0,
+   "category": 0,
+   "prod_num": 1002,
+   "prod_kind": 1,
+   "prod_index": 2,
+   "destroy_mode": 1
+  },
+  {
+   "i": 26,
+   "name": "Fuel Tank",
+   "value": 40,
+   "life": 500,
+   "repair": 50,
+   "radius": 0,
+   "category": 0,
+   "prod_num": 0,
+   "prod_kind": 0,
+   "prod_index": 0,
+   "destroy_mode": 1
+  },
+  {
+   "i": 27,
+   "name": "Fuel Tank",
+   "value": 50,
+   "life": 600,
+   "repair": 50,
+   "radius": 0,
+   "category": 0,
+   "prod_num": 1,
+   "prod_kind": 0,
+   "prod_index": 1,
+   "destroy_mode": 1
+  },
+  {
+   "i": 28,
+   "name": "Hardened Fuel Tank",
+   "value": 120,
+   "life": 1000,
+   "repair": 100,
+   "radius": 0,
+   "category": 0,
+   "prod_num": 2,
+   "prod_kind": 0,
+   "prod_index": 2,
+   "destroy_mode": 1
+  },
+  {
+   "i": 29,
+   "name": "Metal Factory",
+   "value": 200,
+   "life": 1000,
+   "repair": 100,
+   "radius": 0,
+   "category": 0,
+   "prod_num": 1004,
+   "prod_kind": 1,
+   "prod_index": 4,
+   "destroy_mode": 0
+  },
+  {
+   "i": 30,
+   "name": "House",
+   "value": 50,
+   "life": 500,
+   "repair": 50,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 31,
+   "name": "House",
+   "value": 50,
+   "life": 500,
+   "repair": 50,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 32,
+   "name": "House",
+   "value": 50,
+   "life": 500,
+   "repair": 50,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 33,
+   "name": "House",
+   "value": 50,
+   "life": 500,
+   "repair": 50,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 34,
+   "name": "House",
+   "value": 50,
+   "life": 500,
+   "repair": 50,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 35,
+   "name": "Church",
+   "value": 100,
+   "life": 1000,
+   "repair": 200,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 36,
+   "name": "Rail Yard",
+   "value": 150,
+   "life": 2000,
+   "repair": 100,
+   "radius": 0,
+   "category": 0,
+   "prod_num": 3,
+   "prod_kind": 0,
+   "prod_index": 3,
+   "destroy_mode": 0
+  },
+  {
+   "i": 37,
+   "name": "Airfield",
+   "value": -1,
+   "life": 0,
+   "repair": 0,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 3
+  },
+  {
+   "i": 38,
+   "name": "Bomber Airfield",
+   "value": -1,
+   "life": 0,
+   "repair": 0,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 3
+  },
+  {
+   "i": 39,
+   "name": "Grass Airfield",
+   "value": -1,
+   "life": 0,
+   "repair": 0,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 3
+  },
+  {
+   "i": 40,
+   "name": "Airfield",
+   "value": -1,
+   "life": 0,
+   "repair": 0,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 3
+  },
+  {
+   "i": 41,
+   "name": "Bomber Airfield",
+   "value": -1,
+   "life": 0,
+   "repair": 0,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 3
+  },
+  {
+   "i": 42,
+   "name": "Sock",
+   "value": 0,
+   "life": 0,
+   "repair": 0,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 4
+  }
+ ],
+ "gsi": [
+  {
+   "i": 0,
+   "scene_type": 19,
+   "camp": 2,
+   "flags": 2,
+   "x": 12700.0,
+   "y": 13000.0,
+   "tail": "b8c3414400401c46",
+   "type_name": "Bomber Airfield"
+  },
+  {
+   "i": 1,
+   "scene_type": 19,
+   "camp": 2,
+   "flags": 2,
+   "x": 11600.0,
+   "y": 500.0,
+   "tail": "9a73414400401c46",
+   "type_name": "Bomber Airfield"
+  },
+  {
+   "i": 2,
+   "scene_type": 19,
+   "camp": 2,
+   "flags": 2,
+   "x": 12400.0,
+   "y": -12100.0,
+   "tail": "2682414400401c46",
+   "type_name": "Bomber Airfield"
+  }
+ ],
+ "goi": [
+  {
+   "i": 0,
+   "type": 0,
+   "scene": 0,
+   "x": 11418.0703125,
+   "y": 13335.28125,
+   "tail": "b8c34144000080bf6921a2330000000000000000000000000000803f"
+  },
+  {
+   "i": 1,
+   "type": 41,
+   "scene": 0,
+   "x": 12700.2734375,
+   "y": 12957.1875,
+   "tail": "b8c34144000080bf6921a2330000000000000000000000000000803f"
+  },
+  {
+   "i": 2,
+   "type": 12,
+   "scene": 0,
+   "x": 13990.1171875,
+   "y": 12824.01171875,
+   "tail": "b8c34144000080bf6921a2330000000000000000000000000000803f"
+  },
+  {
+   "i": 3,
+   "type": 42,
+   "scene": 0,
+   "x": 11498.0078125,
+   "y": 13083.1875,
+   "tail": "b8c34144000080bf6921a2330000000000000000000000000000803f"
+  },
+  {
+   "i": 4,
+   "type": 42,
+   "scene": 0,
+   "x": 13825.03125,
+   "y": 13079.83203125,
+   "tail": "b8c34144000080bf6921a2330000000000000000000000000000803f"
+  },
+  {
+   "i": 5,
+   "type": 0,
+   "scene": 1,
+   "x": 11935.28125,
+   "y": 1781.9296875,
+   "tail": "9a734144000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 6,
+   "type": 41,
+   "scene": 1,
+   "x": 11557.1875,
+   "y": 499.7265625,
+   "tail": "9a734144000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 7,
+   "type": 12,
+   "scene": 1,
+   "x": 11424.01171875,
+   "y": -790.119140625,
+   "tail": "9a734144000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 8,
+   "type": 42,
+   "scene": 1,
+   "x": 11683.1875,
+   "y": 1701.98828125,
+   "tail": "9a734144000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 9,
+   "type": 42,
+   "scene": 1,
+   "x": 11679.83203125,
+   "y": -625.029296875,
+   "tail": "9a734144000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 10,
+   "type": 0,
+   "scene": 2,
+   "x": 11079.32421875,
+   "y": -11992.41796875,
+   "tail": "268241445c1c7cbfcfd031be0000000000000000000000000000803f"
+  },
+  {
+   "i": 11,
+   "type": 41,
+   "scene": 2,
+   "x": 12407.703125,
+   "y": -12142.11328125,
+   "tail": "268241445c1c7cbfcfd031be0000000000000000000000000000803f"
+  },
+  {
+   "i": 12,
+   "type": 12,
+   "scene": 2,
+   "x": 13701.078125,
+   "y": -12049.2890625,
+   "tail": "268241445c1c7cbfcfd031be0000000000000000000000000000803f"
+  },
+  {
+   "i": 13,
+   "type": 42,
+   "scene": 2,
+   "x": 11201.82421875,
+   "y": -12226.798828125,
+   "tail": "268241445c1c7cbfcfd031be0000000000000000000000000000803f"
+  },
+  {
+   "i": 14,
+   "type": 42,
+   "scene": 2,
+   "x": 13494.07421875,
+   "y": -11826.021484375,
+   "tail": "268241445c1c7cbfcfd031be0000000000000000000000000000803f"
+  }
+ ],
+ "obj_to_scene": {
+  "0": 0,
+  "1": 0,
+  "2": 0,
+  "3": 0,
+  "4": 0,
+  "5": 1,
+  "6": 1,
+  "7": 1,
+  "8": 1,
+  "9": 1,
+  "10": 2,
+  "11": 2,
+  "12": 2,
+  "13": 2,
+  "14": 2
+ },
+ "scene_objects": {
+  "0": [
+   {
+    "obj": 0,
+    "type": 0,
+    "name": "Hangar",
+    "value": 150
+   },
+   {
+    "obj": 2,
+    "type": 12,
+    "name": "Large Ammo Bunker",
+    "value": 120
+   }
+  ],
+  "1": [
+   {
+    "obj": 5,
+    "type": 0,
+    "name": "Hangar",
+    "value": 150
+   },
+   {
+    "obj": 7,
+    "type": 12,
+    "name": "Large Ammo Bunker",
+    "value": 120
+   }
+  ],
+  "2": [
+   {
+    "obj": 10,
+    "type": 0,
+    "name": "Hangar",
+    "value": 150
+   },
+   {
+    "obj": 12,
+    "type": 12,
+    "name": "Large Ammo Bunker",
+    "value": 120
+   }
+  ]
+ },
+ "scene_info": {
+  "0": {
+   "camp": 2,
+   "type": 19,
+   "name": "Bomber Airfield",
+   "x": 12700.0,
+   "y": 13000.0,
+   "total_value": 270,
+   "n_destructible": 2
+  },
+  "1": {
+   "camp": 2,
+   "type": 19,
+   "name": "Bomber Airfield",
+   "x": 11600.0,
+   "y": 500.0,
+   "total_value": 270,
+   "n_destructible": 2
+  },
+  "2": {
+   "camp": 2,
+   "type": 19,
+   "name": "Bomber Airfield",
+   "x": 12400.0,
+   "y": -12100.0,
+   "total_value": 270,
+   "n_destructible": 2
+  }
+ }
+}

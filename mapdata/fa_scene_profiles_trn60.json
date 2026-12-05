@@ -1,0 +1,10921 @@
+{
+ "terrain": 60,
+ "defs": {
+  "storage": [
+   {
+    "resource": "fuel",
+    "max": 3000
+   },
+   {
+    "resource": "fuel",
+    "max": 3000
+   },
+   {
+    "resource": "fuel",
+    "max": 3000
+   },
+   {
+    "resource": "metal",
+    "max": 2500
+   },
+   {
+    "resource": "ammo",
+    "max": 18000
+   },
+   {
+    "resource": "ammo",
+    "max": 10000
+   },
+   {
+    "resource": "fuel",
+    "max": 3000
+   },
+   {
+    "resource": "metal",
+    "max": 3000
+   },
+   {
+    "resource": "fuel",
+    "max": 3000
+   },
+   {
+    "resource": "fuel",
+    "max": 1500
+   },
+   {
+    "resource": "fuel",
+    "max": 3000
+   },
+   {
+    "resource": "ammo",
+    "max": 10000
+   },
+   {
+    "resource": "fuel",
+    "max": 1500
+   },
+   {
+    "resource": "fuel",
+    "max": 3000
+   },
+   {
+    "resource": "fuel",
+    "max": 3000
+   },
+   {
+    "resource": "ammo",
+    "max": 10000
+   },
+   {
+    "resource": "metal",
+    "max": 3000
+   },
+   {
+    "resource": "metal",
+    "max": 3000
+   },
+   {
+    "resource": "ammo",
+    "max": 10000
+   },
+   {
+    "resource": "fuel",
+    "max": 3000
+   },
+   {
+    "resource": "fuel",
+    "max": 3000
+   },
+   {
+    "resource": "fuel",
+    "max": 1500
+   },
+   {
+    "resource": "metal",
+    "max": 2500
+   },
+   {
+    "resource": "fuel",
+    "max": 3000
+   },
+   {
+    "resource": "ammo",
+    "max": 18000
+   }
+  ],
+  "producer": [
+   {
+    "resource": "ammo",
+    "max": 5000,
+    "rate_per_min": 80,
+    "f3": 25000
+   },
+   {
+    "resource": "ammo",
+    "max": 8000,
+    "rate_per_min": 400,
+    "f3": 25000
+   },
+   {
+    "resource": "fuel",
+    "max": 30000,
+    "rate_per_min": 1000,
+    "f3": 25000
+   },
+   {
+    "resource": "ammo",
+    "max": 45000,
+    "rate_per_min": 4500,
+    "f3": 25000
+   },
+   {
+    "resource": "metal",
+    "max": 5000,
+    "rate_per_min": 1000,
+    "f3": 25000
+   },
+   {
+    "resource": "metal",
+    "max": 5000,
+    "rate_per_min": 1000,
+    "f3": 25000
+   },
+   {
+    "resource": "ammo",
+    "max": 45000,
+    "rate_per_min": 4500,
+    "f3": 25000
+   },
+   {
+    "resource": "fuel",
+    "max": 30000,
+    "rate_per_min": 1000,
+    "f3": 25000
+   },
+   {
+    "resource": "ammo",
+    "max": 45000,
+    "rate_per_min": 4500,
+    "f3": 8000
+   },
+   {
+    "resource": "fuel",
+    "max": 30000,
+    "rate_per_min": 1000,
+    "f3": 10000
+   },
+   {
+    "resource": "metal",
+    "max": 5000,
+    "rate_per_min": 1000,
+    "f3": 8000
+   },
+   {
+    "resource": "ammo",
+    "max": 5000,
+    "rate_per_min": 80,
+    "f3": 8000
+   },
+   {
+    "resource": "ammo",
+    "max": 8000,
+    "rate_per_min": 400,
+    "f3": 8000
+   }
+  ],
+  "unit": [
+   {
+    "unit": "plane",
+    "resource": "metal",
+    "max": 4000,
+    "rate_per_min": 80,
+    "cost": 35000,
+    "flags": 7
+   },
+   {
+    "unit": "plane",
+    "resource": "metal",
+    "max": 4000,
+    "rate_per_min": 80,
+    "cost": 35000,
+    "flags": 7
+   },
+   {
+    "unit": "tank",
+    "resource": "metal",
+    "max": 4000,
+    "rate_per_min": 250,
+    "cost": 35000,
+    "flags": 7
+   },
+   {
+    "unit": "plane",
+    "resource": "metal",
+    "max": 6000,
+    "rate_per_min": 500,
+    "cost": 35000,
+    "flags": 7
+   },
+   {
+    "unit": "plane",
+    "resource": "metal",
+    "max": 6000,
+    "rate_per_min": 80,
+    "cost": 35000,
+    "flags": 7
+   },
+   {
+    "unit": "plane",
+    "resource": "metal",
+    "max": 6000,
+    "rate_per_min": 80,
+    "cost": 60000,
+    "flags": 7
+   },
+   {
+    "unit": "tank",
+    "resource": "metal",
+    "max": 4000,
+    "rate_per_min": 250,
+    "cost": 10000,
+    "flags": 7
+   },
+   {
+    "unit": "ship",
+    "resource": "metal",
+    "max": 15000,
+    "rate_per_min": 300,
+    "cost": 60000,
+    "flags": 7
+   },
+   {
+    "unit": "plane",
+    "resource": "metal",
+    "max": 6000,
+    "rate_per_min": 80,
+    "cost": 15000,
+    "flags": 7
+   }
+  ]
+ },
+ "scenes": {
+  "0": {
+   "name": "K-55 Osan Air Base",
+   "camp": 1,
+   "x": -1355.34375,
+   "y": -37521.03125,
+   "caps": {
+    "metal": 15000,
+    "fuel": 49500,
+    "ammo": 200000
+   },
+   "rates": {
+    "metal": 0,
+    "fuel": 0,
+    "ammo": 320
+   },
+   "unit_producers": [
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    },
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    },
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 2,
+     "class": 43,
+     "name": "Hangar",
+     "kind": 2,
+     "index": 8,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    },
+    {
+     "obj": 3,
+     "class": 43,
+     "name": "Hangar",
+     "kind": 2,
+     "index": 8,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    },
+    {
+     "obj": 26,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 14,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 27,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 14,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 28,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 14,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 32,
+     "class": 50,
+     "name": "Workshop",
+     "kind": 0,
+     "index": 17,
+     "resource": "metal",
+     "max": 3000
+    },
+    {
+     "obj": 35,
+     "class": 13,
+     "name": "Ammo Bunker",
+     "kind": 0,
+     "index": 24,
+     "resource": "ammo",
+     "max": 18000
+    },
+    {
+     "obj": 39,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 40,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 41,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 42,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 43,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 48,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 14,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 49,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 14,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 50,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 14,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 51,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 14,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 52,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 14,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 53,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 14,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 54,
+     "class": 13,
+     "name": "Ammo Bunker",
+     "kind": 0,
+     "index": 24,
+     "resource": "ammo",
+     "max": 18000
+    },
+    {
+     "obj": 55,
+     "class": 13,
+     "name": "Ammo Bunker",
+     "kind": 0,
+     "index": 24,
+     "resource": "ammo",
+     "max": 18000
+    },
+    {
+     "obj": 56,
+     "class": 13,
+     "name": "Ammo Bunker",
+     "kind": 0,
+     "index": 24,
+     "resource": "ammo",
+     "max": 18000
+    },
+    {
+     "obj": 57,
+     "class": 13,
+     "name": "Ammo Bunker",
+     "kind": 0,
+     "index": 24,
+     "resource": "ammo",
+     "max": 18000
+    },
+    {
+     "obj": 58,
+     "class": 50,
+     "name": "Workshop",
+     "kind": 0,
+     "index": 17,
+     "resource": "metal",
+     "max": 3000
+    },
+    {
+     "obj": 59,
+     "class": 50,
+     "name": "Workshop",
+     "kind": 0,
+     "index": 17,
+     "resource": "metal",
+     "max": 3000
+    },
+    {
+     "obj": 60,
+     "class": 50,
+     "name": "Workshop",
+     "kind": 0,
+     "index": 17,
+     "resource": "metal",
+     "max": 3000
+    },
+    {
+     "obj": 61,
+     "class": 50,
+     "name": "Workshop",
+     "kind": 0,
+     "index": 17,
+     "resource": "metal",
+     "max": 3000
+    },
+    {
+     "obj": 67,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 68,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 69,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 70,
+     "class": 91,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 21,
+     "resource": "fuel",
+     "max": 1500
+    },
+    {
+     "obj": 78,
+     "class": 43,
+     "name": "Hangar",
+     "kind": 2,
+     "index": 8,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    },
+    {
+     "obj": 83,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 84,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 85,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 14,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 86,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 14,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 87,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 14,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 88,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 11,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 8000
+    },
+    {
+     "obj": 89,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 11,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 8000
+    },
+    {
+     "obj": 90,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 11,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 8000
+    },
+    {
+     "obj": 91,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 11,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 8000
+    },
+    {
+     "obj": 95,
+     "class": 91,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 21,
+     "resource": "fuel",
+     "max": 1500
+    },
+    {
+     "obj": 96,
+     "class": 91,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 21,
+     "resource": "fuel",
+     "max": 1500
+    },
+    {
+     "obj": 105,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 106,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    }
+   ]
+  },
+  "1": {
+   "name": "Seoul",
+   "camp": 1,
+   "x": -5475.0,
+   "y": -19675.0,
+   "caps": {
+    "metal": 0,
+    "fuel": 0,
+    "ammo": 0
+   },
+   "rates": {
+    "metal": 0,
+    "fuel": 0,
+    "ammo": 0
+   },
+   "unit_producers": [],
+   "buildings": []
+  },
+  "2": {
+   "name": "Antung Air Base",
+   "camp": 3,
+   "x": -94602.5625,
+   "y": 73803.5625,
+   "caps": {
+    "metal": 9000,
+    "fuel": 34500,
+    "ammo": 94000
+   },
+   "rates": {
+    "metal": 0,
+    "fuel": 0,
+    "ammo": 160
+   },
+   "unit_producers": [
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    },
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 480,
+     "class": 43,
+     "name": "Hangar",
+     "kind": 2,
+     "index": 8,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    },
+    {
+     "obj": 489,
+     "class": 50,
+     "name": "Workshop",
+     "kind": 0,
+     "index": 17,
+     "resource": "metal",
+     "max": 3000
+    },
+    {
+     "obj": 490,
+     "class": 50,
+     "name": "Workshop",
+     "kind": 0,
+     "index": 17,
+     "resource": "metal",
+     "max": 3000
+    },
+    {
+     "obj": 491,
+     "class": 50,
+     "name": "Workshop",
+     "kind": 0,
+     "index": 17,
+     "resource": "metal",
+     "max": 3000
+    },
+    {
+     "obj": 503,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 504,
+     "class": 88,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 19,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 505,
+     "class": 88,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 19,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 506,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 507,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 508,
+     "class": 91,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 21,
+     "resource": "fuel",
+     "max": 1500
+    },
+    {
+     "obj": 509,
+     "class": 91,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 21,
+     "resource": "fuel",
+     "max": 1500
+    },
+    {
+     "obj": 512,
+     "class": 43,
+     "name": "Hangar",
+     "kind": 2,
+     "index": 8,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    },
+    {
+     "obj": 528,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 11,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 8000
+    },
+    {
+     "obj": 529,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 530,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 531,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 532,
+     "class": 13,
+     "name": "Ammo Bunker",
+     "kind": 0,
+     "index": 24,
+     "resource": "ammo",
+     "max": 18000
+    },
+    {
+     "obj": 533,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 537,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 539,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 540,
+     "class": 91,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 21,
+     "resource": "fuel",
+     "max": 1500
+    },
+    {
+     "obj": 541,
+     "class": 13,
+     "name": "Ammo Bunker",
+     "kind": 0,
+     "index": 24,
+     "resource": "ammo",
+     "max": 18000
+    },
+    {
+     "obj": 556,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 11,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 8000
+    },
+    {
+     "obj": 557,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 558,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 559,
+     "class": 13,
+     "name": "Ammo Bunker",
+     "kind": 0,
+     "index": 24,
+     "resource": "ammo",
+     "max": 18000
+    }
+   ]
+  },
+  "3": {
+   "name": "K-1 Pusan-West Air Base",
+   "camp": 0,
+   "x": 57200.21875,
+   "y": -109802.25,
+   "caps": {
+    "metal": 9000,
+    "fuel": 30000,
+    "ammo": 58000
+   },
+   "rates": {
+    "metal": 0,
+    "fuel": 0,
+    "ammo": 160
+   },
+   "unit_producers": [
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 561,
+     "class": 43,
+     "name": "Hangar",
+     "kind": 2,
+     "index": 8,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    },
+    {
+     "obj": 571,
+     "class": 50,
+     "name": "Workshop",
+     "kind": 0,
+     "index": 17,
+     "resource": "metal",
+     "max": 3000
+    },
+    {
+     "obj": 572,
+     "class": 50,
+     "name": "Workshop",
+     "kind": 0,
+     "index": 17,
+     "resource": "metal",
+     "max": 3000
+    },
+    {
+     "obj": 573,
+     "class": 50,
+     "name": "Workshop",
+     "kind": 0,
+     "index": 17,
+     "resource": "metal",
+     "max": 3000
+    },
+    {
+     "obj": 625,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 626,
+     "class": 88,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 19,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 627,
+     "class": 88,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 19,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 628,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 629,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 630,
+     "class": 91,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 21,
+     "resource": "fuel",
+     "max": 1500
+    },
+    {
+     "obj": 631,
+     "class": 91,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 21,
+     "resource": "fuel",
+     "max": 1500
+    },
+    {
+     "obj": 635,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 636,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 637,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 638,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 639,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 645,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 646,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 647,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 11,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 8000
+    },
+    {
+     "obj": 648,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 11,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 8000
+    },
+    {
+     "obj": 649,
+     "class": 13,
+     "name": "Ammo Bunker",
+     "kind": 0,
+     "index": 24,
+     "resource": "ammo",
+     "max": 18000
+    }
+   ]
+  },
+  "4": {
+   "name": "K-2 Taegu Air Base",
+   "camp": 0,
+   "x": 46293.78125,
+   "y": -83084.90625,
+   "caps": {
+    "metal": 3000,
+    "fuel": 21000,
+    "ammo": 25000
+   },
+   "rates": {
+    "metal": 0,
+    "fuel": 0,
+    "ammo": 80
+   },
+   "unit_producers": [
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 660,
+     "class": 43,
+     "name": "Hangar",
+     "kind": 2,
+     "index": 8,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    },
+    {
+     "obj": 664,
+     "class": 50,
+     "name": "Workshop",
+     "kind": 0,
+     "index": 17,
+     "resource": "metal",
+     "max": 3000
+    },
+    {
+     "obj": 702,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 703,
+     "class": 88,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 19,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 706,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 713,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 714,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 715,
+     "class": 91,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 21,
+     "resource": "fuel",
+     "max": 1500
+    },
+    {
+     "obj": 716,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 717,
+     "class": 91,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 21,
+     "resource": "fuel",
+     "max": 1500
+    },
+    {
+     "obj": 719,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 720,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 721,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 11,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 8000
+    }
+   ]
+  },
+  "5": {
+   "name": "K-3 P'ohang Airdrome",
+   "camp": 0,
+   "x": 72643.09375,
+   "y": -79618.78125,
+   "caps": {
+    "metal": 3000,
+    "fuel": 21000,
+    "ammo": 25000
+   },
+   "rates": {
+    "metal": 0,
+    "fuel": 0,
+    "ammo": 80
+   },
+   "unit_producers": [
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 727,
+     "class": 43,
+     "name": "Hangar",
+     "kind": 2,
+     "index": 8,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    },
+    {
+     "obj": 731,
+     "class": 50,
+     "name": "Workshop",
+     "kind": 0,
+     "index": 17,
+     "resource": "metal",
+     "max": 3000
+    },
+    {
+     "obj": 769,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 770,
+     "class": 88,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 19,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 773,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 780,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 781,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 782,
+     "class": 91,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 21,
+     "resource": "fuel",
+     "max": 1500
+    },
+    {
+     "obj": 783,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 784,
+     "class": 91,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 21,
+     "resource": "fuel",
+     "max": 1500
+    },
+    {
+     "obj": 786,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 787,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 788,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 11,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 8000
+    }
+   ]
+  },
+  "6": {
+   "name": "K-8 Kunsan Air Base",
+   "camp": 1,
+   "x": -16904.078125,
+   "y": -81788.328125,
+   "caps": {
+    "metal": 3000,
+    "fuel": 24000,
+    "ammo": 25000
+   },
+   "rates": {
+    "metal": 0,
+    "fuel": 0,
+    "ammo": 80
+   },
+   "unit_producers": [
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 794,
+     "class": 43,
+     "name": "Hangar",
+     "kind": 2,
+     "index": 8,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    },
+    {
+     "obj": 798,
+     "class": 50,
+     "name": "Workshop",
+     "kind": 0,
+     "index": 17,
+     "resource": "metal",
+     "max": 3000
+    },
+    {
+     "obj": 836,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 837,
+     "class": 88,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 19,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 840,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 847,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 848,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 849,
+     "class": 91,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 21,
+     "resource": "fuel",
+     "max": 1500
+    },
+    {
+     "obj": 850,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 851,
+     "class": 91,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 21,
+     "resource": "fuel",
+     "max": 1500
+    },
+    {
+     "obj": 852,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 853,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 854,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 11,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 8000
+    },
+    {
+     "obj": 857,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    }
+   ]
+  },
+  "7": {
+   "name": "K-10 Chinhae Air Base",
+   "camp": 1,
+   "x": 28929.0,
+   "y": -113659.1875,
+   "caps": {
+    "metal": 3000,
+    "fuel": 15000,
+    "ammo": 20000
+   },
+   "rates": {
+    "metal": 0,
+    "fuel": 0,
+    "ammo": 0
+   },
+   "unit_producers": [
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 866,
+     "class": 43,
+     "name": "Hangar",
+     "kind": 2,
+     "index": 8,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    },
+    {
+     "obj": 870,
+     "class": 50,
+     "name": "Workshop",
+     "kind": 0,
+     "index": 17,
+     "resource": "metal",
+     "max": 3000
+    },
+    {
+     "obj": 908,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 909,
+     "class": 88,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 19,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 912,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 919,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 920,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 921,
+     "class": 91,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 21,
+     "resource": "fuel",
+     "max": 1500
+    },
+    {
+     "obj": 922,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 923,
+     "class": 91,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 21,
+     "resource": "fuel",
+     "max": 1500
+    }
+   ]
+  },
+  "8": {
+   "name": "K-12 Mangun Airdrome",
+   "camp": 1,
+   "x": -23280.421875,
+   "y": -111735.359375,
+   "caps": {
+    "metal": 3000,
+    "fuel": 15000,
+    "ammo": 20000
+   },
+   "rates": {
+    "metal": 0,
+    "fuel": 0,
+    "ammo": 0
+   },
+   "unit_producers": [
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 929,
+     "class": 43,
+     "name": "Hangar",
+     "kind": 2,
+     "index": 8,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    },
+    {
+     "obj": 933,
+     "class": 50,
+     "name": "Workshop",
+     "kind": 0,
+     "index": 17,
+     "resource": "metal",
+     "max": 3000
+    },
+    {
+     "obj": 971,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 972,
+     "class": 88,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 19,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 975,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 982,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 983,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 984,
+     "class": 91,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 21,
+     "resource": "fuel",
+     "max": 1500
+    },
+    {
+     "obj": 985,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 986,
+     "class": 91,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 21,
+     "resource": "fuel",
+     "max": 1500
+    }
+   ]
+  },
+  "9": {
+   "name": "K-13 Suwon Air Base",
+   "camp": 1,
+   "x": -4638.734375,
+   "y": -31470.359375,
+   "caps": {
+    "metal": 9000,
+    "fuel": 30000,
+    "ammo": 58000
+   },
+   "rates": {
+    "metal": 0,
+    "fuel": 0,
+    "ammo": 160
+   },
+   "unit_producers": [
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 988,
+     "class": 43,
+     "name": "Hangar",
+     "kind": 2,
+     "index": 8,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    },
+    {
+     "obj": 998,
+     "class": 50,
+     "name": "Workshop",
+     "kind": 0,
+     "index": 17,
+     "resource": "metal",
+     "max": 3000
+    },
+    {
+     "obj": 999,
+     "class": 50,
+     "name": "Workshop",
+     "kind": 0,
+     "index": 17,
+     "resource": "metal",
+     "max": 3000
+    },
+    {
+     "obj": 1000,
+     "class": 50,
+     "name": "Workshop",
+     "kind": 0,
+     "index": 17,
+     "resource": "metal",
+     "max": 3000
+    },
+    {
+     "obj": 1052,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 1053,
+     "class": 88,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 19,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1054,
+     "class": 88,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 19,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1055,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 1056,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1057,
+     "class": 91,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 21,
+     "resource": "fuel",
+     "max": 1500
+    },
+    {
+     "obj": 1058,
+     "class": 91,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 21,
+     "resource": "fuel",
+     "max": 1500
+    },
+    {
+     "obj": 1062,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 1063,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1064,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1065,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1066,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1072,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1073,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1074,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 11,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 8000
+    },
+    {
+     "obj": 1075,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 11,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 8000
+    },
+    {
+     "obj": 1076,
+     "class": 13,
+     "name": "Ammo Bunker",
+     "kind": 0,
+     "index": 24,
+     "resource": "ammo",
+     "max": 18000
+    }
+   ]
+  },
+  "10": {
+   "name": "K-14 Kimpo Air Base",
+   "camp": 1,
+   "x": -12521.203125,
+   "y": -19775.21875,
+   "caps": {
+    "metal": 9000,
+    "fuel": 30000,
+    "ammo": 58000
+   },
+   "rates": {
+    "metal": 0,
+    "fuel": 0,
+    "ammo": 160
+   },
+   "unit_producers": [
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 1083,
+     "class": 43,
+     "name": "Hangar",
+     "kind": 2,
+     "index": 8,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    },
+    {
+     "obj": 1093,
+     "class": 50,
+     "name": "Workshop",
+     "kind": 0,
+     "index": 17,
+     "resource": "metal",
+     "max": 3000
+    },
+    {
+     "obj": 1094,
+     "class": 50,
+     "name": "Workshop",
+     "kind": 0,
+     "index": 17,
+     "resource": "metal",
+     "max": 3000
+    },
+    {
+     "obj": 1095,
+     "class": 50,
+     "name": "Workshop",
+     "kind": 0,
+     "index": 17,
+     "resource": "metal",
+     "max": 3000
+    },
+    {
+     "obj": 1147,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 1148,
+     "class": 88,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 19,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1149,
+     "class": 88,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 19,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1150,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 1151,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1152,
+     "class": 91,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 21,
+     "resource": "fuel",
+     "max": 1500
+    },
+    {
+     "obj": 1153,
+     "class": 91,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 21,
+     "resource": "fuel",
+     "max": 1500
+    },
+    {
+     "obj": 1157,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 1158,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1159,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1160,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1161,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1167,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1168,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1169,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 11,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 8000
+    },
+    {
+     "obj": 1170,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 11,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 8000
+    },
+    {
+     "obj": 1171,
+     "class": 13,
+     "name": "Ammo Bunker",
+     "kind": 0,
+     "index": 24,
+     "resource": "ammo",
+     "max": 18000
+    }
+   ]
+  },
+  "11": {
+   "name": "K-17 Ongin Airdrome",
+   "camp": 2,
+   "x": -61805.3125,
+   "y": 992.78125,
+   "caps": {
+    "metal": 3000,
+    "fuel": 21000,
+    "ammo": 25000
+   },
+   "rates": {
+    "metal": 0,
+    "fuel": 0,
+    "ammo": 80
+   },
+   "unit_producers": [
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 1182,
+     "class": 43,
+     "name": "Hangar",
+     "kind": 2,
+     "index": 8,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    },
+    {
+     "obj": 1186,
+     "class": 50,
+     "name": "Workshop",
+     "kind": 0,
+     "index": 17,
+     "resource": "metal",
+     "max": 3000
+    },
+    {
+     "obj": 1224,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 1225,
+     "class": 88,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 19,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1228,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 1235,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1236,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1237,
+     "class": 91,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 21,
+     "resource": "fuel",
+     "max": 1500
+    },
+    {
+     "obj": 1238,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1239,
+     "class": 91,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 21,
+     "resource": "fuel",
+     "max": 1500
+    },
+    {
+     "obj": 1241,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1242,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1243,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 11,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 8000
+    }
+   ]
+  },
+  "12": {
+   "name": "K-18 Kangnung Airdrome",
+   "camp": 0,
+   "x": 47493.9375,
+   "y": 485.875,
+   "caps": {
+    "metal": 3000,
+    "fuel": 21000,
+    "ammo": 25000
+   },
+   "rates": {
+    "metal": 0,
+    "fuel": 0,
+    "ammo": 80
+   },
+   "unit_producers": [
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 1249,
+     "class": 43,
+     "name": "Hangar",
+     "kind": 2,
+     "index": 8,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    },
+    {
+     "obj": 1253,
+     "class": 50,
+     "name": "Workshop",
+     "kind": 0,
+     "index": 17,
+     "resource": "metal",
+     "max": 3000
+    },
+    {
+     "obj": 1291,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 1292,
+     "class": 88,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 19,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1295,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 1302,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1303,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1304,
+     "class": 91,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 21,
+     "resource": "fuel",
+     "max": 1500
+    },
+    {
+     "obj": 1305,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1306,
+     "class": 91,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 21,
+     "resource": "fuel",
+     "max": 1500
+    },
+    {
+     "obj": 1308,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1309,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1310,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 11,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 8000
+    }
+   ]
+  },
+  "13": {
+   "name": "K-19 Haeju Airdrome",
+   "camp": 2,
+   "x": -44934.1875,
+   "y": -2842.265625,
+   "caps": {
+    "metal": 3000,
+    "fuel": 21000,
+    "ammo": 25000
+   },
+   "rates": {
+    "metal": 0,
+    "fuel": 0,
+    "ammo": 80
+   },
+   "unit_producers": [
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 1316,
+     "class": 43,
+     "name": "Hangar",
+     "kind": 2,
+     "index": 8,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    },
+    {
+     "obj": 1320,
+     "class": 50,
+     "name": "Workshop",
+     "kind": 0,
+     "index": 17,
+     "resource": "metal",
+     "max": 3000
+    },
+    {
+     "obj": 1358,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 1359,
+     "class": 88,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 19,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1362,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 1369,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1370,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1371,
+     "class": 91,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 21,
+     "resource": "fuel",
+     "max": 1500
+    },
+    {
+     "obj": 1372,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1373,
+     "class": 91,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 21,
+     "resource": "fuel",
+     "max": 1500
+    },
+    {
+     "obj": 1375,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1376,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1377,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 11,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 8000
+    }
+   ]
+  },
+  "14": {
+   "name": "K-20 Sinmak Airdrome",
+   "camp": 2,
+   "x": -22851.578125,
+   "y": 19296.8125,
+   "caps": {
+    "metal": 3000,
+    "fuel": 15000,
+    "ammo": 20000
+   },
+   "rates": {
+    "metal": 0,
+    "fuel": 0,
+    "ammo": 0
+   },
+   "unit_producers": [
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 1383,
+     "class": 43,
+     "name": "Hangar",
+     "kind": 2,
+     "index": 8,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    },
+    {
+     "obj": 1387,
+     "class": 50,
+     "name": "Workshop",
+     "kind": 0,
+     "index": 17,
+     "resource": "metal",
+     "max": 3000
+    },
+    {
+     "obj": 1425,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 1426,
+     "class": 88,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 19,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1429,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 1436,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1437,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1438,
+     "class": 91,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 21,
+     "resource": "fuel",
+     "max": 1500
+    },
+    {
+     "obj": 1439,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1440,
+     "class": 91,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 21,
+     "resource": "fuel",
+     "max": 1500
+    }
+   ]
+  },
+  "15": {
+   "name": "K-21 P'yonggang Airdrome",
+   "camp": 4,
+   "x": 3317.3125,
+   "y": 13047.84375,
+   "caps": {
+    "metal": 3000,
+    "fuel": 21000,
+    "ammo": 25000
+   },
+   "rates": {
+    "metal": 0,
+    "fuel": 0,
+    "ammo": 80
+   },
+   "unit_producers": [
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 1446,
+     "class": 43,
+     "name": "Hangar",
+     "kind": 2,
+     "index": 8,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    },
+    {
+     "obj": 1450,
+     "class": 50,
+     "name": "Workshop",
+     "kind": 0,
+     "index": 17,
+     "resource": "metal",
+     "max": 3000
+    },
+    {
+     "obj": 1488,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 1489,
+     "class": 88,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 19,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1492,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 1499,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1500,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1501,
+     "class": 91,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 21,
+     "resource": "fuel",
+     "max": 1500
+    },
+    {
+     "obj": 1502,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1503,
+     "class": 91,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 21,
+     "resource": "fuel",
+     "max": 1500
+    },
+    {
+     "obj": 1505,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1506,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1507,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 11,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 8000
+    }
+   ]
+  },
+  "16": {
+   "name": "K-22 Onjong-Ni Airdrome",
+   "camp": 2,
+   "x": -63647.796875,
+   "y": 31703.625,
+   "caps": {
+    "metal": 3000,
+    "fuel": 21000,
+    "ammo": 25000
+   },
+   "rates": {
+    "metal": 0,
+    "fuel": 0,
+    "ammo": 80
+   },
+   "unit_producers": [
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 1513,
+     "class": 43,
+     "name": "Hangar",
+     "kind": 2,
+     "index": 8,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    },
+    {
+     "obj": 1517,
+     "class": 50,
+     "name": "Workshop",
+     "kind": 0,
+     "index": 17,
+     "resource": "metal",
+     "max": 3000
+    },
+    {
+     "obj": 1555,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 1556,
+     "class": 88,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 19,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1559,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 1566,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1567,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1568,
+     "class": 91,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 21,
+     "resource": "fuel",
+     "max": 1500
+    },
+    {
+     "obj": 1569,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1570,
+     "class": 91,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 21,
+     "resource": "fuel",
+     "max": 1500
+    },
+    {
+     "obj": 1572,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1573,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1574,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 11,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 8000
+    }
+   ]
+  },
+  "17": {
+   "name": "K-23 P'yongyang Airdrome",
+   "camp": 2,
+   "x": -49461.140625,
+   "y": 41518.96875,
+   "caps": {
+    "metal": 9000,
+    "fuel": 30000,
+    "ammo": 58000
+   },
+   "rates": {
+    "metal": 0,
+    "fuel": 0,
+    "ammo": 160
+   },
+   "unit_producers": [
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 1576,
+     "class": 43,
+     "name": "Hangar",
+     "kind": 2,
+     "index": 8,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    },
+    {
+     "obj": 1586,
+     "class": 50,
+     "name": "Workshop",
+     "kind": 0,
+     "index": 17,
+     "resource": "metal",
+     "max": 3000
+    },
+    {
+     "obj": 1587,
+     "class": 50,
+     "name": "Workshop",
+     "kind": 0,
+     "index": 17,
+     "resource": "metal",
+     "max": 3000
+    },
+    {
+     "obj": 1588,
+     "class": 50,
+     "name": "Workshop",
+     "kind": 0,
+     "index": 17,
+     "resource": "metal",
+     "max": 3000
+    },
+    {
+     "obj": 1640,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 1641,
+     "class": 88,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 19,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1642,
+     "class": 88,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 19,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1643,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 1644,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1645,
+     "class": 91,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 21,
+     "resource": "fuel",
+     "max": 1500
+    },
+    {
+     "obj": 1646,
+     "class": 91,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 21,
+     "resource": "fuel",
+     "max": 1500
+    },
+    {
+     "obj": 1650,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 1651,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1652,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1653,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1654,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1660,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1661,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1662,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 11,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 8000
+    },
+    {
+     "obj": 1663,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 11,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 8000
+    },
+    {
+     "obj": 1664,
+     "class": 13,
+     "name": "Ammo Bunker",
+     "kind": 0,
+     "index": 24,
+     "resource": "ammo",
+     "max": 18000
+    }
+   ]
+  },
+  "18": {
+   "name": "K-24 P'yongyang East Airdrome",
+   "camp": 2,
+   "x": -42540.3125,
+   "y": 35270.90625,
+   "caps": {
+    "metal": 3000,
+    "fuel": 7500,
+    "ammo": 20000
+   },
+   "rates": {
+    "metal": 0,
+    "fuel": 0,
+    "ammo": 0
+   },
+   "unit_producers": [
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 1671,
+     "class": 43,
+     "name": "Hangar",
+     "kind": 2,
+     "index": 8,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    },
+    {
+     "obj": 1685,
+     "class": 50,
+     "name": "Workshop",
+     "kind": 0,
+     "index": 17,
+     "resource": "metal",
+     "max": 3000
+    },
+    {
+     "obj": 1686,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1687,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1688,
+     "class": 91,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 21,
+     "resource": "fuel",
+     "max": 1500
+    },
+    {
+     "obj": 1689,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 1690,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    }
+   ]
+  },
+  "19": {
+   "name": "K-25 Wonsan Air Base",
+   "camp": 4,
+   "x": 10532.46875,
+   "y": 40549.0625,
+   "caps": {
+    "metal": 3000,
+    "fuel": 24000,
+    "ammo": 25000
+   },
+   "rates": {
+    "metal": 0,
+    "fuel": 0,
+    "ammo": 80
+   },
+   "unit_producers": [
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 1711,
+     "class": 43,
+     "name": "Hangar",
+     "kind": 2,
+     "index": 8,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    },
+    {
+     "obj": 1715,
+     "class": 50,
+     "name": "Workshop",
+     "kind": 0,
+     "index": 17,
+     "resource": "metal",
+     "max": 3000
+    },
+    {
+     "obj": 1753,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 1754,
+     "class": 88,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 19,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1757,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 1764,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1765,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1766,
+     "class": 91,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 21,
+     "resource": "fuel",
+     "max": 1500
+    },
+    {
+     "obj": 1767,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1768,
+     "class": 91,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 21,
+     "resource": "fuel",
+     "max": 1500
+    },
+    {
+     "obj": 1769,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1770,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1771,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 11,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 8000
+    },
+    {
+     "obj": 1774,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    }
+   ]
+  },
+  "20": {
+   "name": "K-27 Yonpo Airdrome",
+   "camp": 4,
+   "x": 9766.0625,
+   "y": 63450.9375,
+   "caps": {
+    "metal": 3000,
+    "fuel": 21000,
+    "ammo": 20000
+   },
+   "rates": {
+    "metal": 0,
+    "fuel": 0,
+    "ammo": 0
+   },
+   "unit_producers": [
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 1782,
+     "class": 43,
+     "name": "Hangar",
+     "kind": 2,
+     "index": 8,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    },
+    {
+     "obj": 1786,
+     "class": 50,
+     "name": "Workshop",
+     "kind": 0,
+     "index": 17,
+     "resource": "metal",
+     "max": 3000
+    },
+    {
+     "obj": 1816,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 1817,
+     "class": 88,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 19,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1819,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 1821,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1822,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1823,
+     "class": 91,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 21,
+     "resource": "fuel",
+     "max": 1500
+    },
+    {
+     "obj": 1824,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1825,
+     "class": 91,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 21,
+     "resource": "fuel",
+     "max": 1500
+    },
+    {
+     "obj": 1835,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1836,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    }
+   ]
+  },
+  "21": {
+   "name": "K-28 Hamhung West Airdrome",
+   "camp": 4,
+   "x": 14286.3125,
+   "y": 73241.25,
+   "caps": {
+    "metal": 9000,
+    "fuel": 24000,
+    "ammo": 43000
+   },
+   "rates": {
+    "metal": 0,
+    "fuel": 0,
+    "ammo": 80
+   },
+   "unit_producers": [
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 1839,
+     "class": 43,
+     "name": "Hangar",
+     "kind": 2,
+     "index": 8,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    },
+    {
+     "obj": 1849,
+     "class": 50,
+     "name": "Workshop",
+     "kind": 0,
+     "index": 17,
+     "resource": "metal",
+     "max": 3000
+    },
+    {
+     "obj": 1850,
+     "class": 50,
+     "name": "Workshop",
+     "kind": 0,
+     "index": 17,
+     "resource": "metal",
+     "max": 3000
+    },
+    {
+     "obj": 1851,
+     "class": 50,
+     "name": "Workshop",
+     "kind": 0,
+     "index": 17,
+     "resource": "metal",
+     "max": 3000
+    },
+    {
+     "obj": 1903,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 1904,
+     "class": 88,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 19,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1905,
+     "class": 88,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 19,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1906,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 1907,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1908,
+     "class": 91,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 21,
+     "resource": "fuel",
+     "max": 1500
+    },
+    {
+     "obj": 1909,
+     "class": 91,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 21,
+     "resource": "fuel",
+     "max": 1500
+    },
+    {
+     "obj": 1911,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1912,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1913,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1916,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 11,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 8000
+    },
+    {
+     "obj": 1917,
+     "class": 13,
+     "name": "Ammo Bunker",
+     "kind": 0,
+     "index": 24,
+     "resource": "ammo",
+     "max": 18000
+    },
+    {
+     "obj": 1920,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    }
+   ]
+  },
+  "22": {
+   "name": "K-29 Sinanju Airdrome",
+   "camp": 2,
+   "x": -53486.28125,
+   "y": 58507.75,
+   "caps": {
+    "metal": 3000,
+    "fuel": 21000,
+    "ammo": 25000
+   },
+   "rates": {
+    "metal": 0,
+    "fuel": 0,
+    "ammo": 80
+   },
+   "unit_producers": [
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 1926,
+     "class": 43,
+     "name": "Hangar",
+     "kind": 2,
+     "index": 8,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    },
+    {
+     "obj": 1930,
+     "class": 50,
+     "name": "Workshop",
+     "kind": 0,
+     "index": 17,
+     "resource": "metal",
+     "max": 3000
+    },
+    {
+     "obj": 1968,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 1969,
+     "class": 88,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 19,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1972,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 1979,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1980,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1981,
+     "class": 91,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 21,
+     "resource": "fuel",
+     "max": 1500
+    },
+    {
+     "obj": 1982,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1983,
+     "class": 91,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 21,
+     "resource": "fuel",
+     "max": 1500
+    },
+    {
+     "obj": 1985,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1986,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 1987,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 11,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 8000
+    }
+   ]
+  },
+  "23": {
+   "name": "K-30 Sinuiju Airdrome",
+   "camp": 2,
+   "x": -85202.515625,
+   "y": 80150.59375,
+   "caps": {
+    "metal": 3000,
+    "fuel": 21000,
+    "ammo": 25000
+   },
+   "rates": {
+    "metal": 0,
+    "fuel": 0,
+    "ammo": 80
+   },
+   "unit_producers": [
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 1993,
+     "class": 43,
+     "name": "Hangar",
+     "kind": 2,
+     "index": 8,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    },
+    {
+     "obj": 1997,
+     "class": 50,
+     "name": "Workshop",
+     "kind": 0,
+     "index": 17,
+     "resource": "metal",
+     "max": 3000
+    },
+    {
+     "obj": 2035,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 2036,
+     "class": 88,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 19,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2039,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 2046,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2047,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2048,
+     "class": 91,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 21,
+     "resource": "fuel",
+     "max": 1500
+    },
+    {
+     "obj": 2049,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2050,
+     "class": 91,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 21,
+     "resource": "fuel",
+     "max": 1500
+    },
+    {
+     "obj": 2052,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2053,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2054,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 11,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 8000
+    }
+   ]
+  },
+  "24": {
+   "name": "K-40 Cheju-Do No. 2 Airdrome",
+   "camp": 0,
+   "x": -29309.265625,
+   "y": -184375.546875,
+   "caps": {
+    "metal": 3000,
+    "fuel": 21000,
+    "ammo": 25000
+   },
+   "rates": {
+    "metal": 0,
+    "fuel": 0,
+    "ammo": 80
+   },
+   "unit_producers": [
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 2060,
+     "class": 43,
+     "name": "Hangar",
+     "kind": 2,
+     "index": 8,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    },
+    {
+     "obj": 2064,
+     "class": 50,
+     "name": "Workshop",
+     "kind": 0,
+     "index": 17,
+     "resource": "metal",
+     "max": 3000
+    },
+    {
+     "obj": 2102,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 2103,
+     "class": 88,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 19,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2106,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 2113,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2114,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2115,
+     "class": 91,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 21,
+     "resource": "fuel",
+     "max": 1500
+    },
+    {
+     "obj": 2116,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2117,
+     "class": 91,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 21,
+     "resource": "fuel",
+     "max": 1500
+    },
+    {
+     "obj": 2119,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2120,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2121,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 11,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 8000
+    }
+   ]
+  },
+  "25": {
+   "name": "K-42 Andong No. 2 Airdrome",
+   "camp": 0,
+   "x": 46326.8125,
+   "y": -48211.203125,
+   "caps": {
+    "metal": 3000,
+    "fuel": 15000,
+    "ammo": 20000
+   },
+   "rates": {
+    "metal": 0,
+    "fuel": 0,
+    "ammo": 0
+   },
+   "unit_producers": [
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 2126,
+     "class": 43,
+     "name": "Hangar",
+     "kind": 2,
+     "index": 8,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    },
+    {
+     "obj": 2130,
+     "class": 50,
+     "name": "Workshop",
+     "kind": 0,
+     "index": 17,
+     "resource": "metal",
+     "max": 3000
+    },
+    {
+     "obj": 2160,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 2161,
+     "class": 88,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 19,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2163,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 2165,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2166,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2167,
+     "class": 91,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 21,
+     "resource": "fuel",
+     "max": 1500
+    },
+    {
+     "obj": 2168,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2169,
+     "class": 91,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 21,
+     "resource": "fuel",
+     "max": 1500
+    }
+   ]
+  },
+  "26": {
+   "name": "K-47 Ch'unch'on Airdrome",
+   "camp": 0,
+   "x": 17200.9375,
+   "y": -8135.4375,
+   "caps": {
+    "metal": 3000,
+    "fuel": 24000,
+    "ammo": 25000
+   },
+   "rates": {
+    "metal": 0,
+    "fuel": 0,
+    "ammo": 80
+   },
+   "unit_producers": [
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 2184,
+     "class": 43,
+     "name": "Hangar",
+     "kind": 2,
+     "index": 8,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    },
+    {
+     "obj": 2188,
+     "class": 50,
+     "name": "Workshop",
+     "kind": 0,
+     "index": 17,
+     "resource": "metal",
+     "max": 3000
+    },
+    {
+     "obj": 2226,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 2227,
+     "class": 88,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 19,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2230,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 2237,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2238,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2239,
+     "class": 91,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 21,
+     "resource": "fuel",
+     "max": 1500
+    },
+    {
+     "obj": 2240,
+     "class": 90,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 20,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2241,
+     "class": 91,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 21,
+     "resource": "fuel",
+     "max": 1500
+    },
+    {
+     "obj": 2242,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2243,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2244,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 11,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 8000
+    },
+    {
+     "obj": 2247,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    }
+   ]
+  },
+  "27": {
+   "name": "Donggang Support Factory",
+   "camp": 3,
+   "x": -97842.171875,
+   "y": 68444.34375,
+   "caps": {
+    "metal": 7500,
+    "fuel": 33000,
+    "ammo": 76000
+   },
+   "rates": {
+    "metal": 1000,
+    "fuel": 1000,
+    "ammo": 4980
+   },
+   "unit_producers": [],
+   "buildings": [
+    {
+     "obj": 2251,
+     "class": 24,
+     "name": "Aircraft Factory",
+     "kind": 0,
+     "index": 22,
+     "resource": "metal",
+     "max": 2500
+    },
+    {
+     "obj": 2252,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 8,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 8000
+    },
+    {
+     "obj": 2253,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 9,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 10000
+    },
+    {
+     "obj": 2254,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 10,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 2255,
+     "class": 28,
+     "name": "Hardened Fuel Tank",
+     "kind": 0,
+     "index": 23,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2256,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 11,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 8000
+    },
+    {
+     "obj": 2257,
+     "class": 12,
+     "name": "Ammo workshop",
+     "kind": 1,
+     "index": 12,
+     "resource": "ammo",
+     "max": 8000,
+     "rate_per_min": 400,
+     "f3": 8000
+    },
+    {
+     "obj": 2258,
+     "class": 13,
+     "name": "Ammo Bunker",
+     "kind": 0,
+     "index": 24,
+     "resource": "ammo",
+     "max": 18000
+    }
+   ]
+  },
+  "28": {
+   "name": "Antung Industrial Center",
+   "camp": 3,
+   "x": -88592.96875,
+   "y": 79107.25,
+   "caps": {
+    "metal": 19000,
+    "fuel": 72000,
+    "ammo": 156000
+   },
+   "rates": {
+    "metal": 2000,
+    "fuel": 2000,
+    "ammo": 9000
+   },
+   "unit_producers": [
+    {
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 2261,
+     "class": 23,
+     "name": "Tank Factory",
+     "kind": 2,
+     "index": 6,
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "obj": 2262,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 10,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 2263,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 8,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 8000
+    },
+    {
+     "obj": 2264,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 14,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2265,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 9,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 10000
+    },
+    {
+     "obj": 2269,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 14,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2270,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 2271,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 2272,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 2276,
+     "class": 50,
+     "name": "Workshop",
+     "kind": 0,
+     "index": 17,
+     "resource": "metal",
+     "max": 3000
+    },
+    {
+     "obj": 2277,
+     "class": 50,
+     "name": "Workshop",
+     "kind": 0,
+     "index": 17,
+     "resource": "metal",
+     "max": 3000
+    },
+    {
+     "obj": 2279,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 8,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 8000
+    },
+    {
+     "obj": 2288,
+     "class": 50,
+     "name": "Workshop",
+     "kind": 0,
+     "index": 17,
+     "resource": "metal",
+     "max": 3000
+    },
+    {
+     "obj": 2296,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 14,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2302,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 9,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 10000
+    },
+    {
+     "obj": 2303,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 14,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2304,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 10,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 2305,
+     "class": 13,
+     "name": "Ammo Bunker",
+     "kind": 0,
+     "index": 24,
+     "resource": "ammo",
+     "max": 18000
+    },
+    {
+     "obj": 2306,
+     "class": 13,
+     "name": "Ammo Bunker",
+     "kind": 0,
+     "index": 24,
+     "resource": "ammo",
+     "max": 18000
+    }
+   ]
+  },
+  "29": {
+   "name": "P'ihyon-up Tank Factory",
+   "camp": 2,
+   "x": -84885.078125,
+   "y": 72391.96875,
+   "caps": {
+    "metal": 7500,
+    "fuel": 42000,
+    "ammo": 63000
+   },
+   "rates": {
+    "metal": 1000,
+    "fuel": 1000,
+    "ammo": 4500
+   },
+   "unit_producers": [
+    {
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 2307,
+     "class": 23,
+     "name": "Tank Factory",
+     "kind": 2,
+     "index": 6,
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "obj": 2308,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 10,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 2309,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 8,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 8000
+    },
+    {
+     "obj": 2310,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2311,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 14,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2312,
+     "class": 36,
+     "name": "Rail Yard",
+     "kind": 0,
+     "index": 3,
+     "resource": "metal",
+     "max": 2500
+    },
+    {
+     "obj": 2313,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 9,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 10000
+    },
+    {
+     "obj": 2317,
+     "class": 13,
+     "name": "Ammo Bunker",
+     "kind": 0,
+     "index": 24,
+     "resource": "ammo",
+     "max": 18000
+    },
+    {
+     "obj": 2319,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2320,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    }
+   ]
+  },
+  "30": {
+   "name": "Kusong Tank Factory",
+   "camp": 2,
+   "x": -63148.15625,
+   "y": 75152.4375,
+   "caps": {
+    "metal": 7500,
+    "fuel": 36000,
+    "ammo": 45000
+   },
+   "rates": {
+    "metal": 1000,
+    "fuel": 1000,
+    "ammo": 4500
+   },
+   "unit_producers": [
+    {
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 2323,
+     "class": 23,
+     "name": "Tank Factory",
+     "kind": 2,
+     "index": 6,
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "obj": 2324,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 10,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 2325,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 8,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 8000
+    },
+    {
+     "obj": 2326,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2327,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 14,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2328,
+     "class": 36,
+     "name": "Rail Yard",
+     "kind": 0,
+     "index": 3,
+     "resource": "metal",
+     "max": 2500
+    },
+    {
+     "obj": 2329,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 9,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 10000
+    }
+   ]
+  },
+  "31": {
+   "name": "Sin-ni Tank Factory",
+   "camp": 2,
+   "x": -49710.6875,
+   "y": 55697.90625,
+   "caps": {
+    "metal": 7500,
+    "fuel": 42000,
+    "ammo": 63000
+   },
+   "rates": {
+    "metal": 1000,
+    "fuel": 1000,
+    "ammo": 4500
+   },
+   "unit_producers": [
+    {
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 2333,
+     "class": 23,
+     "name": "Tank Factory",
+     "kind": 2,
+     "index": 6,
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "obj": 2334,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 10,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 2335,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 8,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 8000
+    },
+    {
+     "obj": 2336,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2337,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 14,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2338,
+     "class": 36,
+     "name": "Rail Yard",
+     "kind": 0,
+     "index": 3,
+     "resource": "metal",
+     "max": 2500
+    },
+    {
+     "obj": 2339,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 9,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 10000
+    },
+    {
+     "obj": 2343,
+     "class": 13,
+     "name": "Ammo Bunker",
+     "kind": 0,
+     "index": 24,
+     "resource": "ammo",
+     "max": 18000
+    },
+    {
+     "obj": 2345,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2346,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    }
+   ]
+  },
+  "32": {
+   "name": "Hungnam Port",
+   "camp": 4,
+   "x": 15043.21875,
+   "y": 66256.59375,
+   "caps": {
+    "metal": 10000,
+    "fuel": 78000,
+    "ammo": 155000
+   },
+   "rates": {
+    "metal": 2000,
+    "fuel": 2000,
+    "ammo": 9080
+   },
+   "unit_producers": [
+    {
+     "unit": "ship",
+     "resource": "metal",
+     "max": 15000,
+     "rate_per_min": 300,
+     "cost": 60000,
+     "flags": 7
+    },
+    {
+     "unit": "ship",
+     "resource": "metal",
+     "max": 15000,
+     "rate_per_min": 300,
+     "cost": 60000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 2363,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2364,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2365,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2366,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2367,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2368,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2395,
+     "class": 125,
+     "name": "Dump",
+     "kind": 0,
+     "index": 11,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 2396,
+     "class": 125,
+     "name": "Dump",
+     "kind": 0,
+     "index": 11,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 2397,
+     "class": 125,
+     "name": "Dump",
+     "kind": 0,
+     "index": 11,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 2398,
+     "class": 125,
+     "name": "Dump",
+     "kind": 0,
+     "index": 11,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 2399,
+     "class": 125,
+     "name": "Dump",
+     "kind": 0,
+     "index": 11,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 2400,
+     "class": 125,
+     "name": "Dump",
+     "kind": 0,
+     "index": 11,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 2428,
+     "class": 131,
+     "name": "Shipway",
+     "kind": 2,
+     "index": 7,
+     "unit": "ship",
+     "resource": "metal",
+     "max": 15000,
+     "rate_per_min": 300,
+     "cost": 60000,
+     "flags": 7
+    },
+    {
+     "obj": 2429,
+     "class": 131,
+     "name": "Shipway",
+     "kind": 2,
+     "index": 7,
+     "unit": "ship",
+     "resource": "metal",
+     "max": 15000,
+     "rate_per_min": 300,
+     "cost": 60000,
+     "flags": 7
+    },
+    {
+     "obj": 2430,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 8,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 8000
+    },
+    {
+     "obj": 2431,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 8,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 8000
+    },
+    {
+     "obj": 2432,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 9,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 10000
+    },
+    {
+     "obj": 2433,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 10,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 2434,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 10,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 2435,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 11,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 8000
+    },
+    {
+     "obj": 2436,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 9,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 10000
+    }
+   ]
+  },
+  "33": {
+   "name": "Hamhung Tank Factory",
+   "camp": 4,
+   "x": 11438.40625,
+   "y": 69519.96875,
+   "caps": {
+    "metal": 7500,
+    "fuel": 42000,
+    "ammo": 63000
+   },
+   "rates": {
+    "metal": 1000,
+    "fuel": 1000,
+    "ammo": 4500
+   },
+   "unit_producers": [
+    {
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 2437,
+     "class": 23,
+     "name": "Tank Factory",
+     "kind": 2,
+     "index": 6,
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "obj": 2438,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 10,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 2439,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 8,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 8000
+    },
+    {
+     "obj": 2440,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2441,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 14,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2442,
+     "class": 36,
+     "name": "Rail Yard",
+     "kind": 0,
+     "index": 3,
+     "resource": "metal",
+     "max": 2500
+    },
+    {
+     "obj": 2443,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 9,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 10000
+    },
+    {
+     "obj": 2447,
+     "class": 13,
+     "name": "Ammo Bunker",
+     "kind": 0,
+     "index": 24,
+     "resource": "ammo",
+     "max": 18000
+    },
+    {
+     "obj": 2449,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2450,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    }
+   ]
+  },
+  "34": {
+   "name": "Kumya-up Tank Factory",
+   "camp": 4,
+   "x": 5649.15625,
+   "y": 60192.71875,
+   "caps": {
+    "metal": 7500,
+    "fuel": 36000,
+    "ammo": 45000
+   },
+   "rates": {
+    "metal": 1000,
+    "fuel": 1000,
+    "ammo": 4500
+   },
+   "unit_producers": [
+    {
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 2453,
+     "class": 23,
+     "name": "Tank Factory",
+     "kind": 2,
+     "index": 6,
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "obj": 2454,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 10,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 2455,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 8,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 8000
+    },
+    {
+     "obj": 2456,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2457,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 14,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2458,
+     "class": 36,
+     "name": "Rail Yard",
+     "kind": 0,
+     "index": 3,
+     "resource": "metal",
+     "max": 2500
+    },
+    {
+     "obj": 2459,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 9,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 10000
+    }
+   ]
+  },
+  "35": {
+   "name": "Yangdog-up Tank Factory",
+   "camp": 4,
+   "x": -15152.421875,
+   "y": 42272.875,
+   "caps": {
+    "metal": 7500,
+    "fuel": 36000,
+    "ammo": 45000
+   },
+   "rates": {
+    "metal": 1000,
+    "fuel": 1000,
+    "ammo": 4500
+   },
+   "unit_producers": [
+    {
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 2463,
+     "class": 23,
+     "name": "Tank Factory",
+     "kind": 2,
+     "index": 6,
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "obj": 2464,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 10,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 2465,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 8,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 8000
+    },
+    {
+     "obj": 2466,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2467,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 14,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2468,
+     "class": 36,
+     "name": "Rail Yard",
+     "kind": 0,
+     "index": 3,
+     "resource": "metal",
+     "max": 2500
+    },
+    {
+     "obj": 2469,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 9,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 10000
+    }
+   ]
+  },
+  "36": {
+   "name": "Wonsan Port",
+   "camp": 4,
+   "x": 9352.65625,
+   "y": 40724.46875,
+   "caps": {
+    "metal": 10000,
+    "fuel": 78000,
+    "ammo": 155000
+   },
+   "rates": {
+    "metal": 2000,
+    "fuel": 2000,
+    "ammo": 9080
+   },
+   "unit_producers": [
+    {
+     "unit": "ship",
+     "resource": "metal",
+     "max": 15000,
+     "rate_per_min": 300,
+     "cost": 60000,
+     "flags": 7
+    },
+    {
+     "unit": "ship",
+     "resource": "metal",
+     "max": 15000,
+     "rate_per_min": 300,
+     "cost": 60000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 2487,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2488,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2489,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2490,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2491,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2492,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2519,
+     "class": 125,
+     "name": "Dump",
+     "kind": 0,
+     "index": 11,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 2520,
+     "class": 125,
+     "name": "Dump",
+     "kind": 0,
+     "index": 11,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 2521,
+     "class": 125,
+     "name": "Dump",
+     "kind": 0,
+     "index": 11,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 2522,
+     "class": 125,
+     "name": "Dump",
+     "kind": 0,
+     "index": 11,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 2523,
+     "class": 125,
+     "name": "Dump",
+     "kind": 0,
+     "index": 11,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 2524,
+     "class": 125,
+     "name": "Dump",
+     "kind": 0,
+     "index": 11,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 2552,
+     "class": 131,
+     "name": "Shipway",
+     "kind": 2,
+     "index": 7,
+     "unit": "ship",
+     "resource": "metal",
+     "max": 15000,
+     "rate_per_min": 300,
+     "cost": 60000,
+     "flags": 7
+    },
+    {
+     "obj": 2553,
+     "class": 131,
+     "name": "Shipway",
+     "kind": 2,
+     "index": 7,
+     "unit": "ship",
+     "resource": "metal",
+     "max": 15000,
+     "rate_per_min": 300,
+     "cost": 60000,
+     "flags": 7
+    },
+    {
+     "obj": 2554,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 8,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 8000
+    },
+    {
+     "obj": 2555,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 8,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 8000
+    },
+    {
+     "obj": 2556,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 9,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 10000
+    },
+    {
+     "obj": 2557,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 10,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 2558,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 10,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 2559,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 11,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 8000
+    },
+    {
+     "obj": 2560,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 9,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 10000
+    }
+   ]
+  },
+  "37": {
+   "name": "Anbyon-up Tank Factory",
+   "camp": 4,
+   "x": 10186.34375,
+   "y": 37525.90625,
+   "caps": {
+    "metal": 7500,
+    "fuel": 42000,
+    "ammo": 63000
+   },
+   "rates": {
+    "metal": 1000,
+    "fuel": 1000,
+    "ammo": 4500
+   },
+   "unit_producers": [
+    {
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 2561,
+     "class": 23,
+     "name": "Tank Factory",
+     "kind": 2,
+     "index": 6,
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "obj": 2562,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 10,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 2563,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 8,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 8000
+    },
+    {
+     "obj": 2564,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2565,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 14,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2566,
+     "class": 36,
+     "name": "Rail Yard",
+     "kind": 0,
+     "index": 3,
+     "resource": "metal",
+     "max": 2500
+    },
+    {
+     "obj": 2567,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 9,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 10000
+    },
+    {
+     "obj": 2571,
+     "class": 13,
+     "name": "Ammo Bunker",
+     "kind": 0,
+     "index": 24,
+     "resource": "ammo",
+     "max": 18000
+    },
+    {
+     "obj": 2573,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2574,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    }
+   ]
+  },
+  "38": {
+   "name": "Yu-dong Tank Factory",
+   "camp": 2,
+   "x": -60452.9375,
+   "y": 37989.03125,
+   "caps": {
+    "metal": 7500,
+    "fuel": 36000,
+    "ammo": 45000
+   },
+   "rates": {
+    "metal": 1000,
+    "fuel": 1000,
+    "ammo": 4500
+   },
+   "unit_producers": [
+    {
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 2577,
+     "class": 23,
+     "name": "Tank Factory",
+     "kind": 2,
+     "index": 6,
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "obj": 2578,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 10,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 2579,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 8,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 8000
+    },
+    {
+     "obj": 2580,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2581,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 14,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2582,
+     "class": 36,
+     "name": "Rail Yard",
+     "kind": 0,
+     "index": 3,
+     "resource": "metal",
+     "max": 2500
+    },
+    {
+     "obj": 2583,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 9,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 10000
+    }
+   ]
+  },
+  "39": {
+   "name": "Sunan Support Factory",
+   "camp": 2,
+   "x": -47462.125,
+   "y": 38283.53125,
+   "caps": {
+    "metal": 7500,
+    "fuel": 33000,
+    "ammo": 76000
+   },
+   "rates": {
+    "metal": 1000,
+    "fuel": 1000,
+    "ammo": 4980
+   },
+   "unit_producers": [
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 2587,
+     "class": 24,
+     "name": "Aircraft Factory",
+     "kind": 0,
+     "index": 22,
+     "resource": "metal",
+     "max": 2500
+    },
+    {
+     "obj": 2588,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 8,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 8000
+    },
+    {
+     "obj": 2589,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 9,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 10000
+    },
+    {
+     "obj": 2590,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 10,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 2591,
+     "class": 28,
+     "name": "Hardened Fuel Tank",
+     "kind": 0,
+     "index": 23,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2592,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 11,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 8000
+    },
+    {
+     "obj": 2593,
+     "class": 12,
+     "name": "Ammo workshop",
+     "kind": 1,
+     "index": 12,
+     "resource": "ammo",
+     "max": 8000,
+     "rate_per_min": 400,
+     "f3": 8000
+    },
+    {
+     "obj": 2594,
+     "class": 13,
+     "name": "Ammo Bunker",
+     "kind": 0,
+     "index": 24,
+     "resource": "ammo",
+     "max": 18000
+    },
+    {
+     "obj": 2603,
+     "class": 43,
+     "name": "Hangar",
+     "kind": 2,
+     "index": 8,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    }
+   ]
+  },
+  "40": {
+   "name": "P'yongyang Industrial Center",
+   "camp": 2,
+   "x": -46397.09375,
+   "y": 35063.34375,
+   "caps": {
+    "metal": 19000,
+    "fuel": 72000,
+    "ammo": 156000
+   },
+   "rates": {
+    "metal": 2000,
+    "fuel": 2000,
+    "ammo": 9000
+   },
+   "unit_producers": [
+    {
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 2604,
+     "class": 23,
+     "name": "Tank Factory",
+     "kind": 2,
+     "index": 6,
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "obj": 2605,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 10,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 2606,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 8,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 8000
+    },
+    {
+     "obj": 2607,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 14,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2608,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 9,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 10000
+    },
+    {
+     "obj": 2612,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 14,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2613,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 2614,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 2615,
+     "class": 87,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 18,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 2619,
+     "class": 50,
+     "name": "Workshop",
+     "kind": 0,
+     "index": 17,
+     "resource": "metal",
+     "max": 3000
+    },
+    {
+     "obj": 2620,
+     "class": 50,
+     "name": "Workshop",
+     "kind": 0,
+     "index": 17,
+     "resource": "metal",
+     "max": 3000
+    },
+    {
+     "obj": 2622,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 8,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 8000
+    },
+    {
+     "obj": 2631,
+     "class": 50,
+     "name": "Workshop",
+     "kind": 0,
+     "index": 17,
+     "resource": "metal",
+     "max": 3000
+    },
+    {
+     "obj": 2639,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 14,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2645,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 9,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 10000
+    },
+    {
+     "obj": 2646,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 14,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2647,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 10,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 2648,
+     "class": 13,
+     "name": "Ammo Bunker",
+     "kind": 0,
+     "index": 24,
+     "resource": "ammo",
+     "max": 18000
+    },
+    {
+     "obj": 2649,
+     "class": 13,
+     "name": "Ammo Bunker",
+     "kind": 0,
+     "index": 24,
+     "resource": "ammo",
+     "max": 18000
+    }
+   ]
+  },
+  "41": {
+   "name": "Chunghwa-up Tank Factory",
+   "camp": 2,
+   "x": -46214.484375,
+   "y": 28711.46875,
+   "caps": {
+    "metal": 7500,
+    "fuel": 42000,
+    "ammo": 63000
+   },
+   "rates": {
+    "metal": 1000,
+    "fuel": 1000,
+    "ammo": 4500
+   },
+   "unit_producers": [
+    {
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 2650,
+     "class": 23,
+     "name": "Tank Factory",
+     "kind": 2,
+     "index": 6,
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "obj": 2651,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 10,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 2652,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 8,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 8000
+    },
+    {
+     "obj": 2653,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2654,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 14,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2655,
+     "class": 36,
+     "name": "Rail Yard",
+     "kind": 0,
+     "index": 3,
+     "resource": "metal",
+     "max": 2500
+    },
+    {
+     "obj": 2656,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 9,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 10000
+    },
+    {
+     "obj": 2660,
+     "class": 13,
+     "name": "Ammo Bunker",
+     "kind": 0,
+     "index": 24,
+     "resource": "ammo",
+     "max": 18000
+    },
+    {
+     "obj": 2662,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2663,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    }
+   ]
+  },
+  "42": {
+   "name": "Nampo Port",
+   "camp": 2,
+   "x": -56966.65625,
+   "y": 24337.34375,
+   "caps": {
+    "metal": 10000,
+    "fuel": 78000,
+    "ammo": 155000
+   },
+   "rates": {
+    "metal": 2000,
+    "fuel": 2000,
+    "ammo": 9080
+   },
+   "unit_producers": [
+    {
+     "unit": "ship",
+     "resource": "metal",
+     "max": 15000,
+     "rate_per_min": 300,
+     "cost": 60000,
+     "flags": 7
+    },
+    {
+     "unit": "ship",
+     "resource": "metal",
+     "max": 15000,
+     "rate_per_min": 300,
+     "cost": 60000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 2680,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2681,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2682,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2683,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2684,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2685,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2712,
+     "class": 125,
+     "name": "Dump",
+     "kind": 0,
+     "index": 11,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 2713,
+     "class": 125,
+     "name": "Dump",
+     "kind": 0,
+     "index": 11,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 2714,
+     "class": 125,
+     "name": "Dump",
+     "kind": 0,
+     "index": 11,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 2715,
+     "class": 125,
+     "name": "Dump",
+     "kind": 0,
+     "index": 11,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 2716,
+     "class": 125,
+     "name": "Dump",
+     "kind": 0,
+     "index": 11,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 2717,
+     "class": 125,
+     "name": "Dump",
+     "kind": 0,
+     "index": 11,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 2745,
+     "class": 131,
+     "name": "Shipway",
+     "kind": 2,
+     "index": 7,
+     "unit": "ship",
+     "resource": "metal",
+     "max": 15000,
+     "rate_per_min": 300,
+     "cost": 60000,
+     "flags": 7
+    },
+    {
+     "obj": 2746,
+     "class": 131,
+     "name": "Shipway",
+     "kind": 2,
+     "index": 7,
+     "unit": "ship",
+     "resource": "metal",
+     "max": 15000,
+     "rate_per_min": 300,
+     "cost": 60000,
+     "flags": 7
+    },
+    {
+     "obj": 2747,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 8,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 8000
+    },
+    {
+     "obj": 2748,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 8,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 8000
+    },
+    {
+     "obj": 2749,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 9,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 10000
+    },
+    {
+     "obj": 2750,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 10,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 2751,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 10,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 2752,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 11,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 8000
+    },
+    {
+     "obj": 2753,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 9,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 10000
+    }
+   ]
+  },
+  "43": {
+   "name": "Sariwon Tank Factory",
+   "camp": 2,
+   "x": -46911.359375,
+   "y": 15761.1875,
+   "caps": {
+    "metal": 7500,
+    "fuel": 36000,
+    "ammo": 45000
+   },
+   "rates": {
+    "metal": 1000,
+    "fuel": 1000,
+    "ammo": 4500
+   },
+   "unit_producers": [
+    {
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 2754,
+     "class": 23,
+     "name": "Tank Factory",
+     "kind": 2,
+     "index": 6,
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "obj": 2755,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 10,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 2756,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 8,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 8000
+    },
+    {
+     "obj": 2757,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2758,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 14,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2759,
+     "class": 36,
+     "name": "Rail Yard",
+     "kind": 0,
+     "index": 3,
+     "resource": "metal",
+     "max": 2500
+    },
+    {
+     "obj": 2760,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 9,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 10000
+    }
+   ]
+  },
+  "44": {
+   "name": "Sin'gye-up Tank Factory",
+   "camp": 2,
+   "x": -19884.5,
+   "y": 14721.375,
+   "caps": {
+    "metal": 7500,
+    "fuel": 36000,
+    "ammo": 45000
+   },
+   "rates": {
+    "metal": 1000,
+    "fuel": 1000,
+    "ammo": 4500
+   },
+   "unit_producers": [
+    {
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 2764,
+     "class": 23,
+     "name": "Tank Factory",
+     "kind": 2,
+     "index": 6,
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "obj": 2765,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 10,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 2766,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 8,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 8000
+    },
+    {
+     "obj": 2767,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2768,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 14,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2769,
+     "class": 36,
+     "name": "Rail Yard",
+     "kind": 0,
+     "index": 3,
+     "resource": "metal",
+     "max": 2500
+    },
+    {
+     "obj": 2770,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 9,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 10000
+    }
+   ]
+  },
+  "45": {
+   "name": "Sairwon Tank Factory",
+   "camp": 4,
+   "x": 14563.25,
+   "y": 11482.21875,
+   "caps": {
+    "metal": 7500,
+    "fuel": 36000,
+    "ammo": 45000
+   },
+   "rates": {
+    "metal": 1000,
+    "fuel": 1000,
+    "ammo": 4500
+   },
+   "unit_producers": [
+    {
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 2774,
+     "class": 23,
+     "name": "Tank Factory",
+     "kind": 2,
+     "index": 6,
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "obj": 2775,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 10,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 2776,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 8,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 8000
+    },
+    {
+     "obj": 2777,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2778,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 14,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2779,
+     "class": 36,
+     "name": "Rail Yard",
+     "kind": 0,
+     "index": 3,
+     "resource": "metal",
+     "max": 2500
+    },
+    {
+     "obj": 2780,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 9,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 10000
+    }
+   ]
+  },
+  "46": {
+   "name": "Kosong-up Tank Factory",
+   "camp": 4,
+   "x": 36812.5,
+   "y": 22735.8125,
+   "caps": {
+    "metal": 7500,
+    "fuel": 36000,
+    "ammo": 45000
+   },
+   "rates": {
+    "metal": 1000,
+    "fuel": 1000,
+    "ammo": 4500
+   },
+   "unit_producers": [
+    {
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 2784,
+     "class": 23,
+     "name": "Tank Factory",
+     "kind": 2,
+     "index": 6,
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "obj": 2785,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 10,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 2786,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 8,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 8000
+    },
+    {
+     "obj": 2787,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2788,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 14,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2789,
+     "class": 36,
+     "name": "Rail Yard",
+     "kind": 0,
+     "index": 3,
+     "resource": "metal",
+     "max": 2500
+    },
+    {
+     "obj": 2790,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 9,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 10000
+    }
+   ]
+  },
+  "47": {
+   "name": "T'aet'an-up Tank Factory",
+   "camp": 2,
+   "x": -62698.03125,
+   "y": -3629.953125,
+   "caps": {
+    "metal": 7500,
+    "fuel": 36000,
+    "ammo": 45000
+   },
+   "rates": {
+    "metal": 1000,
+    "fuel": 1000,
+    "ammo": 4500
+   },
+   "unit_producers": [
+    {
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 2794,
+     "class": 23,
+     "name": "Tank Factory",
+     "kind": 2,
+     "index": 6,
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "obj": 2795,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 10,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 2796,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 8,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 8000
+    },
+    {
+     "obj": 2797,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2798,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 14,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2799,
+     "class": 36,
+     "name": "Rail Yard",
+     "kind": 0,
+     "index": 3,
+     "resource": "metal",
+     "max": 2500
+    },
+    {
+     "obj": 2800,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 9,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 10000
+    }
+   ]
+  },
+  "48": {
+   "name": "Yora-dong Tank Factory",
+   "camp": 2,
+   "x": -40055.640625,
+   "y": -5728.265625,
+   "caps": {
+    "metal": 7500,
+    "fuel": 42000,
+    "ammo": 63000
+   },
+   "rates": {
+    "metal": 1000,
+    "fuel": 1000,
+    "ammo": 4500
+   },
+   "unit_producers": [
+    {
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 2804,
+     "class": 23,
+     "name": "Tank Factory",
+     "kind": 2,
+     "index": 6,
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "obj": 2805,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 10,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 2806,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 8,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 8000
+    },
+    {
+     "obj": 2807,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2808,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 14,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2809,
+     "class": 36,
+     "name": "Rail Yard",
+     "kind": 0,
+     "index": 3,
+     "resource": "metal",
+     "max": 2500
+    },
+    {
+     "obj": 2810,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 9,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 10000
+    },
+    {
+     "obj": 2814,
+     "class": 13,
+     "name": "Ammo Bunker",
+     "kind": 0,
+     "index": 24,
+     "resource": "ammo",
+     "max": 18000
+    },
+    {
+     "obj": 2816,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2817,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    }
+   ]
+  },
+  "49": {
+   "name": "Kaesong Tank Factory",
+   "camp": 2,
+   "x": -20584.9375,
+   "y": -4941.515625,
+   "caps": {
+    "metal": 7500,
+    "fuel": 36000,
+    "ammo": 45000
+   },
+   "rates": {
+    "metal": 1000,
+    "fuel": 1000,
+    "ammo": 4500
+   },
+   "unit_producers": [
+    {
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 2820,
+     "class": 23,
+     "name": "Tank Factory",
+     "kind": 2,
+     "index": 6,
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "obj": 2821,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 10,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 2822,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 8,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 8000
+    },
+    {
+     "obj": 2823,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2824,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 14,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2825,
+     "class": 36,
+     "name": "Rail Yard",
+     "kind": 0,
+     "index": 3,
+     "resource": "metal",
+     "max": 2500
+    },
+    {
+     "obj": 2826,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 9,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 10000
+    }
+   ]
+  },
+  "50": {
+   "name": "Yeoncheon Tank Factory",
+   "camp": 2,
+   "x": -4096.03125,
+   "y": -1853.984375,
+   "caps": {
+    "metal": 7500,
+    "fuel": 42000,
+    "ammo": 63000
+   },
+   "rates": {
+    "metal": 1000,
+    "fuel": 1000,
+    "ammo": 4500
+   },
+   "unit_producers": [
+    {
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 2830,
+     "class": 23,
+     "name": "Tank Factory",
+     "kind": 2,
+     "index": 6,
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "obj": 2831,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 10,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 2832,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 8,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 8000
+    },
+    {
+     "obj": 2833,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2834,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 14,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2835,
+     "class": 36,
+     "name": "Rail Yard",
+     "kind": 0,
+     "index": 3,
+     "resource": "metal",
+     "max": 2500
+    },
+    {
+     "obj": 2836,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 9,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 10000
+    },
+    {
+     "obj": 2840,
+     "class": 13,
+     "name": "Ammo Bunker",
+     "kind": 0,
+     "index": 24,
+     "resource": "ammo",
+     "max": 18000
+    },
+    {
+     "obj": 2842,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2843,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    }
+   ]
+  },
+  "51": {
+   "name": "Araenmunjeong Tank Factory",
+   "camp": 0,
+   "x": 18256.34375,
+   "y": -6406.359375,
+   "caps": {
+    "metal": 7500,
+    "fuel": 36000,
+    "ammo": 45000
+   },
+   "rates": {
+    "metal": 1000,
+    "fuel": 1000,
+    "ammo": 4500
+   },
+   "unit_producers": [
+    {
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 2846,
+     "class": 23,
+     "name": "Tank Factory",
+     "kind": 2,
+     "index": 6,
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "obj": 2847,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 10,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 2848,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 8,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 8000
+    },
+    {
+     "obj": 2849,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2850,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 14,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2851,
+     "class": 36,
+     "name": "Rail Yard",
+     "kind": 0,
+     "index": 3,
+     "resource": "metal",
+     "max": 2500
+    },
+    {
+     "obj": 2852,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 9,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 10000
+    }
+   ]
+  },
+  "52": {
+   "name": "Yangyang Tank Factory",
+   "camp": 0,
+   "x": 48850.40625,
+   "y": -2408.875,
+   "caps": {
+    "metal": 7500,
+    "fuel": 42000,
+    "ammo": 63000
+   },
+   "rates": {
+    "metal": 1000,
+    "fuel": 1000,
+    "ammo": 4500
+   },
+   "unit_producers": [
+    {
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 2856,
+     "class": 23,
+     "name": "Tank Factory",
+     "kind": 2,
+     "index": 6,
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "obj": 2857,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 10,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 2858,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 8,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 8000
+    },
+    {
+     "obj": 2859,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2860,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 14,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2861,
+     "class": 36,
+     "name": "Rail Yard",
+     "kind": 0,
+     "index": 3,
+     "resource": "metal",
+     "max": 2500
+    },
+    {
+     "obj": 2862,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 9,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 10000
+    },
+    {
+     "obj": 2866,
+     "class": 13,
+     "name": "Ammo Bunker",
+     "kind": 0,
+     "index": 24,
+     "resource": "ammo",
+     "max": 18000
+    },
+    {
+     "obj": 2868,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2869,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    }
+   ]
+  },
+  "53": {
+   "name": "Chungyn-ri Tank Factory",
+   "camp": 1,
+   "x": -11569.765625,
+   "y": -16723.75,
+   "caps": {
+    "metal": 7500,
+    "fuel": 42000,
+    "ammo": 63000
+   },
+   "rates": {
+    "metal": 1000,
+    "fuel": 1000,
+    "ammo": 4500
+   },
+   "unit_producers": [
+    {
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 2872,
+     "class": 23,
+     "name": "Tank Factory",
+     "kind": 2,
+     "index": 6,
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "obj": 2873,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 10,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 2874,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 8,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 8000
+    },
+    {
+     "obj": 2875,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2876,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 14,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2877,
+     "class": 36,
+     "name": "Rail Yard",
+     "kind": 0,
+     "index": 3,
+     "resource": "metal",
+     "max": 2500
+    },
+    {
+     "obj": 2878,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 9,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 10000
+    },
+    {
+     "obj": 2882,
+     "class": 13,
+     "name": "Ammo Bunker",
+     "kind": 0,
+     "index": 24,
+     "resource": "ammo",
+     "max": 18000
+    },
+    {
+     "obj": 2884,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2885,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    }
+   ]
+  },
+  "54": {
+   "name": "Incheon Port",
+   "camp": 1,
+   "x": -18455.4375,
+   "y": -23490.0,
+   "caps": {
+    "metal": 10000,
+    "fuel": 78000,
+    "ammo": 155000
+   },
+   "rates": {
+    "metal": 2000,
+    "fuel": 2000,
+    "ammo": 9080
+   },
+   "unit_producers": [
+    {
+     "unit": "ship",
+     "resource": "metal",
+     "max": 15000,
+     "rate_per_min": 300,
+     "cost": 60000,
+     "flags": 7
+    },
+    {
+     "unit": "ship",
+     "resource": "metal",
+     "max": 15000,
+     "rate_per_min": 300,
+     "cost": 60000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 2902,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2903,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2904,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2905,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2906,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2907,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2934,
+     "class": 125,
+     "name": "Dump",
+     "kind": 0,
+     "index": 11,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 2935,
+     "class": 125,
+     "name": "Dump",
+     "kind": 0,
+     "index": 11,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 2936,
+     "class": 125,
+     "name": "Dump",
+     "kind": 0,
+     "index": 11,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 2937,
+     "class": 125,
+     "name": "Dump",
+     "kind": 0,
+     "index": 11,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 2938,
+     "class": 125,
+     "name": "Dump",
+     "kind": 0,
+     "index": 11,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 2939,
+     "class": 125,
+     "name": "Dump",
+     "kind": 0,
+     "index": 11,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 2967,
+     "class": 131,
+     "name": "Shipway",
+     "kind": 2,
+     "index": 7,
+     "unit": "ship",
+     "resource": "metal",
+     "max": 15000,
+     "rate_per_min": 300,
+     "cost": 60000,
+     "flags": 7
+    },
+    {
+     "obj": 2968,
+     "class": 131,
+     "name": "Shipway",
+     "kind": 2,
+     "index": 7,
+     "unit": "ship",
+     "resource": "metal",
+     "max": 15000,
+     "rate_per_min": 300,
+     "cost": 60000,
+     "flags": 7
+    },
+    {
+     "obj": 2969,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 8,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 8000
+    },
+    {
+     "obj": 2970,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 8,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 8000
+    },
+    {
+     "obj": 2971,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 9,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 10000
+    },
+    {
+     "obj": 2972,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 10,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 2973,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 10,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 2974,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 11,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 8000
+    },
+    {
+     "obj": 2975,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 9,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 10000
+    }
+   ]
+  },
+  "55": {
+   "name": "Yangno Support Factory",
+   "camp": 1,
+   "x": -12409.484375,
+   "y": -32298.640625,
+   "caps": {
+    "metal": 7500,
+    "fuel": 33000,
+    "ammo": 76000
+   },
+   "rates": {
+    "metal": 1000,
+    "fuel": 1000,
+    "ammo": 4980
+   },
+   "unit_producers": [
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 2976,
+     "class": 24,
+     "name": "Aircraft Factory",
+     "kind": 0,
+     "index": 22,
+     "resource": "metal",
+     "max": 2500
+    },
+    {
+     "obj": 2977,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 8,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 8000
+    },
+    {
+     "obj": 2978,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 9,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 10000
+    },
+    {
+     "obj": 2979,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 10,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 2980,
+     "class": 28,
+     "name": "Hardened Fuel Tank",
+     "kind": 0,
+     "index": 23,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2981,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 11,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 8000
+    },
+    {
+     "obj": 2982,
+     "class": 12,
+     "name": "Ammo workshop",
+     "kind": 1,
+     "index": 12,
+     "resource": "ammo",
+     "max": 8000,
+     "rate_per_min": 400,
+     "f3": 8000
+    },
+    {
+     "obj": 2983,
+     "class": 13,
+     "name": "Ammo Bunker",
+     "kind": 0,
+     "index": 24,
+     "resource": "ammo",
+     "max": 18000
+    },
+    {
+     "obj": 2992,
+     "class": 43,
+     "name": "Hangar",
+     "kind": 2,
+     "index": 8,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 15000,
+     "flags": 7
+    }
+   ]
+  },
+  "56": {
+   "name": "Wonju Tank Factory",
+   "camp": 0,
+   "x": 25124.25,
+   "y": -25516.09375,
+   "caps": {
+    "metal": 7500,
+    "fuel": 36000,
+    "ammo": 45000
+   },
+   "rates": {
+    "metal": 1000,
+    "fuel": 1000,
+    "ammo": 4500
+   },
+   "unit_producers": [
+    {
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 2993,
+     "class": 23,
+     "name": "Tank Factory",
+     "kind": 2,
+     "index": 6,
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "obj": 2994,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 10,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 2995,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 8,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 8000
+    },
+    {
+     "obj": 2996,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2997,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 14,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 2998,
+     "class": 36,
+     "name": "Rail Yard",
+     "kind": 0,
+     "index": 3,
+     "resource": "metal",
+     "max": 2500
+    },
+    {
+     "obj": 2999,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 9,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 10000
+    }
+   ]
+  },
+  "57": {
+   "name": "Cheonan Tank Factory",
+   "camp": 1,
+   "x": -579.21875,
+   "y": -50482.4375,
+   "caps": {
+    "metal": 7500,
+    "fuel": 42000,
+    "ammo": 63000
+   },
+   "rates": {
+    "metal": 1000,
+    "fuel": 1000,
+    "ammo": 4500
+   },
+   "unit_producers": [
+    {
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 3003,
+     "class": 23,
+     "name": "Tank Factory",
+     "kind": 2,
+     "index": 6,
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "obj": 3004,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 10,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 3005,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 8,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 8000
+    },
+    {
+     "obj": 3006,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 3007,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 14,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 3008,
+     "class": 36,
+     "name": "Rail Yard",
+     "kind": 0,
+     "index": 3,
+     "resource": "metal",
+     "max": 2500
+    },
+    {
+     "obj": 3009,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 9,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 10000
+    },
+    {
+     "obj": 3013,
+     "class": 13,
+     "name": "Ammo Bunker",
+     "kind": 0,
+     "index": 24,
+     "resource": "ammo",
+     "max": 18000
+    },
+    {
+     "obj": 3015,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 3016,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    }
+   ]
+  },
+  "58": {
+   "name": "Bonghwa Tank Factory",
+   "camp": 0,
+   "x": 50141.53125,
+   "y": -46319.859375,
+   "caps": {
+    "metal": 7500,
+    "fuel": 36000,
+    "ammo": 45000
+   },
+   "rates": {
+    "metal": 1000,
+    "fuel": 1000,
+    "ammo": 4500
+   },
+   "unit_producers": [
+    {
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 3019,
+     "class": 23,
+     "name": "Tank Factory",
+     "kind": 2,
+     "index": 6,
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "obj": 3020,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 10,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 3021,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 8,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 8000
+    },
+    {
+     "obj": 3022,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 3023,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 14,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 3024,
+     "class": 36,
+     "name": "Rail Yard",
+     "kind": 0,
+     "index": 3,
+     "resource": "metal",
+     "max": 2500
+    },
+    {
+     "obj": 3025,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 9,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 10000
+    }
+   ]
+  },
+  "59": {
+   "name": "Gunwi Tank Factory",
+   "camp": 0,
+   "x": 46106.125,
+   "y": -66815.75,
+   "caps": {
+    "metal": 7500,
+    "fuel": 42000,
+    "ammo": 63000
+   },
+   "rates": {
+    "metal": 1000,
+    "fuel": 1000,
+    "ammo": 4500
+   },
+   "unit_producers": [
+    {
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 3029,
+     "class": 23,
+     "name": "Tank Factory",
+     "kind": 2,
+     "index": 6,
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "obj": 3030,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 10,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 3031,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 8,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 8000
+    },
+    {
+     "obj": 3032,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 3033,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 14,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 3034,
+     "class": 36,
+     "name": "Rail Yard",
+     "kind": 0,
+     "index": 3,
+     "resource": "metal",
+     "max": 2500
+    },
+    {
+     "obj": 3035,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 9,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 10000
+    },
+    {
+     "obj": 3039,
+     "class": 13,
+     "name": "Ammo Bunker",
+     "kind": 0,
+     "index": 24,
+     "resource": "ammo",
+     "max": 18000
+    },
+    {
+     "obj": 3041,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 3042,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    }
+   ]
+  },
+  "60": {
+   "name": "Guchon-ri Tank Factory",
+   "camp": 0,
+   "x": 23071.65625,
+   "y": -70441.859375,
+   "caps": {
+    "metal": 7500,
+    "fuel": 36000,
+    "ammo": 45000
+   },
+   "rates": {
+    "metal": 1000,
+    "fuel": 1000,
+    "ammo": 4500
+   },
+   "unit_producers": [
+    {
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 3045,
+     "class": 23,
+     "name": "Tank Factory",
+     "kind": 2,
+     "index": 6,
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "obj": 3046,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 10,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 3047,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 8,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 8000
+    },
+    {
+     "obj": 3048,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 3049,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 14,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 3050,
+     "class": 36,
+     "name": "Rail Yard",
+     "kind": 0,
+     "index": 3,
+     "resource": "metal",
+     "max": 2500
+    },
+    {
+     "obj": 3051,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 9,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 10000
+    }
+   ]
+  },
+  "61": {
+   "name": "Kunsan Port",
+   "camp": 1,
+   "x": -18417.953125,
+   "y": -79686.34375,
+   "caps": {
+    "metal": 10000,
+    "fuel": 78000,
+    "ammo": 155000
+   },
+   "rates": {
+    "metal": 2000,
+    "fuel": 2000,
+    "ammo": 9080
+   },
+   "unit_producers": [
+    {
+     "unit": "ship",
+     "resource": "metal",
+     "max": 15000,
+     "rate_per_min": 300,
+     "cost": 60000,
+     "flags": 7
+    },
+    {
+     "unit": "ship",
+     "resource": "metal",
+     "max": 15000,
+     "rate_per_min": 300,
+     "cost": 60000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 3069,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 3070,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 3071,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 3072,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 3073,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 3074,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 3101,
+     "class": 125,
+     "name": "Dump",
+     "kind": 0,
+     "index": 11,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 3102,
+     "class": 125,
+     "name": "Dump",
+     "kind": 0,
+     "index": 11,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 3103,
+     "class": 125,
+     "name": "Dump",
+     "kind": 0,
+     "index": 11,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 3104,
+     "class": 125,
+     "name": "Dump",
+     "kind": 0,
+     "index": 11,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 3105,
+     "class": 125,
+     "name": "Dump",
+     "kind": 0,
+     "index": 11,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 3106,
+     "class": 125,
+     "name": "Dump",
+     "kind": 0,
+     "index": 11,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 3134,
+     "class": 131,
+     "name": "Shipway",
+     "kind": 2,
+     "index": 7,
+     "unit": "ship",
+     "resource": "metal",
+     "max": 15000,
+     "rate_per_min": 300,
+     "cost": 60000,
+     "flags": 7
+    },
+    {
+     "obj": 3135,
+     "class": 131,
+     "name": "Shipway",
+     "kind": 2,
+     "index": 7,
+     "unit": "ship",
+     "resource": "metal",
+     "max": 15000,
+     "rate_per_min": 300,
+     "cost": 60000,
+     "flags": 7
+    },
+    {
+     "obj": 3136,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 8,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 8000
+    },
+    {
+     "obj": 3137,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 8,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 8000
+    },
+    {
+     "obj": 3138,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 9,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 10000
+    },
+    {
+     "obj": 3139,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 10,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 3140,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 10,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 3141,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 11,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 8000
+    },
+    {
+     "obj": 3142,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 9,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 10000
+    }
+   ]
+  },
+  "62": {
+   "name": "Iksan Tank Factory",
+   "camp": 1,
+   "x": -9805.65625,
+   "y": -82565.5,
+   "caps": {
+    "metal": 7500,
+    "fuel": 42000,
+    "ammo": 63000
+   },
+   "rates": {
+    "metal": 1000,
+    "fuel": 1000,
+    "ammo": 4500
+   },
+   "unit_producers": [
+    {
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 3143,
+     "class": 23,
+     "name": "Tank Factory",
+     "kind": 2,
+     "index": 6,
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "obj": 3144,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 10,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 3145,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 8,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 8000
+    },
+    {
+     "obj": 3146,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 3147,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 14,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 3148,
+     "class": 36,
+     "name": "Rail Yard",
+     "kind": 0,
+     "index": 3,
+     "resource": "metal",
+     "max": 2500
+    },
+    {
+     "obj": 3149,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 9,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 10000
+    },
+    {
+     "obj": 3153,
+     "class": 13,
+     "name": "Ammo Bunker",
+     "kind": 0,
+     "index": 24,
+     "resource": "ammo",
+     "max": 18000
+    },
+    {
+     "obj": 3155,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 3156,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    }
+   ]
+  },
+  "63": {
+   "name": "Taegu Tank Factory",
+   "camp": 0,
+   "x": 44180.21875,
+   "y": -84234.359375,
+   "caps": {
+    "metal": 7500,
+    "fuel": 42000,
+    "ammo": 63000
+   },
+   "rates": {
+    "metal": 1000,
+    "fuel": 1000,
+    "ammo": 4500
+   },
+   "unit_producers": [
+    {
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 3159,
+     "class": 23,
+     "name": "Tank Factory",
+     "kind": 2,
+     "index": 6,
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "obj": 3160,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 10,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 3161,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 8,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 8000
+    },
+    {
+     "obj": 3162,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 3163,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 14,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 3164,
+     "class": 36,
+     "name": "Rail Yard",
+     "kind": 0,
+     "index": 3,
+     "resource": "metal",
+     "max": 2500
+    },
+    {
+     "obj": 3165,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 9,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 10000
+    },
+    {
+     "obj": 3169,
+     "class": 13,
+     "name": "Ammo Bunker",
+     "kind": 0,
+     "index": 24,
+     "resource": "ammo",
+     "max": 18000
+    },
+    {
+     "obj": 3171,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 3172,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    }
+   ]
+  },
+  "64": {
+   "name": "Angang Tank Factory",
+   "camp": 0,
+   "x": 68047.3125,
+   "y": -81180.84375,
+   "caps": {
+    "metal": 7500,
+    "fuel": 36000,
+    "ammo": 45000
+   },
+   "rates": {
+    "metal": 1000,
+    "fuel": 1000,
+    "ammo": 4500
+   },
+   "unit_producers": [
+    {
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 3175,
+     "class": 23,
+     "name": "Tank Factory",
+     "kind": 2,
+     "index": 6,
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "obj": 3176,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 10,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 3177,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 8,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 8000
+    },
+    {
+     "obj": 3178,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 3179,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 14,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 3180,
+     "class": 36,
+     "name": "Rail Yard",
+     "kind": 0,
+     "index": 3,
+     "resource": "metal",
+     "max": 2500
+    },
+    {
+     "obj": 3181,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 9,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 10000
+    }
+   ]
+  },
+  "65": {
+   "name": "Naju Tank Factory",
+   "camp": 1,
+   "x": -20977.0,
+   "y": -116812.34375,
+   "caps": {
+    "metal": 7500,
+    "fuel": 42000,
+    "ammo": 63000
+   },
+   "rates": {
+    "metal": 1000,
+    "fuel": 1000,
+    "ammo": 4500
+   },
+   "unit_producers": [
+    {
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 3185,
+     "class": 23,
+     "name": "Tank Factory",
+     "kind": 2,
+     "index": 6,
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "obj": 3186,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 10,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 3187,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 8,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 8000
+    },
+    {
+     "obj": 3188,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 3189,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 14,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 3190,
+     "class": 36,
+     "name": "Rail Yard",
+     "kind": 0,
+     "index": 3,
+     "resource": "metal",
+     "max": 2500
+    },
+    {
+     "obj": 3191,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 9,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 10000
+    },
+    {
+     "obj": 3195,
+     "class": 13,
+     "name": "Ammo Bunker",
+     "kind": 0,
+     "index": 24,
+     "resource": "ammo",
+     "max": 18000
+    },
+    {
+     "obj": 3197,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 3198,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    }
+   ]
+  },
+  "66": {
+   "name": "Namwon Tank Factory",
+   "camp": 1,
+   "x": 7400.0625,
+   "y": -101638.46875,
+   "caps": {
+    "metal": 7500,
+    "fuel": 36000,
+    "ammo": 45000
+   },
+   "rates": {
+    "metal": 1000,
+    "fuel": 1000,
+    "ammo": 4500
+   },
+   "unit_producers": [
+    {
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 3201,
+     "class": 23,
+     "name": "Tank Factory",
+     "kind": 2,
+     "index": 6,
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "obj": 3202,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 10,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 3203,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 8,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 8000
+    },
+    {
+     "obj": 3204,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 3205,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 14,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 3206,
+     "class": 36,
+     "name": "Rail Yard",
+     "kind": 0,
+     "index": 3,
+     "resource": "metal",
+     "max": 2500
+    },
+    {
+     "obj": 3207,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 9,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 10000
+    }
+   ]
+  },
+  "67": {
+   "name": "Sacheon Tank Factory",
+   "camp": 1,
+   "x": 31191.625,
+   "y": -112563.609375,
+   "caps": {
+    "metal": 7500,
+    "fuel": 42000,
+    "ammo": 63000
+   },
+   "rates": {
+    "metal": 1000,
+    "fuel": 1000,
+    "ammo": 4500
+   },
+   "unit_producers": [
+    {
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 3211,
+     "class": 23,
+     "name": "Tank Factory",
+     "kind": 2,
+     "index": 6,
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "obj": 3212,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 10,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 3213,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 8,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 8000
+    },
+    {
+     "obj": 3214,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 3215,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 14,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 3216,
+     "class": 36,
+     "name": "Rail Yard",
+     "kind": 0,
+     "index": 3,
+     "resource": "metal",
+     "max": 2500
+    },
+    {
+     "obj": 3217,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 9,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 10000
+    },
+    {
+     "obj": 3221,
+     "class": 13,
+     "name": "Ammo Bunker",
+     "kind": 0,
+     "index": 24,
+     "resource": "ammo",
+     "max": 18000
+    },
+    {
+     "obj": 3223,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 3224,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    }
+   ]
+  },
+  "68": {
+   "name": "Gimhae Tank Factory",
+   "camp": 0,
+   "x": 53784.59375,
+   "y": -107399.15625,
+   "caps": {
+    "metal": 7500,
+    "fuel": 36000,
+    "ammo": 45000
+   },
+   "rates": {
+    "metal": 1000,
+    "fuel": 1000,
+    "ammo": 4500
+   },
+   "unit_producers": [
+    {
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 3227,
+     "class": 23,
+     "name": "Tank Factory",
+     "kind": 2,
+     "index": 6,
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "obj": 3228,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 10,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 3229,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 8,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 8000
+    },
+    {
+     "obj": 3230,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 3231,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 14,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 3232,
+     "class": 36,
+     "name": "Rail Yard",
+     "kind": 0,
+     "index": 3,
+     "resource": "metal",
+     "max": 2500
+    },
+    {
+     "obj": 3233,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 9,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 10000
+    }
+   ]
+  },
+  "69": {
+   "name": "Pusan Port",
+   "camp": 0,
+   "x": 60614.53125,
+   "y": -112308.8125,
+   "caps": {
+    "metal": 10000,
+    "fuel": 78000,
+    "ammo": 155000
+   },
+   "rates": {
+    "metal": 2000,
+    "fuel": 2000,
+    "ammo": 9080
+   },
+   "unit_producers": [
+    {
+     "unit": "ship",
+     "resource": "metal",
+     "max": 15000,
+     "rate_per_min": 300,
+     "cost": 60000,
+     "flags": 7
+    },
+    {
+     "unit": "ship",
+     "resource": "metal",
+     "max": 15000,
+     "rate_per_min": 300,
+     "cost": 60000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 3251,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 3252,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 3253,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 3254,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 3255,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 3256,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 3283,
+     "class": 125,
+     "name": "Dump",
+     "kind": 0,
+     "index": 11,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 3284,
+     "class": 125,
+     "name": "Dump",
+     "kind": 0,
+     "index": 11,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 3285,
+     "class": 125,
+     "name": "Dump",
+     "kind": 0,
+     "index": 11,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 3286,
+     "class": 125,
+     "name": "Dump",
+     "kind": 0,
+     "index": 11,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 3287,
+     "class": 125,
+     "name": "Dump",
+     "kind": 0,
+     "index": 11,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 3288,
+     "class": 125,
+     "name": "Dump",
+     "kind": 0,
+     "index": 11,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 3316,
+     "class": 131,
+     "name": "Shipway",
+     "kind": 2,
+     "index": 7,
+     "unit": "ship",
+     "resource": "metal",
+     "max": 15000,
+     "rate_per_min": 300,
+     "cost": 60000,
+     "flags": 7
+    },
+    {
+     "obj": 3317,
+     "class": 131,
+     "name": "Shipway",
+     "kind": 2,
+     "index": 7,
+     "unit": "ship",
+     "resource": "metal",
+     "max": 15000,
+     "rate_per_min": 300,
+     "cost": 60000,
+     "flags": 7
+    },
+    {
+     "obj": 3318,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 8,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 8000
+    },
+    {
+     "obj": 3319,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 8,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 8000
+    },
+    {
+     "obj": 3320,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 9,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 10000
+    },
+    {
+     "obj": 3321,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 10,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 3322,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 10,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 3323,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 11,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 8000
+    },
+    {
+     "obj": 3324,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 9,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 10000
+    }
+   ]
+  },
+  "70": {
+   "name": "Yongin Tank Factory",
+   "camp": 1,
+   "x": -95.21875,
+   "y": -33086.203125,
+   "caps": {
+    "metal": 7500,
+    "fuel": 36000,
+    "ammo": 45000
+   },
+   "rates": {
+    "metal": 1000,
+    "fuel": 1000,
+    "ammo": 4500
+   },
+   "unit_producers": [
+    {
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 3325,
+     "class": 23,
+     "name": "Tank Factory",
+     "kind": 2,
+     "index": 6,
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "obj": 3326,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 10,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 3327,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 8,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 8000
+    },
+    {
+     "obj": 3328,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 3329,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 14,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 3330,
+     "class": 36,
+     "name": "Rail Yard",
+     "kind": 0,
+     "index": 3,
+     "resource": "metal",
+     "max": 2500
+    },
+    {
+     "obj": 3331,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 9,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 10000
+    }
+   ]
+  },
+  "71": {
+   "name": "Cheju-Do Tank Factory",
+   "camp": 0,
+   "x": -27850.5625,
+   "y": -182152.578125,
+   "caps": {
+    "metal": 7500,
+    "fuel": 36000,
+    "ammo": 45000
+   },
+   "rates": {
+    "metal": 1000,
+    "fuel": 1000,
+    "ammo": 4500
+   },
+   "unit_producers": [
+    {
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 3335,
+     "class": 23,
+     "name": "Tank Factory",
+     "kind": 2,
+     "index": 6,
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "obj": 3336,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 10,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 3337,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 8,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 8000
+    },
+    {
+     "obj": 3338,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 10,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 3339,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 14,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 3340,
+     "class": 36,
+     "name": "Rail Yard",
+     "kind": 0,
+     "index": 3,
+     "resource": "metal",
+     "max": 2500
+    },
+    {
+     "obj": 3341,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 9,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 10000
+    }
+   ]
+  }
+ }
+}

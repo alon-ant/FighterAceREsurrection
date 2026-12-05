@@ -1,0 +1,251 @@
+{
+ "terrain": 9,
+ "defs": {
+  "storage": [
+   {
+    "resource": "fuel",
+    "max": 3000
+   },
+   {
+    "resource": "fuel",
+    "max": 3000
+   },
+   {
+    "resource": "fuel",
+    "max": 3000
+   },
+   {
+    "resource": "metal",
+    "max": 2500
+   },
+   {
+    "resource": "ammo",
+    "max": 18000
+   }
+  ],
+  "producer": [
+   {
+    "resource": "ammo",
+    "max": 5000,
+    "rate_per_min": 80,
+    "f3": 2000
+   },
+   {
+    "resource": "ammo",
+    "max": 8000,
+    "rate_per_min": 400,
+    "f3": 2000
+   },
+   {
+    "resource": "fuel",
+    "max": 30000,
+    "rate_per_min": 1000,
+    "f3": 5000
+   },
+   {
+    "resource": "ammo",
+    "max": 45000,
+    "rate_per_min": 4500,
+    "f3": 5000
+   },
+   {
+    "resource": "metal",
+    "max": 5000,
+    "rate_per_min": 1000,
+    "f3": 8000
+   }
+  ],
+  "unit": [
+   {
+    "unit": "plane",
+    "resource": "metal",
+    "max": 4000,
+    "rate_per_min": 80,
+    "cost": 1000,
+    "flags": 7
+   },
+   {
+    "unit": "plane",
+    "resource": "metal",
+    "max": 4000,
+    "rate_per_min": 80,
+    "cost": 1000,
+    "flags": 7
+   },
+   {
+    "unit": "tank",
+    "resource": "metal",
+    "max": 4000,
+    "rate_per_min": 250,
+    "cost": 5000,
+    "flags": 7
+   },
+   {
+    "unit": "plane",
+    "resource": "metal",
+    "max": 6000,
+    "rate_per_min": 500,
+    "cost": 8000,
+    "flags": 7
+   }
+  ]
+ },
+ "scenes": {
+  "0": {
+   "name": "Bomber Airfield",
+   "camp": 2,
+   "x": 12700.0,
+   "y": 13000.0,
+   "caps": {
+    "metal": 0,
+    "fuel": 0,
+    "ammo": 8000
+   },
+   "rates": {
+    "metal": 0,
+    "fuel": 0,
+    "ammo": 400
+   },
+   "unit_producers": [
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 80,
+     "cost": 1000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 0,
+     "class": 0,
+     "name": "Hangar",
+     "kind": 2,
+     "index": 0,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 80,
+     "cost": 1000,
+     "flags": 7
+    },
+    {
+     "obj": 2,
+     "class": 12,
+     "name": "Large Ammo Bunker",
+     "kind": 1,
+     "index": 1,
+     "resource": "ammo",
+     "max": 8000,
+     "rate_per_min": 400,
+     "f3": 2000
+    }
+   ]
+  },
+  "1": {
+   "name": "Bomber Airfield",
+   "camp": 2,
+   "x": 11600.0,
+   "y": 500.0,
+   "caps": {
+    "metal": 0,
+    "fuel": 0,
+    "ammo": 8000
+   },
+   "rates": {
+    "metal": 0,
+    "fuel": 0,
+    "ammo": 400
+   },
+   "unit_producers": [
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 80,
+     "cost": 1000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 5,
+     "class": 0,
+     "name": "Hangar",
+     "kind": 2,
+     "index": 0,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 80,
+     "cost": 1000,
+     "flags": 7
+    },
+    {
+     "obj": 7,
+     "class": 12,
+     "name": "Large Ammo Bunker",
+     "kind": 1,
+     "index": 1,
+     "resource": "ammo",
+     "max": 8000,
+     "rate_per_min": 400,
+     "f3": 2000
+    }
+   ]
+  },
+  "2": {
+   "name": "Bomber Airfield",
+   "camp": 2,
+   "x": 12400.0,
+   "y": -12100.0,
+   "caps": {
+    "metal": 0,
+    "fuel": 0,
+    "ammo": 8000
+   },
+   "rates": {
+    "metal": 0,
+    "fuel": 0,
+    "ammo": 400
+   },
+   "unit_producers": [
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 80,
+     "cost": 1000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 10,
+     "class": 0,
+     "name": "Hangar",
+     "kind": 2,
+     "index": 0,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 80,
+     "cost": 1000,
+     "flags": 7
+    },
+    {
+     "obj": 12,
+     "class": 12,
+     "name": "Large Ammo Bunker",
+     "kind": 1,
+     "index": 1,
+     "resource": "ammo",
+     "max": 8000,
+     "rate_per_min": 400,
+     "f3": 2000
+    }
+   ]
+  }
+ }
+}

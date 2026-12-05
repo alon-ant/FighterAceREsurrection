@@ -353,7 +353,7 @@ for _stream in (sys.stdout, sys.stderr):
 # what a session log is read against when reconstructing which code served a run - so it must never
 # drift from the docstring again. v286 shipped with the banner still hardcoded to 'v285', which made
 # a live log claim the wrong build and sent a diagnosis down the wrong path. Bump VERSION only.
-VERSION = 'v968f10q'
+VERSION = 'v968f11m'
 
 HOST = "0.0.0.0"; PORT = 38999
 FA_EPOCH = 0x7C558180; STATUS_INDEX = 0x1FF
@@ -4931,7 +4931,9 @@ BOMBER_PLANE_NAMES = {
     "Ju-88", "Do-217E-2", "Do-217J-1", "He-111",
     "D3A", "G5N1", "G4M2", "B5N2", "Ki-67",
     # dedicated ground-attack
-    "IL-2", "IL-10", "Ju-87D-3", "Ju-87G-2", "FW-190F-8",
+    "IL-2", "IL-10", "Ju-87D-3", "Ju-87G-2",
+    # v968f11m (Alon 12-05, "both fighters"): the FW-190F-8 is OUT of this list - a fighter, as the game's own class byte
+    # says (PLANES\LIST\fw190f.pli class 1). The J9Y stays a fighter here although the game files it as attack (class 2).
     # transports
     "C-47A", "Dakota_Mk.II", "Li-2", "Ju-52/3m", "L2D2",
 }
@@ -4940,6 +4942,25 @@ BOMBER_PLANE_NAMES = {
 # that doesn't resolve is logged at startup instead of silently classing a bomber as a fighter.
 BOMBER_PLANE_IDS = {i for i, n in enumerate(PLANE_ROSTER) if n in BOMBER_PLANE_NAMES}
 _unmatched = BOMBER_PLANE_NAMES - set(PLANE_ROSTER)
+# v968f11l [WHICH SCORE THE CLIENT FILES A PLANE UNDER]: the msg-36 handler FUN_004f9d90 stores the f32 of a ground kill as
+# the local pilot's FIGHTER score (+0x54) when bit 0 of byte +0xa of his plane's list record is set, else as his BOMBER
+# score (+0x58). The record is PLANES\LIST\<plane>.pli (plane object +0x1a78 -> info +0x50; loader 0x4c7540): dword 0 =
+# the roster id, byte +0xa = the class: 1 fighter (80 planes), 2 attack, 4 dive / torpedo / light bomber, 8 medium, 16 heavy,
+# 32 transport. Read from the archives for all 121 roster ids (2026-12-05): the game's non-fighters are BOMBER_PLANE_NAMES
+# with two exceptions - the FW-190F-8 is class 1 (a fighter to the client; the server books it as a bomber) and the J9Y
+# is class 2 (attack; the server books it as a fighter). Used ONLY to pick the score a msg-36 total is written for; which
+# score the server BOOKS to is is_bomber_plane, unchanged.
+# v968f11m: with the FW-190F-8 booked as a fighter (Alon's ruling) the J9Y is the one plane left where the two differ - the
+# server books it to the FIGHTER score (same ruling), the client files a msg-36 total for it under the BOMBER score.
+CLIENT_NONFIGHTER_NAMES = (BOMBER_PLANE_NAMES - {"FW-190F-8"}) | {"J9Y"}
+CLIENT_NONFIGHTER_IDS = {i for i, n in enumerate(PLANE_ROSTER) if n in CLIENT_NONFIGHTER_NAMES}
+
+def client_files_as_fighter(plane_id):
+    """True when the client keeps a msg-36 total for this plane in the pilot's FIGHTER score."""
+    try:
+        return int(plane_id) not in CLIENT_NONFIGHTER_IDS
+    except (TypeError, ValueError):
+        return True
 
 def is_bomber_plane(plane_id):
     """v242: True if this PLANE_ROSTER id is a bomber / attacker / transport.
@@ -6015,6 +6036,49 @@ def apply_runway_collisions(d, on=True):
             return None
         old = d[x]
         new = (old | 0x20) if on else (old & ~0x20 & 0xff)
+        if new == old:
+            return None
+        d[x] = new
+        return x, old, new
+    except Exception:
+        return None
+
+# v968f11c [CARRIERS FOR NAVY AIRCRAFT ONLY] (Alon 11-30 15:06: 'need to work on allowing only navy aircraft to select the carrier
+# as a spawn point, all other aircraft .. greyed out or the carrier / the fly button greyed out when an incompatible plane is
+# selected'). The client has this rule built in; nothing has to be invented on the server.
+#   - every plane's PLI (Data00 PLANES\LIST\*.PLI = the serialised PLN_INFO) carries two bytes: +0x18 'CarrierBorne' and
+#     +0x19 'CanBeCarrierBorne' (keywords of the PLN_INFO parser, FA.exe 0x4c6bea). In the shipped data 20 aircraft have
+#     both (CARRIER_BORNE_PLANES below, 22 types - the navy aircraft), 90 more have only CanBeCarrierBorne (P-51, Bf 109 .. down to the
+#     C-47), nine heavy bombers neither.
+#   - which of the two counts is decided by GAME_DEF+0x1f4 = [PlaneSettings] CarrierLandingReal (parser 0x580db7: each
+#     value is stored after the NEXT key is pushed, so +0x1ec CarrierTabbing, +0x1f0 SpawnOnAirfiledUnderAttack, +0x1f4
+#     CarrierLandingReal, +0x1f8 CarrierArresterCableReal). All five readers of +0x1f4 do the same thing: yes -> the plane
+#     needs CarrierBorne, no -> CanBeCarrierBorne is enough. With the result the client
+#       * refuses to make a carrier the start field of a plane that does not qualify (FUN_00467d.. : type-4 airfield and
+#         not qualified -> no start-place ask at all) and skips carriers when stepping to the next / previous field
+#         (0x46c030 / 0x46c0f0), and never picks one automatically (0x4b0420, 0x441eca, 0x4b4f7b: field mask 3 instead of 7);
+#       * appends text 1506 to the plane's name in the hangar list (0x740dc7).
+#   - every arena template has it 'no' - that is why a P-51 could take the carrier.
+#   - in the serialised GAME_DEF the yes/no settings are bits, first one 0x80 (pack FUN_00575be0 writes RunwayCollisions,
+#     CarrierTabbing, SpawnOnAirfiledUnderAttack, CarrierLandingReal, CarrierArresterCableReal in a row): RunwayCollisions is
+#     bit 0x20 of the byte at len-60 (apply_runway_collisions, seen on clients), so CarrierLandingReal is bit 0x04 of the
+#     same byte. The templates' f1 / d1 / d0 there read: CarrierTabbing yes, the other three no.
+# Arena setting 'carrier_planes': 'navy' sets the bit, 'any' clears it, absent leaves the template alone.
+CARRIER_BORNE_PLANES = ('F4F-3', 'F4F-4', 'F4U-1a', 'F6F-3', 'F4U-1c', 'F4U-4', 'F4U-4C', 'Seafire', 'Martlet_I', 'A6M2', 'A6M5a', 'A6M7', 'J2M3', 'N1K2-J',
+                        'SBD-2', 'Dauntless', 'TBF-1c', 'Avenger_II', 'D3A', 'B5N2', 'FH-1_Phantom', 'HA-200')   # read from the plane files by _scratch/pli_carrier.py
+
+def apply_carrier_planes(d, navy_only=True):
+    """Set / clear [PlaneSettings] CarrierLandingReal (bit 0x04 of the flags byte at len-60) in a DECOMPRESSED GAME_DEF.
+    Same anchor as apply_runway_collisions; only that bit is touched. Returns (off, old, new) or None."""
+    try:
+        n = len(d)
+        if n < 100:
+            return None
+        x = n - 60
+        if not (d[x - 4] == 0x02 and d[x - 3] == 0xfe and d[x - 2] == 0x46):
+            return None
+        old = d[x]
+        new = (old | 0x04) if navy_only else (old & ~0x04 & 0xff)
         if new == old:
             return None
         d[x] = new
@@ -7755,6 +7819,17 @@ def build_lz_gamedef(blob, planeset=0, force_ffa=False, plane_camp=None, arena_s
             log('CRATER', f'RunwayAngle @+{_rap[0]}: {_rap[1]} -> {_ra}')
         else:
             log('CRATER', f'RunwayAngle: not located or already {_ra}; left as-is')
+    # v968f11c CARRIERS FOR NAVY AIRCRAFT ONLY: arena setting 'carrier_planes' = navy | any | (absent: as the template)
+    _cpl = str((arena_settings or {}).get('carrier_planes') or '').lower()
+    if _cpl in ('navy', 'any'):
+        if not _gamedef_tail_ok(d):
+            log('GDPATCH', f'CarrierLandingReal: tail layout not recognised (len {len(d)}) - left as-is')
+        else:
+            _cb = apply_carrier_planes(d, _cpl == 'navy')
+            if _cb:
+                log('GDPATCH', f'CarrierLandingReal @+{_cb[0]}: flags 0x{_cb[1]:02x} -> 0x{_cb[2]:02x} (carriers: {"navy aircraft only" if _cpl == "navy" else "any carrier-capable plane"})')
+            else:
+                log('GDPATCH', f'CarrierLandingReal: not located or already {"yes" if _cpl == "navy" else "no"}; left as-is')
     # v763f5 CARGO PERCENT: 0 in every template = the client will not load cargo at all
     if CARGO_PERCENT_PATCH:
         _cp = (arena_settings or {}).get('cargo_percent')
@@ -9170,6 +9245,23 @@ def console_handler():
                                f'the client asks for the GAME_DEF of the arena it clicks (the 2009 order; nothing left over in the client at exit). '
                                f'on = one GAME_DEF per room is sent before the list (v164..v968f9o; each of them stays in the client\'s memory until '
                                f'it exits: "N elements remains"). Takes effect at the next arena-list request of each pilot. `gdprime on|off`')
+            elif cmd == 'ordn':                                                         # v968f11l: ordnance release log
+                ordn_console((parts[1].split() if len(parts) > 1 else []), _src)
+            elif cmd == 'killscore':                                                    # v968f11k: stat block behind the kill entry
+                global KILL_SCORE_BEHIND_ENTRY, GK36_FIGHTER_TOTAL
+                _a = (parts[1].split() if len(parts) > 1 else [])
+                if _a and _a[0].lower() in ('on', 'off'):
+                    KILL_SCORE_BEHIND_ENTRY = (_a[0].lower() == 'on')
+                    log('SCORE', f'kill score behind the kill entry = {KILL_SCORE_BEHIND_ENTRY} by {_src}')
+                elif len(_a) >= 2 and _a[0].lower() == 'buildings' and _a[1].lower() in ('on', 'off'):
+                    GK36_FIGHTER_TOTAL = (_a[1].lower() == 'on')
+                    log('SCORE', f'msg-36 fighter total = {GK36_FIGHTER_TOTAL} by {_src}')
+                log('CONSOLE', f'killscore = {"on" if KILL_SCORE_BEHIND_ENTRY else "off"}: on = the killer of a tank, soldier, lorry or train gets his stat block '
+                               f'in the same packet as the kill entry, behind it, so the "Score:" on his kill line is that kill\'s own points; '
+                               f'off = the block is sent at the kill, ahead of the line (the wire up to v968f11j). `killscore on|off`')
+                log('CONSOLE', f'killscore buildings = {"on" if GK36_FIGHTER_TOTAL else "off"}: on = the msg 36 of a booked building kill carries a running total of the score '
+                               f'the client files the plane under, so each line reads "Score:<points of that object>"; off = the wire of v968f11k '
+                               f'(a fighter line reads "Score:0", a bomber gets one number for the whole pass). `killscore buildings on|off`')
             elif cmd == 'ailist':                                                       # v968f9o: the AI station in the clients' people lists
                 global AI_STATION_LISTED
                 _a = (parts[1].split() if len(parts) > 1 else [])
@@ -10365,6 +10457,9 @@ def console_handler():
                     log('CONSOLE', 'usage: tc status | tc trigger <scene> [room] | tc assault <scene> [n] [camp] | tc paradrop <scene> [n] [camp] | tc reset')
             elif cmd == 'ship':                                     # v967f5 NetShip probe
                 for _l in ship_console(parts[1].split() if len(parts) > 1 else [], by='console'):
+                    log('CONSOLE', _l)
+            elif cmd == 'sea':                                      # v968f10w sea transport
+                for _l in sea_console(parts[1].split() if len(parts) > 1 else [], by='console'):
                     log('CONSOLE', _l)
             elif cmd == 'navy':                                     # v968f5b scripted task groups
                 for _l in navy_console(parts[1].split() if len(parts) > 1 else [], by='console'):
@@ -14065,7 +14160,30 @@ def db_get_pilot_stat25(name):
     out['fighter_score'] = out.pop('score')
     return out
 
-def send_stat_block_25(s, reason='', dst=None, force_reliable=False):
+# v968f11k [THE SCORE ON A KILL LINE BELONGED TO THE NEXT KILL] (Taurus 12-02 18:56, messages13 + his event list: eight
+# tanks with one bomb run - seven lines 'destroyed USA tank. Score:250' and the eighth 'Score:-920', the cost of the
+# crash that followed eight seconds later). The client's kill line is a QUEUED event (FUN_00416600): when the kill-entry
+# delete arrives it stores the line together with the pilot's fighter and bomber score AS THEY ARE AT THAT MOMENT, and the
+# next msg 25 for himself prints the line with 'Score:' = his score now minus the stored one (FUN_00416670, called at the
+# end of the msg-25 handler FUN_004f65a0). The server pushed the stat block BEFORE the delete, so every kill's block
+# arrived with nothing queued, the line was stored with the points already in, and it was paid by whatever block came
+# next: the following kill's (the same 250 by luck), a crash (-920), a capture bonus six minutes later (his train of
+# 12-03, 'Score:2000'), or nothing ('Score:0' for a lorry). The block now rides BEHIND the kill entry in the same msg-13
+# container, for the killer only: line stored, block applied, exact difference printed. `killscore on|off`.
+KILL_SCORE_BEHIND_ENTRY = True
+def kill_entry_pkt(p, raw, killer, booked, why=''):
+    """(packet, carried): the msg-13 with the delete `raw` for client p. For the KILLER of a booked kill the container is
+    [delete with kill entry][his stat block 25] and carried is True; everybody else gets the delete alone."""
+    if KILL_SCORE_BEHIND_ENTRY and booked and killer is not None and p is killer:
+        try:
+            _sub25 = send_stat_block_25(killer, reason=(why + ' behind his kill entry').strip(), raw_only=True)
+            if _sub25:
+                return build_msg13(raw, _sub25), True
+        except Exception:
+            logx('SCORE', 'stat block behind the kill entry failed')
+    return build_msg13(raw), False
+
+def send_stat_block_25(s, reason='', dst=None, force_reliable=False, raw_only=False):
     """Fill the HQ SCORES screen's CAREER column from the DB via msg 25.
 
     v240: EVERY row of that screen now has its own DB column (see init_db), and STAT25_MAP maps each
@@ -14104,7 +14222,11 @@ def send_stat_block_25(s, reason='', dst=None, force_reliable=False):
             fields[9]  = STAT25_PROBE_F9
             fields[10] = STAT25_PROBE_F10
 
-    pkt = build_msg13(build_stat_block_25(s.player_index, fields))
+    _sub25 = build_stat_block_25(s.player_index, fields)
+    if raw_only:                                     # v968f11k: the sub-message alone, for a container the caller builds
+        log('STAT25', f'career -> {pilot} PI={s.player_index}: fscore={fields[9]} bscore={fields[10]} {reason}')
+        return _sub25
+    pkt = build_msg13(_sub25)
     _target = dst if dst is not None else s          # v257: allow sending s's block to a peer
     # v372f5: force_reliable overrides the unreliable move for ORDERING-DEPENDENT sends. The
     # parachuter prime (below) is one: the create-2 that follows binds the canopy to this score
@@ -19263,6 +19385,7 @@ def bomb_splash_on_cars(s, body):
                 pass
     return hits
 
+CAR_KILL_BLOCK_NET_S = 2.0      # v968f11k: a car-kill stat block that found no kill entry to ride behind goes out alone after this
 def car_killed(onum, killer, reason=''):
     """Book the kill and delete the car with a 12-byte KILL ENTRY (same shape as a tank kill:
     [id][0x53][hunter tail]) so every client prints the cyan 'has destroyed' line."""
@@ -19286,6 +19409,7 @@ def car_killed(onum, killer, reason=''):
         convoy_on_car_lost(c, kname)                                       # v964f5
     except Exception:
         logx('CONVOY', 'convoy loss note failed')
+    _owed25c = {'want': False, 'done': False, 'until': 0.0}      # v968f11k: his stat block rides behind the kill entry
     if killer is not None and kname:
         evs_on_object(c.get('room'), killer, 'car', f'destroyed a {c["name"]}')
     if killer is not None and kname and GROUND_KILL_SCORE:
@@ -19297,12 +19421,40 @@ def car_killed(onum, killer, reason=''):
                 _ng = db_bump_pilot_counter(kname, 'ai_ground', 1)
                 log('SCORE', f'{kname} +{CAR_KILL_SCORE} = car kill (0x{onum:04x} {c["name"]}) -> '
                              f'{"BOMBER" if _bomber else "FIGHTER"} score | total {_sc} rank {_old}->{_rk} ground={_ng}')
-                send_stat_block_25(killer, reason='(car kill)')
+                if KILL_SCORE_BEHIND_ENTRY:
+                    _owed25c['want'] = True
+                else:
+                    send_stat_block_25(killer, reason='(car kill)')
         except Exception:
             logx('CAR', 'car kill credit failed')
     entry = None
     if killer is not None and getattr(killer, 'my_obj_number', None) is not None:
         entry = struct.pack('<H', onum & 0x7fff) + bytes([0x53]) + kill_tail_hunter(killer, killer.my_obj_number)
+    # v968f11k: the kill line of a lorry is drawn by a decoy (or by the delayed kill-entry delete) some tenths of a second
+    # to seconds after the kill - the killer's stat block goes in THAT packet, behind the entry. _car_blk_net is the net
+    # under it: when no kill entry of this kill has gone to him by 'until' (he does not hold the lorry, no entry at all),
+    # the block is sent on its own, as before.
+    def _car_kill_pkt(_q, _raw):
+        if _owed25c['want'] and not _owed25c['done'] and _q is killer:
+            _pk, _c = kill_entry_pkt(_q, _raw, killer, True, '(car kill)')
+            if _c:
+                _owed25c['done'] = True
+            return _pk
+        return build_msg13(_raw)
+    def _car_blk_net():
+        if not _owed25c['want'] or _owed25c['done']:
+            return
+        _w = _owed25c['until'] - time.time()
+        if _w > 0.05:
+            threading.Timer(_w + 0.5, _car_blk_net).start()
+            return
+        _owed25c['done'] = True
+        try:
+            send_stat_block_25(killer, reason='(car kill)')
+        except Exception:
+            logx('CAR', 'stat block after a car kill failed')
+    if _owed25c['want']:
+        threading.Timer(CAR_KILL_BLOCK_NET_S, _car_blk_net).start()
     # v968f6h [LORRIES EXPLODE] (Alon 10-29: 'they just despawn'). The ExitDataArrive handler blows up
     # only tanks (type 3) and soldiers (0x11) on a kill-family delete; a car (type 5) is simply removed.
     # The car has its own destruction sequence - roadhit.cpp FUN_00689260: HP <= 0 -> FUN_00689160
@@ -19372,7 +19524,7 @@ def car_killed(onum, killer, reason=''):
                     except Exception:
                         pass
                 def _decoy_delete(_q=_q, _dd=_d, _raw=_ddel):
-                    _submit_send(send_rel, _q, build_msg13(_raw), f'<- decoy CAR 0x{_dd:04x} kill-entry delete (cyan line) -> {_q.current_pilot}', 3.0)
+                    _submit_send(send_rel, _q, _car_kill_pkt(_q, _raw), f'<- decoy CAR 0x{_dd:04x} kill-entry delete (cyan line) -> {_q.current_pilot}', 3.0)
                 if _w9f <= 0.0:
                     _decoy_create()
                 else:
@@ -19383,6 +19535,7 @@ def car_killed(onum, killer, reason=''):
                 _dmax = max(_dmax, _w9f + _dd_s); _wmax = max(_wmax, _w9f)
                 _nd += 1
             threading.Timer(_dmax + 1.0, lambda _dd=_d: ai_onum_released(_dd)).start()
+            _owed25c['until'] = time.time() + _dmax + 1.0                      # v968f11k: the net waits for the decoy lane
             log('CAR', f'{c["name"]} 0x{onum:04x}: lethal msg-51 to {_nh} client(s) -> explosion + wreck; cyan line via decoy 0x{_d:04x} '
                        f'to {_nd} client(s)' + (f' (one decoy at a time: this one {_wmax:.1f}s after the kill)' if _wmax > 0.0 else '')
                        + f'; plain delete of the wreck in {CAR_WRECK_S:.0f}s')
@@ -19408,9 +19561,10 @@ def car_killed(onum, killer, reason=''):
                 return bytes([0x03]) + struct.pack('<ff', 0.0, 0.0) + struct.pack('<H', _num & 0x7fff) + bytes(entry[2:])
             return bytes([0x03]) + struct.pack('<ff', 0.0, 0.0) + struct.pack('<H', _num & 0xFFFF)
         for _q, _d in _plan:
-            threading.Timer(_d, lambda _q=_q: _submit_send(send_rel, _q, build_msg13(_raw_for(_q)),
+            threading.Timer(_d, lambda _q=_q: _submit_send(send_rel, _q, (_car_kill_pkt(_q, _raw_for(_q)) if entry is not None else build_msg13(_raw_for(_q))),
                                                           f'<- delete CAR 0x{onum:04x} (kill entry, after the blast) -> {_q.current_pilot}', 3.0)).start()
         _last = max([_d for _q, _d in _plan] or [0.0]) + 0.5
+        _owed25c['until'] = time.time() + _last                                # v968f11k
         def _drop(_on=onum, _k=kname):
             _c2 = CARS.pop(_on, None)
             if _c2 is not None:
@@ -20340,6 +20494,8 @@ def convoy_pick_source(rid, terrain, camp, dst_sidx, need):
     for sidx in _camp_scenes(terrain, camp):
         if sidx == dst_sidx:
             continue
+        if not sea_same_land(terrain, sidx, dst_sidx):
+            continue                                   # v968f10w: no lorries across the water
         s = _scene_xy(terrain, sidx)
         if not s:
             continue
@@ -20755,7 +20911,7 @@ def build_ship_update(tick, onumber, payload24):
     bc, t = size // 16, ((size % 16) << 4) | 0x02
     return bytes([bc, t, 0, 0, 0x07]) + struct.pack('<HH', tick & 0xffff, onumber & 0xffff) + bytes(payload24)
 
-def spawn_ship(room_id, camp, class_id, pos, heading_deg=0.0, reason=''):
+def spawn_ship(room_id, camp, class_id, pos, heading_deg=0.0, reason='', group=0):
     if room_id is None or not tank_consts_ok():
         return None
     if int(class_id) not in SHIP_CLASSES:
@@ -20771,8 +20927,8 @@ def spawn_ship(room_id, camp, class_id, pos, heading_deg=0.0, reason=''):
     SHIPS[onum] = {'room': room_id, 'camp': int(camp) & 7, 'class': int(class_id), 'faf': faf,
                    'pos': (float(pos[0]), float(pos[1]), float(pos[2]) if len(pos) > 2 else 0.0),
                    'hdg': math.radians(heading_deg), 'peers': set(), 'created': time.time(),
-                   'name': SHIP_CLASSES.get(int(class_id), '?'), 'aux': (0, 0, 0, 0), 'flags': 0, 'pitch': 0.0, 'roll': 0.0}
-    rec = build_ship_record(AI_CLIENT_ST, onum, camp, class_id, w2=faf)
+                   'name': SHIP_CLASSES.get(int(class_id), '?'), 'aux': (0, 0, 0, 0), 'flags': 0, 'pitch': 0.0, 'roll': 0.0, 'grp': int(group) & 0x7fff}
+    rec = build_ship_record(AI_CLIENT_ST, onum, camp, class_id, w2=faf, w4=int(group) & 0x7fff)   # v968f11a: the map box binds on this id
     n = 0
     _sx, _sy = SHIPS[onum]['pos'][0], SHIPS[onum]['pos'][1]
     for p in get_sessions_in_room(room_id):
@@ -20937,8 +21093,8 @@ def ship_lane_route(terrain, a, b):
     xa = tc_scene_xy(terrain, a); xb = tc_scene_xy(terrain, b)
     if xa is None or xb is None:
         return None, 'unknown port scene'
-    anc_a = tuple(pa.get('anchor') or xa[:2]); anc_b = tuple(pb.get('anchor') or xb[:2])
-    pts = [tuple(p) for p in (pa.get('approach') or [])]
+    anc_a = tuple(sea_port_anchor(terrain, a) or xa[:2]); anc_b = tuple(sea_port_anchor(terrain, b) or xb[:2])   # v968f10y: off the piers
+    pts = [tuple(p) for p in sea_port_plan(terrain, a, anc_b)['out']]
     lane = None
     for ln in sl['lanes']:
         if int(ln.get('from', -1)) == a and int(ln.get('to', -1)) == b:
@@ -20948,8 +21104,15 @@ def ship_lane_route(terrain, a, b):
     # v968f5h: a terrain flagged "direct" (English Channel: small, no islands in the game - Alon 16:36)
     # sails port to port in a straight line by design; only the anchors need to be on water
     note = 'mapped lane' if lane is not None else ('direct sailing' if sl.get('direct') else 'NO lane mapped - straight line')
+    if lane is None:                                       # v968f11i
+        _in = [tuple(p) for p in sea_port_plan(terrain, b, anc_a)['in']]
+        _wp = water_way(terrain, pts[-1] if pts else anc_a, _in[0] if _in else anc_b)
+        if _wp and len(_wp) > 1:
+            lane = [tuple(p) for p in _wp[:-1]]; note = f'water way, {len(_wp)} legs round the land'
+        elif _wp:
+            note = 'water way: the straight leg is clear'
     pts += lane or []
-    pts += [tuple(p) for p in reversed(pb.get('approach') or [])]
+    pts += [tuple(p) for p in sea_port_plan(terrain, b, anc_a)['in']]
     pts.append(anc_b)
     return pts, note
 
@@ -21006,6 +21169,15 @@ def _ship_drive_step(onum, sh, dt, now):
                 fh = L['_form_h'] = (fh + max(-FLEET_FORM_SLEW * dt, min(FLEET_FORM_SLEW * dt, _wrap_pi(lh - fh)))) % (2.0 * math.pi)
             fx, fy = math.sin(fh), math.cos(fh); rx, ry = math.cos(fh), -math.sin(fh)
             sx = L['pos'][0] + fx * st['dy'] + rx * st['dx']; sy = L['pos'][1] + fy * st['dy'] + ry * st['dx']
+            if WATER_ON and WATER_MAPS:                    # v968f11i: her station lies on land -> she closes in on the leader
+                _wt = sh.get('_terr')
+                if _wt is None:
+                    _wt = sh['_terr'] = _probe_terrain_for_room(sh['room'])
+                if water_at(_wt, sx, sy) is False:
+                    for _wk in (0.7, 0.45, 0.25, 0.1):
+                        _wx = L['pos'][0] + (sx - L['pos'][0]) * _wk; _wy = L['pos'][1] + (sy - L['pos'][1]) * _wk
+                        if _wk == 0.1 or water_at(_wt, _wx, _wy) is not False:
+                            sx, sy = _wx, _wy; break
             dx, dy = sx - x, sy - y; dist = math.hypot(dx, dy)
             lfx, lfy = math.sin(lh), math.cos(lh)
             along = dx * lfx + dy * lfy                                                  # along the flagship's track
@@ -21077,11 +21249,42 @@ def _ship_drive_step(onum, sh, dt, now):
     return True
 
 def ship_tick_step(dt, now):
+    if abs(now - _SHIP_DMG_TICK[0]) >= 1.0:              # v968f10r: repairs, the 90 s to the sinking, wreck removal
+        _SHIP_DMG_TICK[0] = now
+        try:
+            ship_damage_tick(now)
+        except Exception:
+            logx('SHIP', 'damage tick failed')
+        try:
+            sea_tick()                                     # v968f10w
+        except Exception:
+            logx('SEA', 'sea tick failed')
+        try:
+            ships65_tick(now)                              # v968f11b
+        except Exception:
+            logx('SHIPS65', 'periodic list failed')
+        try:
+            uboat_tick(now)                                # v968f11e
+        except Exception:
+            logx('UBOAT', 'U-boat tick failed')
+        try:
+            ship_guns_tick(now)                            # v968f11f
+        except Exception:
+            logx('SHIPGUN', 'ship guns tick failed')
     for on, sh in list(SHIPS.items()):
+        if on not in SHIPS:
+            continue                                       # v968f10w: taken off the map by an arrival callback earlier in this pass
+        if sh.get('damaged'):                              # v968f10t: destroyed - the server moves her: stop, list, sink
+            try:
+                _ship_sink_step(on, sh, dt)
+            except Exception:
+                logx('SHIP', f'sink step 0x{on:04x} failed')
+            continue
         if sh.get('dead'):
             continue
         try:
-            if _ship_drive_step(on, sh, dt, now):
+            _ub = bool(UBOATS) and on in UBOATS and uboat_depth_step(on, sh, dt, now)     # v968f11e: going under / coming up
+            if _ship_drive_step(on, sh, dt, now) or _ub:
                 sh['last_sent'] = now
                 ship_broadcast_state(on)
         except Exception:
@@ -21210,6 +21413,23 @@ def fleet_script_for_room(rid):
         FLEET_SCRIPTS[t] = d
     return FLEET_SCRIPTS[t], f'mapdata/fleets_trn{t:02d}.json'
 
+# v968f11a [SHIP GROUPS] (Alon 11-30 14:02: 'ship groups should group in the map as one group like tanks (the box)').
+# FUN_004f0e50 binds a map record to the live objects of its kind: record kind 4 or 6 walks the SHIP list (kind 0, which
+# every ship record carried, binds nothing - an icon only); a ship is bound when class == uc, camp == camp and her group id
+# == w6. A ship's type id is 0xf (vtable 0xa5129c slot 1) and her group id is ship+0x338, which Create NetShip
+# (FUN_006503e0) fills from the create record's word @+4 - 0 on every ship until now. So: every sea run and task group
+# gets an id, its ships are created with it, and the room sends ONE kind-4 record per group; the client draws the box
+# around the bound ships. A record binds one class only, so it carries the class most of the group belongs to (the
+# escorts, whose ring encloses the transports) and the count of the whole group.
+SHIP_GROUP_BOX   = True        # `sea mapbox on|off`
+SHIP_GROUP_NEXT  = [1]
+YARD_M           = 0.9144
+FLEET_TG_CIRCLE_YD = 2000.0    # USF 10A formation 4-V (small task group): the ships evenly round a 2,000 yd circle about the carrier
+
+def ship_group_new():
+    g = SHIP_GROUP_NEXT[0]; SHIP_GROUP_NEXT[0] = g + 1 if g < 32000 else 1
+    return g
+
 def fleet_formation_slots(kind, n, spacing):
     """(dx right, dy forward) per escort in the flagship's frame."""
     kind = (kind or 'ring').lower(); out = []
@@ -21241,12 +21461,22 @@ def fleet_spawn(rid, g, reason=''):
     flag_cls = ship_class_lookup(str(g.get('flagship', 'carrier')), camp)
     if flag_cls is None:
         log('FLEET', f'room {rid}: group {g.get("name")!r} flagship class {g.get("flagship")!r} unknown - skipped'); return None
-    flag = spawn_ship(rid, camp, flag_cls, (sx, sy, 0.0), hdg, reason=f'(fleet {g.get("name")} flagship {reason})')
+    _grp = ship_group_new()
+    flag = spawn_ship(rid, camp, flag_cls, (sx, sy, 0.0), hdg, reason=f'(fleet {g.get("name")} flagship {reason})', group=_grp)
     if flag is None:
         return None
     gid = FLEET_NEXT_GID[0]; FLEET_NEXT_GID[0] += 1
     esc_names = list(g.get('escorts') or [])
-    slots = fleet_formation_slots(g.get('formation'), len(esc_names), float(g.get('spacing', 700.0)))
+    # v968f11a [CARRIER GROUPS] (Alon: 'also think about carrier groups'): a group led by a carrier whose script names no
+    # formation steams in the wartime circular disposition - the escorts evenly round a 2,000 yd circle about the carrier
+    # (formation 'taskgroup'; 'spacing' in the script overrides the radius). A script that names ring / column / line keeps it.
+    _form = str(g.get('formation') or '').lower()
+    if not _form and str(SHIP_CLASSES.get(int(flag_cls), '')).startswith('carrier'):
+        _form = 'taskgroup'
+    if _form in ('taskgroup', 'tg', '4v', 'circle'):
+        slots = fleet_formation_slots('ring', len(esc_names), float(g.get('spacing') or FLEET_TG_CIRCLE_YD * YARD_M))
+    else:
+        slots = fleet_formation_slots(_form or None, len(esc_names), float(g.get('spacing', 700.0)))
     escorts = []
     hr = math.radians(hdg); fx, fy = math.sin(hr), math.cos(hr); rx, ry = math.cos(hr), -math.sin(hr)
     for name, (dx, dy) in zip(esc_names, slots):
@@ -21254,7 +21484,7 @@ def fleet_spawn(rid, g, reason=''):
         if cls is None:
             log('FLEET', f'room {rid}: group {g.get("name")!r} escort class {name!r} unknown - skipped'); continue
         ex, ey = sx + fx * dy + rx * dx, sy + fy * dy + ry * dx
-        on = spawn_ship(rid, camp, cls, (ex, ey, 0.0), hdg, reason=f'(fleet {g.get("name")} escort {reason})')
+        on = spawn_ship(rid, camp, cls, (ex, ey, 0.0), hdg, reason=f'(fleet {g.get("name")} escort {reason})', group=_grp)
         if on is None:
             continue
         SHIPS[on]['drive'] = {'route': [], 'mps': ship_phys(cls)['vmax'], 'started': time.time(), 'reason': f'(station on 0x{flag:04x})',
@@ -21267,6 +21497,12 @@ def fleet_spawn(rid, g, reason=''):
     if pts:
         loop = bool(g.get('loop', True))
         ship_set_route(flag, pts, float(g.get('speed', 10.0)), reason=f'(fleet {g.get("name")} patrol{" loop" if loop else ""})')
+        try:                                               # v968f11i: say so when a hand-written leg runs over land
+            _bad = water_legs_check(_probe_terrain_for_room(SHIPS[flag]['room']), [SHIPS[flag]['pos']] + list(pts) + ([pts[0]] if loop else []))
+            if _bad:
+                log('WATER', f'fleet {g.get("name")}: patrol leg(s) {_bad} cross land (hand-written points in fleets_trnNN.json - not changed)')
+        except Exception:
+            logx('WATER', 'fleet patrol check failed')
         if loop:
             SHIPS[flag]['drive']['loop'] = list(pts)
     FLEETS[gid] = {'room': rid, 'camp': camp, 'name': str(g.get('name') or f'TG-{gid}'), 'flag': flag, 'escorts': escorts,
@@ -21377,12 +21613,24 @@ CARRIER_TAKEOFF_INTERVAL_S = 20.0
 CARRIER_CLEAR_TIMEOUT_S = 120.0   # a cleared pilot who never rolls gives the slot back
 
 def carrier_queue_cfg(rid):
+    # v968f11d: both are arena settings on the website now ('Carrier take-off queue'). An interval of 0 is a real value (no
+    # pause between clearances) - the old `or default` turned it back into 20 s; each value falls back on its own.
+    n, iv = CARRIER_TAKEOFF_REQUESTS, CARRIER_TAKEOFF_INTERVAL_S
     try:
         st = db_get_room_settings(rid) or {}
-        return (max(1, int(st.get('carrier_takeoff_requests') or CARRIER_TAKEOFF_REQUESTS)),
-                max(0.0, float(st.get('carrier_takeoff_interval') or CARRIER_TAKEOFF_INTERVAL_S)))
     except Exception:
-        return CARRIER_TAKEOFF_REQUESTS, CARRIER_TAKEOFF_INTERVAL_S
+        st = {}
+    try:
+        if st.get('carrier_takeoff_requests') not in (None, ''):
+            n = max(1, min(20, int(st.get('carrier_takeoff_requests'))))
+    except (TypeError, ValueError):
+        pass
+    try:
+        if st.get('carrier_takeoff_interval') not in (None, ''):
+            iv = max(0.0, min(600.0, float(st.get('carrier_takeoff_interval'))))
+    except (TypeError, ValueError):
+        pass
+    return n, iv
 
 def carrier_queue_send(s, onum, af, state):
     try:
@@ -21398,11 +21646,19 @@ def _handle_takeoff_request_55(s, pl):
     onum, af, flag = struct.unpack_from('<H', body, 5)[0], body[7], body[8]
     q = CARRIER_QUEUES.setdefault(af, {'waiting': [], 'cleared': {}, 'last_clear': 0.0})
     if flag == 0:
+        if carrier_af_closed(af):                          # v968f10r: her deck is out of action
+            log('CARRIER', f'{s.current_pilot} asks to take off from airfield {af} - the deck is closed (carrier damaged), not queued')
+            try:
+                tc_say(getattr(s, 'current_room', None), 'The flight deck is out of action - no take-offs from this carrier.', to=s)
+            except Exception:
+                pass
+            return
         if s in q['cleared'] or any(x[0] is s for x in q['waiting']):
             return
         q['waiting'].append((s, onum))
+        _qn, _qi = carrier_queue_cfg(getattr(s, 'current_room', None))
         log('CARRIER', f'{s.current_pilot} (0x{onum:04x}) asks to take off from airfield {af} -> queue position {len(q["waiting"])} '
-                       f'({len(q["cleared"])} cleared)')
+                       f'({len(q["cleared"])} cleared; this arena clears {_qn} at a time, {_qi:g} s apart)')
         carrier_queue_tick(force_af=af)
     else:
         carrier_queue_leave(s, reason='airborne')
@@ -21430,7 +21686,7 @@ def carrier_queue_tick(force_af=None):
               next((getattr(p, 'current_room', None) for p in q['cleared']), None)
         n_req, interval = carrier_queue_cfg(rid)
         changed = force_af == af
-        while q['waiting'] and len(q['cleared']) < n_req and now - q['last_clear'] >= interval:
+        while q['waiting'] and len(q['cleared']) < n_req and now - q['last_clear'] >= interval and not carrier_af_closed(af):   # v968f10r
             p, o = q['waiting'].pop(0)
             q['cleared'][p] = now; q['last_clear'] = now; changed = True
             carrier_queue_send(p, o, af, 1)
@@ -21445,17 +21701,2769 @@ def ship_recreate_for(s, reason='', near_xy=None, at_confirm=False):
     world) made them invisible for good (Alon 07:42)."""
     rid = getattr(s, 'current_room', None); addr = getattr(s, 'addr', None)
     todo = [(on, sh) for on, sh in list(SHIPS.items()) if sh['room'] == rid and addr not in sh['peers'] and not sh.get('dead')
+            and not ('sub_z' in sh and uboat_hidden_from(sh, s))               # v968f11e
             and (near_xy is None or _recreate_allowed(s, on, 'ship', sh['pos'][0], sh['pos'][1], near_xy, at_confirm=at_confirm))]
     n = 0
     for on, sh in todo:
-        body = bytes([0x02]) + _ensure_ai_client_on(s) + build_ship_record(AI_CLIENT_ST, on, sh['camp'], sh['class'], w2=sh.get('faf', 0))
+        body = bytes([0x02]) + _ensure_ai_client_on(s) + build_ship_record(AI_CLIENT_ST, on, sh['camp'], sh['class'], w2=sh.get('faf', 0), w4=sh.get('grp', 0))
         sh['peers'].add(addr)
         _submit_send(send_rel, s, build_msg13(body), f'<- CreateObject 2 SHIP 0x{on:04x} (re-create {reason})', to=3.0)
         n += 1
     if n:
         log('SHIP', f'{s.current_pilot}: re-created {n} ship(s) {reason}')
         threading.Timer(1.0, lambda: [ship_broadcast_state(on) for on, _sh in todo]).start()
+        for _on_r, _sh_r in todo:                          # v968f10r: a carrier whose deck is closed is closed for him too
+            if _sh_r.get('deck_closed'):
+                threading.Timer(1.5, ship_deck_update, args=(_on_r, _sh_r), kwargs={'only': s}).start()
+            if any(_s for _s, _p in (_sh_r.get('smoke') or [])):                 # v968f10t: and her smoke
+                threading.Timer(1.6, ship_smoke_send, args=(_on_r, _sh_r), kwargs={'only': s, 'why': '(re-create)'}).start()
     return n
+
+# --- v968f10r SHIPS CAN BE SUNK ---------------------------------------------------------------------------------
+# Alon 11-30 ('back to boats', open list item 1: 'ships cannot be sunk - hits on a ship are only logged').
+# How the 2009 game does it (FA.exe: SHIP\shiphit.cpp, work3\ShipDamage\ShipDamage.cpp, NET\VNet_Snd/_Rcv.cpp):
+#  * The SHOOTER's client reports every hit on a NetShip with msg 75 / 0x4b 'HitToShip' (ship hit FUN_00655880 ->
+#    FUN_004fd0e0, flushed once a second by FUN_004fc880): [0x4b] then groups [victim s16][hunter s16][n u8] +
+#    n x 9 B [kind u8][power u16][x s16][y s16][z s16] - the hit point in the ship's own axes. power = the weapon's
+#    power x its ship factor - the class armour of the .spd (65 battleship / cruiser, 50 the others). Bullets come
+#    too (power under 100). msg 51 is never used for a ship (FUN_00655870 'Wrong way to process Hit To Ship').
+#  * The host hands the hits on and EVERY client runs the ship's damage model on them (handler FUN_004f3ef0 ->
+#    FUN_00656020; a group whose ship or hunter plane the client does not hold is skipped): power <= 100 does
+#    nothing; the hull is four boxes chosen by the signs of x and y (FUN_00590310); Box::AddDamage (FUN_0058f900):
+#    damage = power - armour, crit_pct % of the hits are multiplied by a random factor, state 0..5 = how many of
+#    the steps 10/25/50/75/100 % of 'max' the box has reached (smoke and fire per box follow the state); every
+#    60 s each box repairs 'repair' (FUN_005901d0). The numbers are the game's own AIUNITS\<class>.sdd
+#    (Data00.all, 11 dwords) - SHIP_DAMAGE_PARAMS below. For scale: bombs 2 700 (50 kg) .. 39 000 (1000 kg),
+#    torpedoes 26 000 .. 44 000, rockets 350 .. 3 000 (PLANES\WPN\bombtbl.tbb / torptbl.tbt / rocktbl.tbr).
+#  * A box at state 5 = 'Ship is damaged' (FUN_0058ffe0): she stops, the HOST writes the kill (Msn_Exit
+#    FUN_0045d930(.., MEC 5, EEC 9) = msg 33 [0x21][1][ship][0x59][hunter tail]) and 90 s later the Kill event
+#    sinks her (Ship::Kill FUN_0064c920 - the model's own sinking sequence).
+#  * The host's NetShip update tells everybody: flags byte (+0xf) bit 1 = damaged, bit 2 = killed (Pack
+#    0x6566e6.., Unpack tail 0x656bdd..: bit 2 -> Ship::Kill on the receiving client, once).
+#  * A carrier's deck closes with msg 78 / 0x4e [0x4e][airfield u8][ship u16][available u8] (Ship.cpp 0x64b7e4,
+#    client ChangeCarrierCB FUN_004f51d0) while a box is at state 4 or more.
+# Until now the server had no handler for msg 75: the generic echo returned it to the shooter alone, nobody else
+# saw anything and nothing could sink. Now the server is the host of the model: it books the damage, hands the
+# hits to every client holding the ship (smoke, fire and explosions are then the game's own), decides 'destroyed'
+# and 'sunk', says so in the ship's update flags, and writes the kill line and the score.
+# The one thing a client still does on its own is the random 'crit' factor: the server rolls it and hands on the
+# power AS BOOKED (damage + armour), so a client that does not roll one itself matches the server exactly; one
+# that does can be a step ahead until the flags bring everybody together again.
+SHIP_DAMAGE_ON      = True
+SHIP_HIT_RELAY      = False       # v968f10t: OFF - a NetShip has no damage model on the client (ship+0x308 = 0), a relayed msg 75 does nothing there
+SHIP_KILL_LINE_33   = True        # the game's own 'has destroyed' line (msg 33, type 0x59); off: an AI line for everybody
+SHIP_CARRIER_CLOSE  = True        # msg 78: the flight deck closes at box state 4 and when she is destroyed
+SHIP_FRIENDLY_FIRE  = False       # hits on a ship of the shooter's own side do nothing
+SHIP_HIT_MIN_POWER  = 100         # FUN_00656020 'cmp power, 100 / jle': at or below this the client does nothing either
+SHIP_STRENGTH_PCT   = 100.0       # hull strength in % of the game's numbers (`ship strength`); the clients are kept in step
+SHIP_REPAIR_S       = 60.0        # RepairStep event, 60 000 ms
+SHIP_SINK_DELAY_S   = 90.0        # 'Ship is damaged' -> Kill event, 90 000 ms
+SHIP_WRECK_S        = 180.0       # sinking -> the object is removed
+SHIP_CREDIT_PCT     = 10.0        # GAME_DEF ShipDamagePercent (default 10): share of the damage that counts as an assist
+SHIP_STATE_STEPS    = (10, 25, 50, 75, 100)
+SHIP_DAMAGE_PARAMS  = {           # AIUNITS\<class>.sdd: crit %, crit factor range, box max, armour (subtracted per hit), repair per minute
+    'battle':  dict(crit_pct=2,  crit=(1.0, 2.0), max=130000, armour=600, repair=500),
+    'carrier': dict(crit_pct=5,  crit=(1.0, 2.0), max=90000,  armour=500, repair=500),
+    'cruiser': dict(crit_pct=2,  crit=(1.0, 2.0), max=60000,  armour=400, repair=300),
+    'cargo':   dict(crit_pct=10, crit=(1.0, 3.0), max=30000,  armour=300, repair=200),
+    'uboat':   dict(crit_pct=10, crit=(1.0, 3.0), max=20000,  armour=300, repair=200),
+}
+SHIP_KILL_SCORE     = {'battle': 5000, 'carrier': 4000, 'cruiser': 2000, 'cargo': 1500, 'uboat': 1500}   # the .spd values = the 2004 sheet
+SHIP_PRETTY         = {'battle': 'battleship', 'carrier': 'aircraft carrier', 'cruiser': 'cruiser', 'cargo': 'cargo ship', 'uboat': 'U-boat'}
+SHIP_FLAG_DAMAGED   = 0x02
+SHIP_FLAG_KILLED    = 0x04
+SHIP_STATS          = {'msgs': 0, 'records': 0, 'small': 0, 'applied': 0, 'rejected': 0, 'relayed': 0, 'destroyed': 0, 'sunk': 0}
+_SHIP_DMG_TICK      = [0.0]
+
+# v968f10v [THE 4000 lb BOMB THAT DID 114 DAMAGE] (Alon 11-30 12:12: 'bombed ship with 4000 lb bombs multiple times.
+# didn't sink.' Log 12:04-12:08: eight hits, every one 'power 414'). The client writes the hit's power into the msg-75
+# record as a 16-bit word (FUN_004fd0e0 'mov word ptr [esi+1], ax') after subtracting the class armour: the GB Cookie
+# is 66000 in bombtbl.tbb, 66000 - 50 = 65950 = 0x1019E -> the wire carries 0x019E = 414. Three weapons are over the
+# word: Cookie 66000, SC-1800 67000, FAB-2000 68000 (the US 4000 lb, 62000, and every torpedo fit). What they wrap to
+# - 414 / 1414 / 2414 on a 50-armour class, 399 / 1399 / 2399 on a 65 one - is no other weapon's value: rockets give
+# 350..3000 minus the armour (300, 750, 950, 1350, 1550, 1850, 1950, 2150, 2950), the lightest bomb 2650. So an exact
+# match is taken as the heavy bomb and the 65536 is put back. The torpedoes of the same tests confirm the rule
+# 'weapon power - armour' (26000 -> 25950, 40000 -> 39950).
+SHIP_SPD_ARMOUR     = {'battle': 65, 'cruiser': 65, 'carrier': 50, 'cargo': 50, 'uboat': 50}   # AIUNITS\*.spd, subtracted by the SHOOTER's client
+SHIP_HEAVY_POWERS   = (66000, 67000, 68000)                                                    # bombtbl.tbb entries above 65535
+
+def ship_power_unwrap(sh, power):
+    a = int(SHIP_SPD_ARMOUR.get(ship_family(sh['class']), 50))
+    for t in SHIP_HEAVY_POWERS:
+        if int(power) == ((t - a) & 0xffff):
+            return t - a
+    return int(power)
+
+def ship_dmg_params(sh):
+    return SHIP_DAMAGE_PARAMS.get(ship_family(sh['class'])) or SHIP_DAMAGE_PARAMS['cargo']
+
+def ship_dmg_state(sh):
+    st = sh.get('dmg')
+    if st is None:
+        st = sh['dmg'] = {'box': [0, 0, 0, 0], 'by': {}, 'last': None, 'rep_at': time.time(), 'hits': 0}
+    return st
+
+def ship_box_pct(sh, i):
+    st = sh.get('dmg')
+    return 0 if st is None else int(st['box'][i] * 100 // max(1, int(ship_dmg_params(sh)['max'])))
+
+def ship_box_state(sh, i):
+    pct = ship_box_pct(sh, i)
+    return sum(1 for t in SHIP_STATE_STEPS if pct >= t)
+
+def ship_dmg_brief(sh):
+    if sh.get('dead'):
+        return f' SINKING, removed in {max(0, int(SHIP_WRECK_S - (time.time() - sh.get("sunk_at", time.time()))))} s'
+    if sh.get('damaged'):
+        return f' DESTROYED by {sh.get("killer") or "?"}, sinks in {max(0, int(SHIP_SINK_DELAY_S - (time.time() - sh["damaged"])))} s'
+    if not sh.get('dmg'):
+        return ''
+    return ' hull ' + '/'.join(str(ship_box_pct(sh, i)) for i in range(4)) + '%' + (' deck closed' if sh.get('deck_closed') else '')
+
+def ship_holders(sh):
+    return [p for p in get_sessions_in_room(sh['room']) if getattr(p, 'addr', None) in sh['peers'] and getattr(p, 'entered_game', False)]
+
+def ship_hit_group(victim, hunter, recs):
+    """One msg-75 group: [victim s16][hunter s16][n u8] + n x [kind u8][power u16][x s16][y s16][z s16]."""
+    return struct.pack('<HHB', victim & 0xffff, hunter & 0xffff, len(recs)) + \
+           b''.join(struct.pack('<BHhhh', k & 0xff, max(0, min(0xffff, int(p))), x, y, z) for k, p, x, y, z in recs)
+
+def ship_relay_hits(onum, sh, hunter, recs, why=''):
+    """Hand hits to every client holding the ship (the shooter too - his client does not count its own hits on a
+    NetShip, it waits for them to come back). hunter None = each reader's own plane (console test hits)."""
+    if not SHIP_HIT_RELAY or not recs:
+        return 0
+    n = 0
+    for i in range(0, len(recs), 120):
+        part = recs[i:i + 120]
+        for p in ship_holders(sh):
+            h = hunter if hunter is not None else getattr(p, 'my_obj_number', None)
+            if h is None:
+                continue
+            pkt = build_ingame_pkt(bytes([0x4b]) + ship_hit_group(onum, h, part))
+            _submit_send(send_rel, p, pkt, f'<- HitToShip 75 0x{onum:04x} x{len(part)} {why}', to=3.0); n += 1
+    SHIP_STATS['relayed'] += n
+    return n
+
+def carrier_af_closed(af):
+    return any(sh_.get('faf') == af and (sh_.get('deck_closed') or sh_.get('damaged') or sh_.get('dead')) for sh_ in list(SHIPS.values()))
+
+def ship_deck_update(onum, sh, only=None):
+    """msg 78: open / close a carrier's flight deck on the clients. only = one session (a joiner)."""
+    if not sh.get('faf') or not SHIP_CARRIER_CLOSE:
+        return None
+    closed = bool(sh.get('damaged') or sh.get('dead') or any(ship_box_state(sh, i) >= 4 for i in range(4)))
+    if only is None:
+        if closed == bool(sh.get('deck_closed')):
+            return closed
+        sh['deck_closed'] = closed
+        log('CARRIER', f'room {sh["room"]}: {sh["name"]} 0x{onum:04x} (floating airfield {sh["faf"]}) flight deck {"CLOSED" if closed else "open again"}'
+                       f' - hull {"/".join(str(ship_box_pct(sh, i)) for i in range(4))}%')
+    elif not closed:
+        return closed
+    pkt = build_ingame_pkt(bytes([0x4e, int(sh['faf']) & 0xff]) + struct.pack('<H', onum & 0xffff) + bytes([0 if closed else 1]))
+    for p in ([only] if only is not None else ship_holders(sh)):
+        _submit_send(send_rel, p, pkt, f'<- carrier state 78 airfield {sh["faf"]} 0x{onum:04x} available={0 if closed else 1}', to=3.0)
+    return closed
+
+def ship_apply_hit(onum, sh, power, x, y, shooter=None, how='msg-75', z=0):
+    """Book one hit on the hull. Returns the power to hand on to the clients (the hit as THEY must count it)."""
+    power = int(power)
+    if sh.get('damaged') or sh.get('dead'):
+        return power                                       # already destroyed: the effects only
+    P = ship_dmg_params(sh); st = ship_dmg_state(sh)
+    arm = int(P['armour'])
+    dmg = power - arm
+    if dmg <= 0:
+        return power
+    crit = 1.0
+    if _rnd.randrange(100) < int(P['crit_pct']):
+        crit = _rnd.uniform(float(P['crit'][0]), float(P['crit'][1]))
+    eff = max(1, int(round(dmg * crit * 100.0 / max(1.0, float(SHIP_STRENGTH_PCT)))))
+    if SHIP_HIT_RELAY:
+        eff = min(0xffff - arm, eff)                       # only what one relayed record can carry (v968f10v: no cap without the relay)
+    box = (1 if x > 0 else 0) + (2 if y < 0 else 0)        # v968f10t: +2 = y < 0 = aft (FUN_00590310 'test ah,5 / jp' skips on y >= 0)
+    s0 = ship_box_state(sh, box)
+    st['box'][box] += eff; st['hits'] += 1
+    who = getattr(shooter, 'current_pilot', None) if shooter is not None else None
+    if who:
+        st['by'][who] = st['by'].get(who, 0) + eff; st['last'] = who
+    s1 = ship_box_state(sh, box)
+    SHIP_STATS['applied'] += 1
+    log('SHIPHIT', f'{who or how} hit {sh["name"]} 0x{onum:04x} camp {sh["camp"]}: power {power} at ({x},{y}) -> box {box} +{eff}'
+                   + (f' (crit x{crit:.2f})' if crit != 1.0 else '') + (f' (strength {SHIP_STRENGTH_PCT:g}%)' if SHIP_STRENGTH_PCT != 100.0 else '')
+                   + f' = {st["box"][box]}/{P["max"]} ({ship_box_pct(sh, box)}%, state {s0}->{s1}) hull {"/".join(str(ship_box_pct(sh, i)) for i in range(4))}% ({how})')
+    if s1 != s0:                                           # v968f10t: the box changed state -> smoke / blast on that box, on every client
+        ship_smoke_set(onum, sh, box, s1, (x, y, z), why=f'(box {box} state {s0}->{s1})')
+    if s1 >= 5:
+        ship_damaged(onum, shooter, reason=f'({how})')
+    else:
+        ship_deck_update(onum, sh)
+    return eff + arm
+
+# --- v968f10t SMOKE PER HULL BOX (msg 12) AND THE SINKING ---------------------------------------------------------
+# Alon 11-30 10:38 after the first ship sunk on v968f10r: 'after 90 seconds from the kill the explosion/damage and
+# smoke animations displayed, and 180 seconds later the ship despawned. the smoke and damage animations should occur
+# immediately ... the ship should sink nicely and not despawn'. Then an offline run recorded with fa_ship_watch.py
+# (mapdata\ship_watch_20261130_104815.jsonl: 8 cargo ships, one taken to state 2 / 4, one destroyed and followed for
+# 162 s) and FA.exe:
+#  * a NetShip has NO damage model on the client: Create NetShip (FUN_006503e0) builds the Ship without a ShipDamage
+#    (its only constructor call is 0x650af7, the local / AI ship). The 'every client runs the model' of v968f10r was
+#    wrong, the relayed hits did nothing.
+#  * what a client shows of the damage comes from the host as msg 12 'State' (engine Network.cpp FUN_007e3e40:
+#    [0x0c][mode u8][object u16][data] -> object vfunc +0x14 = FUN_00426f10). mode 1 = smoke info: one entry per hull
+#    box, FOUR for every ship (Ship ctor 0x64d0ff 'push 4'), each [0x00] or [state u8][position 5 B] -> Ship
+#    OnBoxState FUN_0064a300 puts the effect on that box (effect table 0xc139f0: state 1 -> 13, 2 -> 12, 3/4/5 -> 14).
+#    The parser reads exactly four entries and asserts on a short message. Position = engine packed vector
+#    FUN_007ccba0, 1/40 m in the ship's axes: y 14 bits, z 14 bits, x 12 bits. Host sender FUN_00427c90, 1 s after a
+#    change. Recorded: a box reaching state 4 -> '04 <pos>', 2.0 s later '01 <pos>'; state 5 -> '05 ..' then '01 ..'
+#    1.4 s later; a state 2 stayed '02' for the 8 s the mission still ran. So: the blast, then smoke on that box.
+#  * the hull box: x > 0 = starboard, y < 0 = AFT. Box = (x > 0) + 2 * (y < 0) - v968f10r had the halves swapped.
+#  * the sinking is not played by the client: the host MOVES the ship and its update carries it (Pack 0x656590:
+#    position incl. height from the Object3D, pitch <- ship+0x3a0, heading <- +0x3a4, roll <- +0x3a8). Recorded, cargo
+#    ship destroyed by its starboard-aft box at 7.3 m/s: stopped in 3 s; over 33 s she lists 58 deg to the damaged
+#    side with the bow 8 deg up, 0.7-1.8 m lower in the water, and stays so; at +90 s (Kill) she goes down at
+#    1.2 then 0.78 m/s, the list easing to 27 deg by +160 s. SHIP_LIST_TABLE / SHIP_SINK_TABLE are those numbers;
+#    other classes have not been recorded and use the same curves.
+SHIP_SMOKE_ON        = True
+SHIP_SMOKE_SETTLE_S  = 2.0        # a box at state 3+ shows the blast, then drops to state-1 smoke (recorded 1.4 - 2.0 s)
+SHIP_STOP_DECEL      = 2.2        # m/s2: 7.3 m/s -> 0 in 3 s
+SHIP_LIST_TABLE = [   # s since destroyed: (pitch deg bow up, roll deg to the damaged side, height m)
+    (0, 0.0, 0.0, 0.0), (1, 1.6, 0.5, -0.74), (2, 2.9, 1.5, -1.07), (3, 3.2, 3.2, -1.19), (4, 2.6, 5.4, -1.26), (6, 2.4, 10.9, -1.4),
+    (8, 4.1, 16.3, -1.52), (10, 4.3, 22.7, -1.67), (13, 5.6, 32.2, -1.76), (16, 6.5, 40.0, -1.74), (19, 7.5, 46.4, -1.51),
+    (22, 7.8, 51.4, -1.26), (25, 8.1, 54.8, -1.04), (28, 8.2, 56.7, -0.88), (31, 8.3, 57.7, -0.77), (34, 8.3, 58.0, -0.72),
+    (40, 8.2, 57.8, -0.71), (50, 8.2, 56.8, -0.76), (60, 8.1, 55.8, -0.82), (70, 8.0, 55.0, -0.86), (80, 8.0, 54.5, -0.9), (88, 7.9, 54.1, -0.92)]
+SHIP_SINK_TABLE = [   # s since the Kill: (pitch change deg, roll factor, height change m)
+    (0, 0.0, 1.0, 0.0), (1, -0.6, 0.994, -1.04), (2, -1.8, 0.987, -2.36), (4, -4.4, 0.963, -4.79), (6, -6.6, 0.933, -7.01),
+    (8, -8.2, 0.902, -9.01), (10, -9.1, 0.874, -10.79), (14, -9.6, 0.826, -14.03), (18, -9.7, 0.789, -17.18), (22, -9.6, 0.760, -20.16),
+    (30, -9.6, 0.704, -26.41), (40, -9.5, 0.647, -34.22), (50, -9.4, 0.593, -41.88), (60, -9.3, 0.545, -49.69), (70, -9.3, 0.499, -57.51)]
+SHIP_SINK_RATE       = 0.78       # m/s after the table ends
+SHIP_SINK_ROLL_RATE  = 0.0046     # roll factor lost per second after the table ends
+
+def ship_pos5(x, y, z):
+    """The engine's 5-byte packed vector (FUN_007ccba0 / unpack FUN_007ccc30): 1/40 m, y 14 bits | z 14 bits | x 12 bits."""
+    def q(v, bits):
+        lim = (1 << (bits - 1)) - 1
+        return max(-lim, min(lim, int(round(float(v) * 40.0)))) & ((1 << bits) - 1)
+    return (q(y, 14) | (q(z, 14) << 14) | (q(x, 12) << 28)).to_bytes(5, 'little')
+
+def ship_smoke_slots(sh):
+    sm = sh.get('smoke')
+    if sm is None:
+        sm = sh['smoke'] = [(0, b'\x00' * 5)] * 4
+    return sm
+
+def ship_smoke_packet(onum, sh):
+    """msg 12 mode 1: [0x0c][0x01][ship u16] + exactly four entries, [0x00] or [state][pos 5 B]."""
+    body = bytearray([0x0c, 0x01]) + struct.pack('<H', onum & 0xffff)
+    for st, pos in ship_smoke_slots(sh):
+        body += (bytes([st & 0xff]) + pos) if st else b'\x00'
+    return build_ingame_pkt(bytes(body))
+
+def ship_smoke_send(onum, sh, only=None, why=''):
+    if not SHIP_SMOKE_ON:
+        return 0
+    pkt = ship_smoke_packet(onum, sh); n = 0
+    for p in ([only] if only is not None else ship_holders(sh)):
+        _submit_send(send_rel, p, pkt, f'<- ship smoke info 12 0x{onum:04x} states {[s_ for s_, _p in ship_smoke_slots(sh)]} {why}', to=3.0); n += 1
+    return n
+
+def ship_smoke_set(onum, sh, box, state, xyz=None, why=''):
+    """Put a box's smoke entry at `state` (0 = none) and tell the clients. xyz None = keep the box's position."""
+    sm = list(ship_smoke_slots(sh))
+    pos = ship_pos5(*xyz) if xyz is not None else sm[box][1]
+    new = (int(state), pos) if state else (0, b'\x00' * 5)
+    if sm[box] == new:
+        return False
+    sm[box] = new; sh['smoke'] = sm
+    n = ship_smoke_send(onum, sh, why=why)
+    log('SHIP', f'room {sh["room"]}: {sh["name"]} 0x{onum:04x} smoke box {box} -> state {state} {why} -> {n} client(s); all boxes {[s_ for s_, _p in sm]}')
+    if state >= 3 and SHIP_SMOKE_SETTLE_S > 0:
+        threading.Timer(SHIP_SMOKE_SETTLE_S, _ship_smoke_settle, args=(onum, box, new)).start()
+    return True
+
+def _ship_smoke_settle(onum, box, was):
+    sh = SHIPS.get(onum)
+    if sh is None or ship_smoke_slots(sh)[box] != was:
+        return
+    ship_smoke_set(onum, sh, box, 1, why='(the blast burnt down to smoke)')
+
+def _ship_tab(tab, t):
+    if t <= tab[0][0]:
+        return tab[0][1:]
+    for a, b in zip(tab, tab[1:]):
+        if t <= b[0]:
+            k = (t - a[0]) / float(b[0] - a[0])
+            return tuple(a[i] + (b[i] - a[i]) * k for i in range(1, len(a)))
+    return tab[-1][1:]
+
+def ship_sink_pose(sh, t1, t2=None):
+    """(pitch deg, roll deg, height m) of a destroyed ship t1 s after the kill hit; t2 = s since the Kill (None before)."""
+    box = int(sh.get('fatal_box', 3))
+    sx = 1.0 if box & 1 else -1.0            # roll + = starboard down
+    sy = 1.0 if box & 2 else -1.0            # aft box flooded -> bow up (pitch +)
+    p, r, z = _ship_tab(SHIP_LIST_TABLE, max(0.0, t1))
+    if t2 is not None:
+        t2 = max(0.0, t2)
+        dp, rf, dz = _ship_tab(SHIP_SINK_TABLE, t2)
+        over = t2 - SHIP_SINK_TABLE[-1][0]
+        if over > 0:
+            dz -= SHIP_SINK_RATE * over; rf = max(0.15, rf - SHIP_SINK_ROLL_RATE * over)
+        p += dp; r *= rf; z += dz
+    return sy * p, sx * r, float(sh.get('z0', 0.0)) + z
+
+def _ship_sink_step(on, sh, dt):
+    """4 Hz: a destroyed ship stops, lists and (after the Kill) goes down - the update frame carries all of it."""
+    now = time.time()
+    v = float(sh.get('_v', 0.0) or 0.0)
+    x, y, z = sh['pos']
+    if 'z0' not in sh:
+        sh['z0'] = float(z)
+    if v > 0.0:
+        v = max(0.0, v - SHIP_STOP_DECEL * dt)
+        x += math.sin(sh['hdg']) * v * dt; y += math.cos(sh['hdg']) * v * dt
+    sh['_v'] = v; sh['_w'] = 0.0
+    sh['aux'] = (0, 0, int(round(v / SHIP_SPEED_UNIT)), 0)
+    p, r, z = ship_sink_pose(sh, now - sh['damaged'], (now - sh['sunk_at']) if sh.get('dead') else None)
+    sh['pitch'] = math.radians(p); sh['roll'] = math.radians(r); sh['pos'] = (x, y, z)
+    ship_broadcast_state(on)
+
+def ship_kill_credit(onum, sh, killer, fam):
+    """v968f10u [SHIP CREDIT BY DAMAGE SHARE] (Alon 11-30 11:35: 'score didn't reflect in game, nor did a tally of ships
+    destroyed. there is also an assists field that needs to be taken into account with multiple players attacking a
+    ship'). The game's own rule, read from the host's exit writer (Msn_Exit FUN_0045d930, ship branch 0x45dbcd..):
+    for every attacker in the ship's hit list, points = ship value x his damage / all damage; an attacker whose share
+    is under GAME_DEF ShipDamagePercent (10) is left out; the others go into the kill message with their points. There
+    is no 'ships destroyed' row in the in-flight score table at all (Scores.str): a ship is always a shared target and
+    its row is 'Ship Assists'; the HQ Scores screen calls the same counter 'Ships'. So: every pilot with 10 % or more
+    of the booked damage gets value x share points and one ship credit (pilots.ai_ships = msg-25 field 16, Country
+    Scores row 'ship assists'); the pilot of the final hit has the kill line. Returns [(pilot, points, percent)]."""
+    room = sh.get('room')
+    kname = getattr(killer, 'current_pilot', None) if killer is not None else None
+    if killer is not None and kname:
+        evs_on_object(room, killer, 'ship', f'destroyed a {SHIP_PRETTY.get(fam, "ship")}')
+    by = dict((sh.get('dmg') or {}).get('by') or {})
+    tot = float(sum(by.values()))
+    value = int(SHIP_KILL_SCORE.get(fam, 1500))
+    if tot <= 0:
+        log('SCORE', f'{sh["name"]} 0x{onum:04x}: no pilot damage on record - nobody credited'); return []
+    shares = sorted(((n, v / tot) for n, v in by.items() if 100.0 * v / tot >= SHIP_CREDIT_PCT), key=lambda r: -r[1])
+    _mode = scoring_mode_for_room(room) if GROUND_KILL_SCORE else None
+    pretty = SHIP_PRETTY.get(fam, 'ship'); tag = tc_camp_tag(sh['camp'])
+    out = []
+    for name, frac in shares:
+        pts = int(round(value * frac)); pct = int(round(100.0 * frac))
+        s_ = next((x for x in get_sessions_in_room(room) if x.current_pilot == name), None)
+        try:
+            if _mode is None:
+                log('SCORE', f'{name}: {pct}% of the damage on {sh["name"]} 0x{onum:04x} = {pts} of {value} points and a ship credit - NOT booked: '
+                             f'room {room} is not a scored arena (category "{_room_category(room)}"; Dogfighting, Territorial Combat and Events arenas '
+                             f'score, or set the arena\'s scoring mode on its web page)')
+            else:
+                _bomber = is_bomber_plane(getattr(s_, 'plane_type', None)) if s_ is not None else False
+                _sc, _rk, _old = db_apply_score_delta(name, pts, bomber=_bomber, mode=_mode)
+                _ns = db_bump_pilot_counter(name, 'ai_ships', 1)
+                try:
+                    camp_stat_for_pilot(name, 'ship_assists', 1)
+                except Exception:
+                    pass
+                log('SCORE', f'{name} +{pts} = {pct}% of {sh["name"]} 0x{onum:04x} (value {value}){" - final hit" if name == kname else ""} -> '
+                             f'{"BOMBER" if _bomber else "FIGHTER"} score | total {_sc} rank {_old}->{_rk} ships={_ns}')
+                if s_ is not None:
+                    send_stat_block_25(s_, reason='(ship credit)')
+            out.append((name, pts, pct))
+            if s_ is not None and name != kname and getattr(s_, 'entered_game', False):
+                tc_say(room, f'Ship assist: {pct}% of the damage on the {tag} {pretty}' + (f', {pts} points.' if _mode is not None else '.'), to=s_)
+        except Exception:
+            logx('SHIP', f'ship credit for {name} failed')
+    sh['credited'] = out
+    return out
+
+def ship_kill_line(onum, sh, killer, kname, tag, pretty):
+    """Who reads what: a client holding the ship gets the game's own line (cyan for the killer); everybody else
+    in the arena gets one AI line - nobody gets both."""
+    told = set()
+    if SHIP_KILL_LINE_33 and killer is not None and kname:
+        try:
+            pkt = build_kill_banner_33(onum & 0xffff, 0, ppt=0x02, mec=5, eec=9, killer=killer, hunter_obj=getattr(killer, 'my_obj_number', None))
+            for p in ship_holders(sh):
+                _submit_send(send_rel, p, pkt, f'<- ship kill line 33 type 0x59 0x{onum:04x} by {kname}', to=3.0); told.add(p)
+        except Exception:
+            logx('SHIP', 'kill line 33 failed')
+    _kt = sh.pop('_kill_text', None)                       # v968f11h: a U-boat's torpedo names itself
+    text = f'{kname} has destroyed the {tag} {pretty}.' if kname else (_kt or f'The {tag} {pretty} has been destroyed.')
+    for p in get_sessions_in_room(sh['room']):
+        if p in told or not getattr(p, 'entered_game', False):
+            continue
+        try:
+            tc_say(sh['room'], text, to=p)
+        except Exception:
+            pass
+    return len(told)
+
+def ship_damaged(onum, killer=None, reason=''):
+    """A box reached state 5: 'Ship is damaged' - she heaves to, the kill is written, the 90 s to the sinking start."""
+    sh = SHIPS.get(onum)
+    if sh is None or sh.get('damaged') or sh.get('dead'):
+        return False
+    sh['damaged'] = time.time()
+    sh['flags'] = int(sh.get('flags', 0)) | SHIP_FLAG_DAMAGED
+    sh['drive'] = None; sh['_w'] = 0.0                     # v968f10t: no route, no station - _ship_sink_step stops, lists and sinks her
+    _bx = (sh.get('dmg') or {}).get('box') or [0, 0, 0, 0]
+    sh['fatal_box'] = max(range(4), key=lambda i: _bx[i]) if any(_bx) else 3
+    SHIP_STATS['destroyed'] += 1
+    try:                                                   # v968f10w: a transport / escort of a sea run
+        sea_on_ship_destroyed(onum, getattr(killer, 'current_pilot', None) if killer is not None else None)
+    except Exception:
+        logx('SEA', 'sea run loss hook failed')
+    fam = ship_family(sh['class']); pretty = SHIP_PRETTY.get(fam, 'ship'); tag = tc_camp_tag(sh['camp'])
+    kname = getattr(killer, 'current_pilot', None) if killer is not None else None
+    by = dict((sh.get('dmg') or {}).get('by') or {})
+    tot = float(sum(by.values())) or 1.0
+    assists = sorted(((n, v) for n, v in by.items() if n != kname and 100.0 * v / tot >= SHIP_CREDIT_PCT), key=lambda r: -r[1])
+    sh['killer'] = kname; sh['assists'] = [n for n, _v in assists]
+    _as = ('; assists (%g%% of the damage or more): ' % SHIP_CREDIT_PCT + ', '.join('%s %.0f%%' % (n, 100.0 * v / tot) for n, v in assists)) if assists else ''
+    log('SHIP', f'room {sh["room"]}: {sh["name"]} 0x{onum:04x} camp {sh["camp"]} DESTROYED by {kname or "?"} {reason} - hull '
+                f'{"/".join(str(ship_box_pct(sh, i)) for i in range(4))}%, sinks in {SHIP_SINK_DELAY_S:.0f} s{_as}')
+    try:
+        ship_broadcast_state(onum)
+    except Exception:
+        logx('SHIP', 'state after the kill failed')
+    ship_deck_update(onum, sh)
+    if killer is not None and kname:
+        ship_kill_credit(onum, sh, killer, fam)
+    ship_kill_line(onum, sh, killer, kname, tag, pretty)
+    return True
+
+def ship_sink(onum, reason=''):
+    """The Kill event: update flag bit 2 -> Ship::Kill on every client holding her."""
+    sh = SHIPS.get(onum)
+    if sh is None or sh.get('dead'):
+        return False
+    now = time.time()
+    sh.setdefault('damaged', now)
+    sh['dead'] = True; sh['sunk_at'] = now
+    sh['flags'] = int(sh.get('flags', 0)) | SHIP_FLAG_DAMAGED | SHIP_FLAG_KILLED
+    sh['drive'] = None; sh['_w'] = 0.0
+    SHIP_STATS['sunk'] += 1
+    log('SHIP', f'room {sh["room"]}: {sh["name"]} 0x{onum:04x} camp {sh["camp"]} is SINKING {reason} - removed in {SHIP_WRECK_S:.0f} s')
+    try:
+        ship_broadcast_state(onum)
+    except Exception:
+        logx('SHIP', 'state at the sinking failed')
+    ship_deck_update(onum, sh)
+    return True
+
+def ship_repair(onum, reason=''):
+    sh = SHIPS.get(onum)
+    if sh is None or sh.get('damaged') or sh.get('dead'):
+        return False
+    st = ship_dmg_state(sh); st['box'] = [0, 0, 0, 0]; st['by'] = {}; st['last'] = None
+    if any(s_ for s_, _p in ship_smoke_slots(sh)):
+        sh['smoke'] = [(0, b'\x00' * 5)] * 4; ship_smoke_send(onum, sh, why='(repaired)')
+    ship_deck_update(onum, sh)
+    log('SHIP', f'room {sh["room"]}: {sh["name"]} 0x{onum:04x} hull repaired {reason}')
+    return True
+
+def ship_damage_tick(now=None):
+    """1 Hz: the minute repairs, the 90 s from 'destroyed' to the sinking, removal of the wreck."""
+    now = time.time()
+    for on, sh in list(SHIPS.items()):
+        if sh.get('dead'):
+            if now - sh.get('sunk_at', now) >= SHIP_WRECK_S:
+                delete_ship(on, reason=f'(sunk - destroyed by {sh.get("killer") or "?"})')
+            continue
+        if sh.get('damaged'):
+            if now - sh['damaged'] >= SHIP_SINK_DELAY_S:
+                ship_sink(on, reason=f'({SHIP_SINK_DELAY_S:.0f} s after she was destroyed)')
+            continue
+        st = sh.get('dmg')
+        if not st:
+            continue
+        if not any(st['box']):
+            st['rep_at'] = now; continue
+        if now - st['rep_at'] >= SHIP_REPAIR_S:
+            st['rep_at'] = now
+            rep = int(ship_dmg_params(sh)['repair'])
+            st['box'] = [max(0, b - rep) for b in st['box']]
+            ship_deck_update(on, sh)
+            for _i in range(4):                            # v968f10t: a box repaired to nothing stops smoking
+                if st['box'][_i] == 0 and ship_smoke_slots(sh)[_i][0]:
+                    ship_smoke_set(on, sh, _i, 0, why='(repaired)')
+
+def _handle_ship_hits_75(s, pl):
+    """msg 75 (0x4b) HitToShip from the shooter's client: book the damage, hand the hits to the clients holding the ship."""
+    try:
+        body = bytes(pl)
+        if len(body) < 10 or body[4] != 0x4b:
+            return
+        ordn_report(s, 75)                                   # v968f11l
+        SHIP_STATS['msgs'] += 1
+        rid = getattr(s, 'current_room', None)
+        my = getattr(s, 'my_obj_number', None)
+        i = 5; notes = {}
+        while i + 5 <= len(body):
+            victim, hunter, cnt = struct.unpack_from('<HHB', body, i); i += 5
+            if i + 9 * cnt > len(body):
+                SHIP_STATS['rejected'] += cnt
+                log('SHIPHIT', f'{s.current_pilot}: msg 75 cut short ({len(body)} B, group of {cnt} at {i - 5}) - rest dropped'); break
+            recs = [struct.unpack_from('<BHhhh', body, i + 9 * k) for k in range(cnt)]; i += 9 * cnt
+            SHIP_STATS['records'] += cnt
+            sh = SHIPS.get(victim)
+            why = None
+            if not SHIP_DAMAGE_ON:
+                why = 'ship damage is off'
+            elif sh is None or sh.get('room') != rid:
+                why = f'0x{victim:04x} is not a ship of this arena'
+            elif sh.get('dead'):
+                why = f'0x{victim:04x} is already sinking'
+            elif not SHIP_FRIENDLY_FIRE and getattr(s, 'nation', None) is not None and int(s.nation) == int(sh['camp']):
+                why = f'0x{victim:04x} is a ship of his own side'
+            if why:
+                SHIP_STATS['rejected'] += cnt; notes[why] = notes.get(why, 0) + cnt
+                continue
+            if my is not None and hunter != (int(my) & 0xffff):
+                notes[f'hunter 0x{hunter:04x} is not his present plane 0x{int(my) & 0xffff:04x} (counted for him all the same)'] = cnt
+            out = []
+            for kind, power, x, y, z in recs:
+                _raw = power; power = ship_power_unwrap(sh, power)       # v968f10v: the 16-bit overflow of the heaviest bombs
+                if power <= SHIP_HIT_MIN_POWER:
+                    SHIP_STATS['small'] += 1; continue
+                rp = ship_apply_hit(victim, sh, power, x, y, shooter=s, z=z,
+                                    how=f'msg-75 kind {kind}' + (f', wire power {_raw} = a heavy bomb over the 16-bit field' if power != _raw else ''))
+                out.append((kind, rp, x, y, z))
+            if out:
+                ship_relay_hits(victim, sh, hunter, out, why=f'(from {s.current_pilot})')
+        for why, n in notes.items():
+            log('SHIPHIT', f'{s.current_pilot}: {n} hit record(s) not counted - {why}' if 'counted for him' not in why else f'{s.current_pilot}: {why}')
+    except Exception:
+        logx('SHIPHIT', 'msg 75 handling failed')
+
+# --- v968f10w SEA TRANSPORT: SUPPLY RUNS AND TANK LIFT BY SHIP, PAID FOR IN SHIP UNITS ---------------------------------
+# Alon 10-24: 'map PORT-TO-PORT ship routes for SUPPLY and TANK MOVEMENT'; 11-30 12:23: 'lets move on to step 3' =
+# transports + ship units together, with his rulings of the same hour:
+#  * English Channel: two landmasses (the two GB start territories = England, the three GE ones = the continent).
+#  * tank columns across the sea: a web setting with three choices - nearest port even if the enemy holds it /
+#    friendly port only / shortest way to the target, land on a beach.
+#  * supply by sea: on need AND scheduled.
+#  * escort: a web setting - alone, or a chosen number of escorts.
+# The server still has no water map. What it needs to know is in mapdata/sealanes_trnNN.json:
+#    "landmass_by_territory": {"0": "england", "1": "england", "2": "continent", ...}   (territory = the scene's
+#        ORIGINAL owner in the terrain file, so a captured scene stays on its land)
+#    "beaches": [{"name": "..", "xy": [x, y]}]    waterline points for the 'beach' landing (console `sea beach`)
+# A terrain without landmass data is ONE landmass: nothing here changes anything for it.
+# What it does:
+#  * every ship of a run costs one SHIP unit, taken from the port she leaves (the camp's other ports next); the unit
+#    comes back when she is home. Sunk = unit, cargo and tanks aboard lost.
+#  * SUPPLY RUN: one cargo ship, up to SEA_CARGO_KG from the source port's store (never below the donor reserve),
+#    unloaded at a friendly port with the lorry rule - metal first, into repairs, then fuel and ammo; what does not
+#    fit rides home. ON NEED: a friendly port that has run low (CONVOY_LOW_FRAC; a Port makes its own stock, so the
+#    lorries never serve it) calls a ship from the camp's best-stocked other port. SCHEDULED: every
+#    sea_supply_minutes the camp's fullest port sends a ship to its emptiest one.
+#  * TANK LIFT: tc_raise_column asks sea_factory_candidates(). With landmass data a factory on the target's land is
+#    used as before (60 km rule). When none can, the nearest stocked factory across the water sends the column by
+#    sea: SEA_TANKS_PER_SHIP per transport from the factory's nearest friendly port to the landing the arena's mode
+#    names; the column is created at the landing and drives on. Road convoys no longer pick a depot across the water.
+#  * the convoy at sea: transports in line astern, escorts (cruisers) on the beams, all on the fleet station code.
+SEA_ON               = True
+SEA_TANKS_PER_SHIP   = 8
+SEA_CARGO_KG         = 60000        # one cargo ship, all kinds together
+SEA_CARGO_KIND_KG    = 30000        # of one kind
+SEA_MIN_LOAD_KG      = 3000         # less than this is not worth a ship
+SEA_RUN_MPS          = 11.0         # the tank columns' pace; the cargo class is given this speed (`sea speed`)
+SEA_TURNAROUND_S     = 90.0
+SEA_REQUEST_COOLDOWN_S = 900.0
+SEA_SUPPLY_RUNS_PER_CAMP = 2
+SEA_SCHED_MIN_GAP    = 0.15         # a scheduled ship sails only when the fullest port is this much fuller than the emptiest
+SEA_LIFT_MAX_M       = 250000.0
+SEA_BEACH_STANDOFF_M = 400.0         # v968f11a: was 300 - room for the turn for home
+SEA_ESCORT_MAX       = 6
+SEARUNS              = {}           # id -> run
+_SEARUN_NEXT         = [1]
+_SEA_REQ_AT          = {}           # (room, port) -> t of the last on-need run
+_SEA_SCHED_AT        = {}           # (room, camp) -> t of the last scheduled run
+
+def sea_cfg(rid):
+    """Arena settings (web, TC tab): sea_lift port|friendly|beach|off, sea_escorts 0..6, sea_supply_minutes (0 = on need only),
+    sea_supply on|off."""
+    try:
+        st = db_get_room_settings(rid) or {}
+    except Exception:
+        st = {}
+    lift = str(st.get('sea_lift') or 'port').lower()
+    try:
+        esc = max(0, min(SEA_ESCORT_MAX, int(st.get('sea_escorts') or 0)))
+    except (TypeError, ValueError):
+        esc = 0
+    try:
+        mins = max(0, int(st.get('sea_supply_minutes') or 0))
+    except (TypeError, ValueError):
+        mins = 0
+    return {'lift': lift if lift in ('port', 'friendly', 'beach', 'off') else 'port', 'escorts': esc, 'minutes': mins,
+            'supply': str(st.get('sea_supply') or 'on').lower() not in ('off', '0', 'no', 'false')}
+
+def landmass_of(terrain, sidx):
+    """Name of the landmass a scene stands on, or None when the terrain has no landmass data (= one landmass)."""
+    try:
+        m = sealanes(terrain).get('landmass_by_territory')
+        if not m:
+            return None
+        terr = (SCENE_TERRITORY_BY_TERRAIN.get(_tbase(terrain)) or SCENE_TERRITORY_BY_TERRAIN.get(terrain) or {}).get(int(sidx))
+        return m.get(str(terr)) if terr is not None else None
+    except Exception:
+        return None
+
+def sea_same_land(terrain, a, b):
+    """False only when both scenes have a known landmass and they differ."""
+    la, lb = landmass_of(terrain, a), landmass_of(terrain, b)
+    return la is None or lb is None or la == lb
+
+# v968f10y [THE SHIP SAILED THROUGH THE PIERS AND LANDED ON THE QUAY] (Alon 11-30 13:39, screenshots 13_08 0/1, 13_26 7,
+# 13_33 9: the transport appears inside the dock and steams through the jetties; at Calais she lies on the quay; four
+# escorts stand scattered around the harbour). A port's anchor in sealanes_trnNN.json defaults to the scene centre,
+# which is the quay. The terrain file knows better: every Port scene carries its Pier objects (36 on the Channel
+# map), and they all lie on the water side. port_harbour() takes the direction centre -> centroid of the piers as
+# 'out to sea', the farthest pier along it as the harbour's reach, and puts the anchor SEA_HARBOUR_CLEAR_M beyond that
+# and the approach point SEA_HARBOUR_APPROACH_M further out. An anchor moved by hand (`ship port <room> <scene> anchor
+# <mark>`) wins over the computed one.
+SEA_HARBOUR_CLEAR_M    = 150.0      # v968f11a: a transport lies this far off the pier heads, broadside to the harbour (was 600)
+SEA_RDV_CLEAR_M        = 1200.0     # the rendezvous point lies straight off the berth by the screen's radius + this: the escort nearest
+                                    # the land waits that far out. The waiting screen is turned so that the way in to the port is a gap.
+SEA_RDV_REACH_M        = 600.0      # the lead transport within this of the rendezvous point: the escorts join / leave
+SEA_HARBOUR_APPROACH_M = 900.0      # the way in and out: a point this far beyond the anchor, straight off the piers
+# v968f11a [WARTIME DISTANCES] (Alon 14:02: 'look into real naval procedures on convoys and escorts especially during the
+# 2nd world war and implement correct distances'). Source: U.S. Fleet Anti-Submarine and Escort of Convoy Instructions
+# (FTP 223A, 1945), Part IV 'Escort of convoy' (hyperwar ASW-Convoy-4):
+#   convoy: interval 1,000 yd between columns, distance 500 yd between ships in column;
+#   ANTI-AIRCRAFT screen (para 4351): escorts equally spaced, 2,000-3,000 yd by day from the nearest ship of the convoy;
+#   ANTI-SUBMARINE screen of a single-column convoy by day (table 1, para 4371): relative bearing / yards from the
+#   leading ship, per number of escorts - SEA_ASW_DAY below.
+# A sea run is a single column of 1-3 transports. The attackers in this game are aircraft, so the AA screen is the
+# default (`sea screen air|asw`); `sea spacing <percent>` scales every distance.
+SEA_COLUMN_GAP_M       = 500.0 * YARD_M     # 457 m between ships in column
+SEA_AA_SCREEN_M        = 2000.0 * YARD_M    # 1,829 m from the nearest ship
+SEA_SCREEN             = 'air'
+SEA_SPACING            = 1.0
+SEA_ASW_DAY = {1: [(0, 2000)], 2: [(60, 2000), (300, 2000)], 3: [(0, 1500), (280, 2500), (80, 2500)],
+               4: [(30, 2500), (330, 2500), (80, 4000), (280, 4000)], 5: [(0, 2500), (310, 3000), (50, 3000), (280, 4500), (80, 4500)],
+               6: [(20, 3000), (340, 3000), (60, 4000), (300, 4000), (90, 5000), (270, 5000)]}
+SEA_ARRIVE_WATCH_M     = 500.0      # a lead this near her last waypoint ...
+SEA_ARRIVE_WATCH_S     = 240.0      # ... for this long without settling is taken as arrived
+PORT_HARBOUR           = {}         # (base terrain, scene) -> {'dir', 'reach', 'anchor', 'approach', 'piers'} or None
+
+def port_harbour(terrain, sidx):
+    key = (_tbase(terrain), int(sidx))
+    if key in PORT_HARBOUR:
+        return PORT_HARBOUR[key]
+    out = None
+    try:
+        tt = trn_tables(terrain) or {}
+        g = (tt.get('gsi') or [])[int(sidx)]
+        cx, cy = float(g['x']), float(g['y'])
+        pier_t = {t['i'] for t in (tt.get('got') or []) if 'pier' in str(t.get('name', '')).lower()}
+        ps = [(float(o['x']) - cx, float(o['y']) - cy) for o in (tt.get('goi') or []) if o.get('scene') == int(sidx) and o.get('type') in pier_t]
+        if len(ps) >= 3:
+            mx = sum(p[0] for p in ps) / len(ps); my = sum(p[1] for p in ps) / len(ps); d = math.hypot(mx, my)
+            if d > 30.0:
+                ux, uy = mx / d, my / d
+                reach = max(p[0] * ux + p[1] * uy for p in ps)
+                a = reach + SEA_HARBOUR_CLEAR_M
+                out = {'dir': (ux, uy), 'reach': reach, 'piers': len(ps), 'anchor': (cx + ux * a, cy + uy * a),
+                       'approach': (cx + ux * (a + SEA_HARBOUR_APPROACH_M), cy + uy * (a + SEA_HARBOUR_APPROACH_M))}
+    except Exception:
+        out = None
+    PORT_HARBOUR[key] = out
+    return out
+
+def sea_port_user_anchor(terrain, sidx):
+    """The anchor from the sea-lanes file when somebody MOVED it (more than 30 m from the scene centre), else None."""
+    p = (sealanes(terrain).get('ports') or {}).get(str(int(sidx))) or {}
+    if not p.get('anchor'):
+        return None
+    a = (float(p['anchor'][0]), float(p['anchor'][1]))
+    xy = tc_scene_xy(terrain, sidx)
+    if xy and math.hypot(a[0] - xy[0], a[1] - xy[1]) <= 30.0:
+        return None
+    return a
+
+def sea_port_anchor(terrain, sidx):
+    """Where a ship waits off a port: the hand-set anchor, else the point off the piers, else the scene centre."""
+    a = sea_port_user_anchor(terrain, sidx)
+    if a is not None:
+        return a
+    hb = port_harbour(terrain, sidx)
+    if hb is not None:
+        return hb['anchor']
+    xy = tc_scene_xy(terrain, sidx)
+    return (float(xy[0]), float(xy[1])) if xy else None
+
+def sea_port_plan(terrain, sidx, other=None):
+    """How a ship uses a port. v968f11a (Alon 14:02, screenshot 13_56 0: 'need to move the ships closer to the quay'):
+    the berth is SEA_HARBOUR_CLEAR_M off the pier heads, and she lies there BROADSIDE to the harbour. She cannot go
+    astern (the drive has no reverse) and turns in about 180 m, so bows-on that close she would swing through the piers
+    when she leaves; lying along the harbour front she leaves ahead and turns out to sea. `other` = where she goes to /
+    comes from: it picks the side.
+      berth  where the lead lies        hdg   her heading there on departure (degrees)
+      out    waypoints leaving for `other`            in    waypoints arriving from `other` (before the berth)
+      dep    waypoints for a ship that ARRIVED through `in` and leaves again (the landing port)"""
+    c = tc_scene_xy(terrain, sidx)
+    user = sea_port_user_anchor(terrain, sidx)
+    hb = port_harbour(terrain, sidx) if user is None else None
+    if hb is not None:
+        u = hb['dir']; v = (u[1], -u[0])
+        B = hb['anchor']
+        s = v
+        if other is not None and (other[0] - B[0]) * v[0] + (other[1] - B[1]) * v[1] < 0.0:
+            s = (-v[0], -v[1])
+        def _p(ks, ku):
+            return (B[0] + s[0] * ks + u[0] * ku, B[1] + s[1] * ks + u[1] * ku)
+        return {'berth': B, 'u': u, 'auto': True, 'hdg': math.degrees(math.atan2(s[0], s[1])) % 360.0,
+                'out': [_p(500.0, 700.0)], 'in': [_p(900.0, 300.0)], 'dep': [_p(-500.0, 700.0), _p(0.0, 1800.0)]}
+    sl = (sealanes(terrain).get('ports') or {}).get(str(int(sidx))) or {}
+    anc = user or ((float(c[0]), float(c[1])) if c else None)
+    app = [(float(p[0]), float(p[1])) for p in (sl.get('approach') or [])]
+    ref = app[0] if app else ((anc[0] * 2 - c[0], anc[1] * 2 - c[1]) if c and math.hypot(anc[0] - c[0], anc[1] - c[1]) > 30.0 else other)
+    u = (0.0, 1.0)
+    if ref is not None and math.hypot(ref[0] - anc[0], ref[1] - anc[1]) > 1.0:
+        d = math.hypot(ref[0] - anc[0], ref[1] - anc[1]); u = ((ref[0] - anc[0]) / d, (ref[1] - anc[1]) / d)
+    return {'berth': anc, 'u': u, 'auto': False, 'hdg': math.degrees(math.atan2(u[0], u[1])) % 360.0,
+            'out': list(app), 'in': list(reversed(app)), 'dep': list(app)}
+
+def sea_formation(n_tr, n_esc):
+    """Station slots (dx right, dy forward, in the lead transport's frame): the transports in single column at 500 yd,
+    the escorts by the instructions' screen (see SEA_ASW_DAY) - 'air': equally spaced on the circle 2,000 yd from the
+    nearest ship (1 = ahead, 2 = both beams); 'asw': the day table for a single-column convoy."""
+    k = float(SEA_SPACING)
+    gap = SEA_COLUMN_GAP_M * k
+    tr = [(0.0, -gap * i) for i in range(n_tr)]
+    if SEA_SCREEN == 'asw' and n_esc in SEA_ASW_DAY:
+        esc = [(yd * YARD_M * k * math.sin(math.radians(b)), yd * YARD_M * k * math.cos(math.radians(b))) for b, yd in SEA_ASW_DAY[n_esc]]
+    else:
+        cy = -gap * (n_tr - 1) / 2.0
+        r = SEA_AA_SCREEN_M * k + gap * (n_tr - 1) / 2.0
+        # equally spaced, and never one dead astern (the convoy comes up from astern of the waiting screen): an odd number
+        # has one ahead, an even number straddles the bow - 2 = both beams, 4 = a box on the bows and quarters
+        angs = [360.0 * j / n_esc for j in range(n_esc)] if n_esc % 2 else ([90.0, 270.0] if n_esc == 2 else [360.0 * (j + 0.5) / n_esc for j in range(n_esc)])
+        esc = [(r * math.sin(math.radians(a)), cy + r * math.cos(math.radians(a))) for a in angs]
+    return tr, esc
+
+def sea_route(terrain, src, land, rdv=0.0):
+    """Waypoints of a run. rdv > 0 (a run with escorts): the route passes a RENDEZVOUS point that far straight off
+    each end - the escorts wait there and never come in to the piers (v968f11a: a 2,000 yd screen cannot follow a
+    transport to the pier heads; in the war the escort met the convoy off the port and left it there).
+    Returns {'out', 'home', 'start', 'hdg', 'r_src', 'r_dst', 'course'}."""
+    A = sea_port_plan(terrain, src, land['ship_xy'])
+    lane = []
+    r_src = (A['berth'][0] + A['u'][0] * rdv, A['berth'][1] + A['u'][1] * rdv) if rdv > 0 else None
+    if land['kind'] == 'port':
+        Bp = sea_port_plan(terrain, land['sidx'], A['berth'])
+        for ln in sealanes(terrain).get('lanes') or []:
+            if int(ln.get('from', -1)) == int(src) and int(ln.get('to', -1)) == int(land['sidx']):
+                lane = [(float(p[0]), float(p[1])) for p in ln.get('points') or []]; break
+            if int(ln.get('from', -1)) == int(land['sidx']) and int(ln.get('to', -1)) == int(src):
+                lane = [(float(p[0]), float(p[1])) for p in reversed(ln.get('points') or [])]; break
+        r_dst = (Bp['berth'][0] + Bp['u'][0] * rdv, Bp['berth'][1] + Bp['u'][1] * rdv) if rdv > 0 else None
+        d_in = list(Bp['in']) + [Bp['berth']]; dep = list(Bp['dep']); u_dst = Bp['u']
+    else:
+        sx, sy = land['ship_xy']; tx, ty = land['tank_xy']
+        d = math.hypot(sx - tx, sy - ty) or 1.0
+        r_dst = (sx + (sx - tx) / d * rdv, sy + (sy - ty) / d * rdv) if rdv > 0 else None
+        d_in = [(sx, sy)]; dep = []; u_dst = ((sx - tx) / d, (sy - ty) / d)
+    if not lane:                                           # v968f11i: no lane mapped by hand - the water way, if the map knows one
+        _ws = r_src or (A['out'][-1] if A['out'] else A['berth']); _we = r_dst or d_in[0]
+        _wp = water_way(terrain, _ws, _we, room=(rdv - SEA_RDV_CLEAR_M) if rdv > 0 else 0.0)     # with escorts: the screen's radius as sea room
+        if _wp and len(_wp) > 1:
+            lane = _wp[:-1]
+    mid_out = ([r_src] if r_src else []) + lane + ([r_dst] if r_dst else [])
+    out = list(A['out']) + mid_out + d_in
+    home = dep + list(reversed(mid_out)) + list(A['in']) + [A['berth']]
+    hdg = A['hdg']
+    if not A['auto'] and out:
+        hdg = math.degrees(math.atan2(out[0][0] - A['berth'][0], out[0][1] - A['berth'][1])) % 360.0
+    course = hdg
+    if r_src:
+        nxt = (lane + ([r_dst] if r_dst else []) + d_in)[0]
+        course = math.degrees(math.atan2(nxt[0] - r_src[0], nxt[1] - r_src[1])) % 360.0
+    return {'out': out, 'home': home, 'start': A['berth'], 'hdg': hdg, 'r_src': r_src, 'r_dst': r_dst, 'course': course, 'u_src': A['u'], 'u_dst': u_dst}
+
+def _sea_slot_xy(origin, heading_rad, slot):
+    fx, fy = math.sin(heading_rad), math.cos(heading_rad); rx, ry = math.cos(heading_rad), -math.sin(heading_rad)
+    return (origin[0] + rx * slot[0] + fx * slot[1], origin[1] + ry * slot[0] + fy * slot[1])
+
+def _sea_wait_frame(slots, frame_rad, u):
+    """Heading of the frame the WAITING screen stands in round a rendezvous point: the convoy's own frame, turned by the
+    smallest angle that leaves the bearing back to the port (-u, the way the transports go in and come out) clear of
+    every escort by 25 degrees - so the transports never steam through a waiting escort."""
+    back = math.atan2(-u[0], -u[1]); best = (-1.0, 0.0)
+    for k in range(37):
+        for sgn in (1.0, -1.0):
+            d = math.radians(5.0 * k) * sgn
+            clr = min([abs(_wrap_pi(frame_rad + d + math.atan2(dx, dy) - back)) for dx, dy in slots] or [9.0])
+            if clr >= math.radians(25.0):
+                return frame_rad + d
+            if clr > best[0]:
+                best = (clr, d)
+    return frame_rad + best[1]
+
+def sea_escorts_update(run):
+    """1 Hz: the escorts join the convoy when the lead transport passes the rendezvous point off her port, leave it at
+    the one off the landing and wait there in their screen, join again when she comes back out, and leave at home."""
+    if not run.get('escorts') or run.get('r_src') is None:
+        return
+    L = SHIPS.get(run['lead'])
+    if L is None or L.get('damaged') or L.get('dead'):
+        return
+    def _near(r):
+        return r is not None and math.hypot(L['pos'][0] - r[0], L['pos'][1] - r[1]) <= SEA_RDV_REACH_M
+    ph = run.get('esc'); new = None
+    if run['state'] == 'unloading' and ph == 'wait_dst' and not run.get('_esc_turned'):
+        # the transports are in: the waiting screen turns to face the way she will come out (bows out to sea), so that
+        # every escort is on her station when the convoy forms again - nobody has to cross the convoy's track
+        run['_esc_turned'] = True
+        _uh = math.atan2(run['u_dst'][0], run['u_dst'][1]); _al = _sea_alive(run, 'escorts')
+        _wf = _sea_wait_frame([SHIPS[o].get('_slot') or (0.0, SEA_AA_SCREEN_M) for o in _al], _uh, run['u_dst'])
+        for o in _al:
+            ship_set_route(o, [water_wet(run['terrain'], run['r_dst'], _sea_slot_xy(run['r_dst'], _wf, SHIPS[o].get('_slot') or (0.0, SEA_AA_SCREEN_M)))], None, reason=f'(sea run {run["id"]}: screen turns for the way home)')
+        return
+    if run['state'] == 'out':
+        if ph == 'wait_src' and _near(run['r_src']):
+            new = 'with_out'
+        elif ph == 'with_out' and _near(run['r_dst']):
+            new = 'wait_dst'
+    elif run['state'] == 'home':
+        if ph == 'wait_dst' and _near(run['r_dst']):
+            new = 'with_home'
+        elif ph == 'with_home' and _near(run['r_src']):
+            new = 'wait_home'
+    if new is None:
+        return
+    run['esc'] = new
+    alive = _sea_alive(run, 'escorts')
+    if new.startswith('with'):
+        L['_form_h'] = L['hdg']; L['_form_t'] = None            # the formation's frame starts on her present heading
+        for o in alive:
+            dx, dy = SHIPS[o].get('_slot') or (0.0, SEA_AA_SCREEN_M)
+            SHIPS[o]['drive'] = {'route': [], 'mps': ship_phys(SHIPS[o]['class'])['vmax'], 'started': time.time(), 'reason': f'(escort of 0x{run["lead"]:04x})',
+                                 'on_arrive': None, 'station': {'leader': run['lead'], 'dx': dx, 'dy': dy}}
+            SHIPS[o].setdefault('_v', 0.0); SHIPS[o].setdefault('_w', 0.0)
+    else:
+        fh = L.get('_form_h')
+        if fh is None:
+            fh = L['hdg']
+        _e = 'dst' if new == 'wait_dst' else 'src'
+        _wf = _sea_wait_frame([SHIPS[o].get('_slot') or (0.0, SEA_AA_SCREEN_M) for o in alive], fh, run['u_' + _e])
+        for o in alive:
+            ship_set_route(o, [water_wet(run['terrain'], run['r_' + _e], _sea_slot_xy(run['r_' + _e], _wf, SHIPS[o].get('_slot') or (0.0, SEA_AA_SCREEN_M)))], None, reason=f'(sea run {run["id"]}: waits off the port)')
+    log('SEA', f'run {run["id"]}: the {len(alive)} escort(s) ' + {'with_out': 'join the convoy off her port', 'wait_dst': 'leave the convoy off the landing and wait there',
+                                                             'with_home': 'join the convoy again', 'wait_home': 'leave the convoy off the home port'}[new])
+
+def sea_ports(terrain, camp=None, land=None):
+    """[(sidx, x, y, camp)] of the Port scenes, by present owner and / or landmass."""
+    return [p for p in ship_ports(terrain) if (camp is None or p[3] == int(camp)) and (land is None or landmass_of(terrain, p[0]) == land)]
+
+def sea_beaches(terrain, land=None):
+    out = []
+    for i, b in enumerate(sealanes(terrain).get('beaches') or []):
+        try:
+            x, y = float(b['xy'][0]), float(b['xy'][1])
+        except Exception:
+            continue
+        lm = b.get('landmass')
+        if lm is None:
+            near = tc_nearest_scene_any(terrain, x, y)
+            lm = landmass_of(terrain, near[0]) if near else None
+        sea = None
+        try:
+            if b.get('sea'):
+                sea = (float(b['sea'][0]), float(b['sea'][1]))
+        except Exception:
+            sea = None
+        if land is None or lm == land:
+            out.append((i, x, y, str(b.get('name') or f'beach {i + 1}'), lm, sea))
+    return out
+
+def _sea_units_note(rid, camp, port_sidx, n, before, why):
+    """v968f10y (Alon 13:39: 'ship units do not drain from ports when ships spawn'): the units WERE taken, but nothing
+    said so and the production panel only caught up on its own cadence - while every port builds one ship unit a
+    minute (UNIT_METAL_COST, no cap), so the camp's Ships row was back where it had been before anyone looked.
+    Now the movement is written to the log with the port's and the camp's count, and the camp's msg 40 goes out at once."""
+    try:
+        after_p = scene_units_state(rid, port_sidx).get('ship', 0); after_c = camp_units_state(rid, camp)['ship']
+        log('SEA', f'room {rid}: camp {camp} ship units {before[1]} -> {after_c} ({n:+d}), port {port_sidx} {before[0]} -> {after_p} {why}')
+    except Exception:
+        pass
+    try:
+        broadcast_production_40(rid, reason='(ship units)', force=True, quiet=True, unrel=True, only_camp=int(camp))
+    except Exception:
+        logx('SEA', 'production panel push failed')
+
+def sea_units_take(rid, terrain, camp, port_sidx, n, why=''):
+    if not UNITS_MODEL:
+        return int(n)
+    xy = tc_scene_xy(terrain, port_sidx)
+    before = (scene_units_state(rid, port_sidx).get('ship', 0), camp_units_state(rid, camp)['ship'])
+    got = camp_units_take(rid, camp, 'ship', int(n), prefer_xy=(xy[0], xy[1]) if xy else None)
+    if got:
+        _sea_units_note(rid, camp, port_sidx, -got, before, why or '(a run sails)')
+    return got
+
+def sea_units_return(rid, port_sidx, n, why=''):
+    if not UNITS_MODEL or n <= 0:
+        return
+    camp = scene_camp(_probe_terrain_for_room(rid), port_sidx)
+    before = (scene_units_state(rid, port_sidx).get('ship', 0), camp_units_state(rid, camp)['ship'] if camp is not None else 0)
+    with _SUPPLY_UNITS_LOCK:
+        u = _SCENE_UNITS.setdefault((rid, int(port_sidx)), {'aircraft': 0, 'tank': 0, 'ship': 0})
+        u['ship'] = int(u.get('ship', 0)) + int(n)
+    if camp is not None:
+        _sea_units_note(rid, camp, port_sidx, int(n), before, why or '(ships home)')
+
+def _sea_say(run, text):
+    try:
+        tc_say(run['room'], text, camp=run['camp'])
+    except Exception:
+        pass
+
+def _sea_where(terrain, sidx=None, xy=None, name=None):
+    if sidx is not None:
+        s = tc_scene_xy(terrain, sidx)
+        if s:
+            return f'{s[2].strip()} {tc_grid(s[0], s[1])}'
+    if xy is not None:
+        return f'{name or "the beach"} {tc_grid(xy[0], xy[1])}'
+    return '?'
+
+def sea_run_start(rid, camp, kind, src_port, land, payloads, reason='', escorts=None, meta=None):
+    """Raise a sea run. land = {'kind': 'port'|'beach', 'sidx', 'ship_xy', 'tank_xy', 'name'}; payloads = one dict per
+    transport ({'cargo': {kind: kg}} or {'tanks': n}). Returns (run id, None) or (None, why).
+    v968f10y: the convoy is created IN FORMATION off the piers (every ship on her station slot, all heading out to
+    sea) and stops the same way off the landing - transports in line astern, the escorts in a ring about them."""
+    if not SEA_ON:
+        return None, 'sea transport is switched off (`sea on`)'
+    if not SHIP_CLASSES or not tank_consts_ok():
+        return None, 'no ship classes / position constants (tank_tables.json)'
+    terrain = _probe_terrain_for_room(rid)
+    cargo_cls = ship_class_lookup('cargo', camp); esc_cls = ship_class_lookup('cruiser', camp)
+    if cargo_cls is None:
+        return None, 'no cargo ship class for this camp'
+    if sea_port_anchor(terrain, src_port) is None:
+        return None, f'port {src_port} has no position'
+    n_tr = len(payloads)
+    want_esc = sea_cfg(rid)['escorts'] if escorts is None else int(escorts)
+    if esc_cls is None:
+        want_esc = 0
+    got = sea_units_take(rid, terrain, camp, src_port, n_tr + want_esc, why=f'({kind} run: {n_tr} transport(s) + {want_esc} escort(s) wanted)')
+    if got < n_tr:
+        sea_units_return(rid, src_port, got, why='(not enough for the transports - given back)')
+        return None, f'{got} ship unit(s) for {n_tr} transport(s)'
+    n_esc = got - n_tr
+    tr_slots, esc_slots = sea_formation(n_tr, n_esc)
+    ring_r = max(math.hypot(dx, dy) for dx, dy in esc_slots) if esc_slots else 0.0
+    rt = sea_route(terrain, src_port, land, (ring_r + SEA_RDV_CLEAR_M) if esc_slots else 0.0)
+    pts, home_pts, start, hdg = rt['out'], rt['home'], rt['start'], rt['hdg']
+    def _at(slot):
+        x, y = _sea_slot_xy(start, math.radians(hdg), slot)
+        return (x, y, 0.0)
+    try:                                                   # the run's pace (see SEA_RUN_MPS)
+        ph = dict(ship_phys(cargo_cls))
+        if ph.get('vmax', 0) < SEA_RUN_MPS:
+            ph['vmax'] = SEA_RUN_MPS; ph['acc'] = max(ph.get('acc', 0.1), 0.2); SHIP_PHYS_BY_CLASS[int(cargo_cls)] = ph   # 0.2 = the cruisers' own: an escort can brake with her
+    except Exception:
+        pass
+    rid_run = _SEARUN_NEXT[0]; _SEARUN_NEXT[0] += 1
+    grp = ship_group_new()
+    ships = []; lead = None
+    for i, pl in enumerate(payloads):
+        on = spawn_ship(rid, camp, cargo_cls, _at(tr_slots[i]), hdg, reason=f'(sea run {rid_run} {kind} {reason})', group=grp)
+        if on is None:
+            continue
+        SHIPS[on]['searun'] = rid_run; SHIPS[on]['payload'] = dict(pl)
+        if lead is None:
+            lead = on
+        else:
+            SHIPS[on]['drive'] = {'route': [], 'mps': SEA_RUN_MPS, 'started': time.time(), 'reason': f'(astern of 0x{lead:04x})', 'on_arrive': None,
+                                  'station': {'leader': lead, 'dx': tr_slots[i][0], 'dy': tr_slots[i][1]}}
+            SHIPS[on]['_v'] = 0.0; SHIPS[on]['_w'] = 0.0
+        ships.append(on)
+    if not ships:
+        sea_units_return(rid, src_port, got, why='(the transports could not be created - given back)')
+        return None, 'the transports could not be created (see the SHIP log)'
+    escs = []
+    for j in range(n_esc):                                 # the escorts wait in their screen at the rendezvous point, bows on the convoy's course
+        _uh = math.atan2(rt['u_src'][0], rt['u_src'][1])      # the lead passes the rendezvous point heading out to sea: the screen stands in that frame
+        ex, ey = water_wet(terrain, rt['r_src'], _sea_slot_xy(rt['r_src'], _sea_wait_frame(esc_slots, _uh, rt['u_src']), esc_slots[j]))
+        on = spawn_ship(rid, camp, esc_cls, (ex, ey, 0.0), math.degrees(_uh) % 360.0, reason=f'(sea run {rid_run} escort)', group=grp)
+        if on is None:
+            continue
+        SHIPS[on]['searun'] = rid_run; SHIPS[on]['_slot'] = tuple(esc_slots[j]); SHIPS[on]['_v'] = 0.0; SHIPS[on]['_w'] = 0.0
+        escs.append(on)
+    if len(ships) + len(escs) < got:
+        sea_units_return(rid, src_port, got - len(ships) - len(escs), why='(ships that could not be created - given back)')
+    run = {'id': rid_run, 'room': rid, 'terrain': terrain, 'camp': int(camp), 'kind': kind, 'src': int(src_port), 'land': dict(land),
+           'ships': ships, 'escorts': escs, 'lead': lead, 'state': 'out', 'started': time.time(), 'lost': 0, 'reason': reason, 'meta': dict(meta or {}),
+           'out_pts': [tuple(p) for p in pts], 'home_pts': [tuple(p) for p in home_pts], 'grp': grp,
+           'r_src': rt['r_src'], 'r_dst': rt['r_dst'], 'u_src': rt['u_src'], 'u_dst': rt['u_dst'], 'ring_r': ring_r, 'esc': 'wait_src' if escs else None}
+    SEARUNS[rid_run] = run
+    ship_set_route(lead, pts, SEA_RUN_MPS, reason=f'(sea run {rid_run} out)', on_arrive=lambda _on, _r=rid_run: sea_run_arrived(_r))
+    _hb = port_harbour(terrain, src_port) if sea_port_user_anchor(terrain, src_port) is None else None
+    log('SEA', f'room {rid}: run {rid_run} camp {camp} {kind}: {len(ships)} transport(s) {["0x%04x" % o for o in ships]} + {len(escs)} escort(s) from port {src_port} '
+               f'to {land["kind"]} {land.get("sidx") if land["kind"] == "port" else land.get("name")} ({len(pts)} waypoint(s), {SEA_RUN_MPS:g} m/s), '
+               f'{got} ship unit(s) taken; lead at ({start[0]:.0f},{start[1]:.0f}) heading {hdg:.0f} deg '
+               f'({"%.0f m off the pier heads, broadside" % SEA_HARBOUR_CLEAR_M if _hb else "anchor from the sea-lanes file / scene centre"}), '
+               f'column {SEA_COLUMN_GAP_M * SEA_SPACING:.0f} m, screen {SEA_SCREEN} {"%.0f m" % (SEA_AA_SCREEN_M * SEA_SPACING) if SEA_SCREEN != "asw" else "table"}, map group {grp}; '
+               f'load {[SHIPS[o]["payload"] for o in ships]} {reason}')
+    return rid_run, None
+
+def _sea_alive(run, which='ships'):
+    return [o for o in run[which] if o in SHIPS and not SHIPS[o].get('damaged') and not SHIPS[o].get('dead')]
+
+def _sea_promote(run):
+    """The lead transport is gone: the next one takes the route, the others re-form on her."""
+    alive = _sea_alive(run)
+    if not alive:
+        return None
+    new = alive[0]; run['lead'] = new
+    dst = run['out_pts'][-1] if run['state'] == 'out' else run.get('home_xy')
+    cb = (lambda _on, _r=run['id']: sea_run_arrived(_r)) if run['state'] == 'out' else (lambda _on, _r=run['id']: sea_run_home(_r))
+    if dst is not None and run['state'] in ('out', 'home'):
+        ship_set_route(new, water_route(run['terrain'], SHIPS[new]['pos'], dst), SEA_RUN_MPS, reason=f'(sea run {run["id"]} new lead)', on_arrive=cb)
+    k = 0
+    for o in alive[1:] + (_sea_alive(run, 'escorts') if str(run.get('esc') or 'with').startswith('with') else []):   # escorts waiting off a port stay there
+        d = SHIPS[o].get('drive') or {}
+        st = dict(d.get('station') or {'dx': 0.0, 'dy': -350.0 * (k + 1)}); st['leader'] = new; k += 1
+        SHIPS[o]['drive'] = {'route': [], 'mps': ship_phys(SHIPS[o]['class'])['vmax'], 'started': time.time(), 'reason': f'(on 0x{new:04x})', 'on_arrive': None, 'station': st}
+    log('SEA', f'run {run["id"]}: lead lost - 0x{new:04x} leads now')
+    return new
+
+def sea_on_ship_destroyed(onum, killer_name=None):
+    """Called by ship_damaged: a ship of a sea run is finished - what she carried is lost with her."""
+    sh = SHIPS.get(onum)
+    if sh is None or sh.get('searun') is None:
+        return
+    run = SEARUNS.get(sh['searun'])
+    if run is None:
+        return
+    pl = sh.get('payload') or {}
+    what = ''
+    if pl.get('tanks'):
+        what = f' with {pl["tanks"]} tank(s) aboard'
+    elif pl.get('cargo') and any(pl['cargo'].values()):
+        what = ' with ' + ', '.join(f'{int(v / 1000)} t {k}' for k, v in pl['cargo'].items() if v)
+    run['lost'] += 1
+    is_tr = onum in run['ships']
+    log('SEA', f'run {run["id"]}: {"transport" if is_tr else "escort"} 0x{onum:04x} destroyed by {killer_name or "?"}{what}')
+    if is_tr and what:                                     # one line, to her own side, only when something went down with her
+        _sea_say(run, f'{tc_camp_tag(run["camp"])} transport lost at {tc_grid(sh["pos"][0], sh["pos"][1])}'
+                      + (f' to {killer_name}' if killer_name else '') + f' -{what} went down with her')
+    sh['payload'] = {}
+    if is_tr and not _sea_alive(run):
+        run['state'] = 'failed'; run['done_at'] = time.time()
+        log('SEA', f'run {run["id"]}: every transport lost - the escorts go home')
+        for o in _sea_alive(run, 'escorts'):
+            ship_set_route(o, [run.get('r_src') or (run.get('home_pts') or [sea_port_anchor(run['terrain'], run['src'])])[-1]], None, reason=f'(sea run {run["id"]} escort home)',
+                           on_arrive=lambda _on, _r=run['id']: sea_run_home(_r, only=_on))
+        if not _sea_alive(run, 'escorts'):
+            SEARUNS.pop(run['id'], None)
+    elif onum == run.get('lead'):
+        _sea_promote(run)
+
+def sea_unload_supply(run):
+    rid, terrain, dst = run['room'], run['terrain'], int(run['land']['sidx'])
+    if scene_camp(terrain, dst) != run['camp']:
+        log('SEA', f'run {run["id"]}: port {dst} is no longer ours - nothing unloaded, cargo goes home')
+        _sea_say(run, f'{tc_camp_tag(run["camp"])} supply ship at {_sea_where(terrain, dst)}: the port has fallen - turning back')
+        return
+    got = {'metal': 0, 'fuel': 0, 'ammo': 0}; spent = 0; rep = []
+    for on in _sea_alive(run):
+        cargo = dict((SHIPS[on].get('payload') or {}).get('cargo') or {})
+        m = int(cargo.get('metal', 0))
+        if m > 0:                                          # the lorry rule: metal first, into repairs (storage first)
+            try:
+                _lost = _SCENE_CAP_LOSS_OBJ.get((rid, dst)) or {}
+                _r, _s = cargo_repair_scene(rid, dst, m, reason=f'sea run {run["id"]}', from_delivery=True, priority=list(_lost))
+                rep += _r; spent += int(_s); m -= int(_s)
+            except Exception:
+                logx('SEA', 'metal repair failed')
+            a_m, _f, _a = _scene_store_add(rid, terrain, dst, m, 0, 0); got['metal'] += a_m; m -= a_m
+        _m, a_f, a_a = _scene_store_add(rid, terrain, dst, 0, int(cargo.get('fuel', 0)), int(cargo.get('ammo', 0)))
+        got['fuel'] += a_f; got['ammo'] += a_a
+        SHIPS[on]['payload'] = {'cargo': {'metal': max(0, m), 'fuel': int(cargo.get('fuel', 0)) - a_f, 'ammo': int(cargo.get('ammo', 0)) - a_a}}
+    parts = ([f'{spent} kg metal into repairs'] if spent else []) + [f'{v} kg {k}' for k, v in got.items() if v]
+    log('SEA', f'run {run["id"]} camp {run["camp"]} at port {dst}: unloaded {got}, {spent} kg metal spent on {len(rep)} repair(s)')
+    _sea_say(run, f'{tc_camp_tag(run["camp"])} supply ship at {_sea_where(terrain, dst)}: ' + ('unloaded ' + ', '.join(parts) if parts else 'nothing could be unloaded'))
+
+def sea_land_tanks(run):
+    rid, terrain, camp = run['room'], run['terrain'], run['camp']
+    n = sum(int((SHIPS[o].get('payload') or {}).get('tanks') or 0) for o in _sea_alive(run))
+    for o in _sea_alive(run):
+        SHIPS[o]['payload'] = {}
+    m = run['meta']; target = int(m['target']); txy = tc_scene_xy(terrain, target)
+    if n <= 0 or not txy:
+        log('SEA', f'run {run["id"]}: no tanks left to land'); return None
+    lx, ly = run['land']['tank_xy']
+    try:
+        lx, ly = tank_clear_spot(terrain, lx, ly)
+    except Exception:
+        pass
+    gid = spawn_column(rid, camp, m['cls'], n, lx, ly, reason=f'(landed by sea run {run["id"]}, {m["purpose"]} of scene {target})')
+    if gid is None:
+        log('SEA', f'run {run["id"]}: the column could not be created at the landing'); return None
+    col = COLUMNS.get(gid)
+    col['purpose'] = m['purpose']; col['target'] = target; col['camp'] = int(camp)
+    col['army'] = (gid % 9) + 1; col['battalion'] = ((gid * 3) % 7) + 1
+    column_goto(gid, txy[0], txy[1], TC_COLUMN_MPS)
+    tcamp = scene_camp(terrain, target)
+    who = f' triggered by {m["pilot"]}' if m.get('pilot') else ''
+    tc_say(rid, f'AI: {tc_ordinal(col["army"])} Army {tc_ordinal(col["battalion"])} Battalion landed at {tc_grid(lx, ly)} to {m["purpose"]} '
+                f'{tc_camp_tag(tcamp)} {txy[2].strip()} at {tc_grid(txy[0], txy[1])}{who}')
+    try:
+        tc_mission_lines(rid, camp, tcamp, m['purpose'], (lx, ly), txy, m.get('pilot'), sidx=target, gid=gid)
+    except Exception:
+        logx('SEA', 'mission lines failed')
+    tr = TRIGGERS.get((rid, target))
+    if tr is not None:
+        tr.setdefault('columns', []).append(gid)
+    log('SEA', f'run {run["id"]}: column {gid} ({n} tank(s)) landed at ({lx:.0f},{ly:.0f}) - {m["purpose"]} scene {target}')
+    return gid
+
+def sea_run_arrived(run_id):
+    run = SEARUNS.get(run_id)
+    if run is None or run['state'] != 'out':
+        return
+    run['state'] = 'unloading'; run['arrived'] = time.time()
+    try:
+        if run['kind'] == 'supply':
+            sea_unload_supply(run)
+        else:
+            sea_land_tanks(run)
+    except Exception:
+        logx('SEA', f'run {run_id}: unloading failed')
+
+def sea_run_turn_home(run):
+    pts = list(run.get('home_pts') or [sea_port_anchor(run['terrain'], run['src'])])
+    run['home_xy'] = pts[-1]; run['state'] = 'home'
+    lead = run['lead'] if run['lead'] in _sea_alive(run) else _sea_promote(run)
+    if lead is None:
+        return
+    ship_set_route(lead, pts, SEA_RUN_MPS, reason=f'(sea run {run["id"]} home)', on_arrive=lambda _on, _r=run['id']: sea_run_home(_r))
+
+def sea_run_home(run_id, only=None):
+    """Home: the ships that made it give their unit back, cargo that found no room goes back into the port's store."""
+    run = SEARUNS.get(run_id)
+    if run is None:
+        return
+    ids = [only] if only is not None else list(run['ships']) + list(run['escorts'])
+    back = 0; kept = {'metal': 0, 'fuel': 0, 'ammo': 0}
+    for o in ids:
+        sh = SHIPS.get(o)
+        if sh is None or sh.get('damaged') or sh.get('dead'):
+            continue
+        for k, v in ((sh.get('payload') or {}).get('cargo') or {}).items():
+            kept[k] = kept.get(k, 0) + int(v)
+        delete_ship(o, reason=f'(sea run {run_id} home)'); back += 1
+    if any(kept.values()) and scene_camp(run['terrain'], run['src']) == run['camp']:
+        _scene_store_add(run['room'], run['terrain'], run['src'], kept['metal'], kept['fuel'], kept['ammo'])
+    if scene_camp(run['terrain'], run['src']) == run['camp']:
+        sea_units_return(run['room'], run['src'], back)
+    log('SEA', f'run {run_id}: {back} ship(s) home at port {run["src"]}, unit(s) returned' + (f', {kept} back into the store' if any(kept.values()) else '')
+               + f' (lost on the way: {run["lost"]})')
+    if only is None or not (_sea_alive(run) or _sea_alive(run, 'escorts')):
+        SEARUNS.pop(run_id, None)
+
+def sea_tick():
+    """1 Hz: turn-rounds and runs whose ships have all gone some other way (console delete, arena reset)."""
+    now = time.time()
+    for rid_run, run in list(SEARUNS.items()):
+        try:
+            sea_escorts_update(run)                        # v968f11a
+        except Exception:
+            logx('SEA', 'escort update failed')
+        if not (_sea_alive(run) or _sea_alive(run, 'escorts')):
+            if not any(o in SHIPS for o in run['ships'] + run['escorts']):
+                SEARUNS.pop(rid_run, None)
+            continue
+        if run['state'] == 'unloading' and now - run.get('arrived', now) >= SEA_TURNAROUND_S:
+            sea_run_turn_home(run)
+        elif run['state'] in ('out', 'home') and run['lead'] not in _sea_alive(run) and _sea_alive(run):
+            _sea_promote(run)
+        # v968f10y: a lead that circles her last waypoint (it lies inside her turning circle) would never 'arrive' and the
+        # tanks would never land - after SEA_ARRIVE_WATCH_S inside SEA_ARRIVE_WATCH_M of it she is taken as arrived
+        if run['state'] in ('out', 'home') and run['lead'] in SHIPS:
+            _dst = run['out_pts'][-1] if run['state'] == 'out' else run.get('home_xy')
+            _lp = SHIPS[run['lead']]['pos']
+            if _dst is not None and math.hypot(_lp[0] - _dst[0], _lp[1] - _dst[1]) <= SEA_ARRIVE_WATCH_M:
+                _nr = run.get('_near')
+                if not _nr or _nr[0] != run['state']:
+                    run['_near'] = (run['state'], now)
+                elif now - _nr[1] >= SEA_ARRIVE_WATCH_S:
+                    run.pop('_near', None)
+                    log('SEA', f'run {rid_run}: lead 0x{run["lead"]:04x} has been within {SEA_ARRIVE_WATCH_M:.0f} m of her {run["state"]} point for '
+                               f'{SEA_ARRIVE_WATCH_S:.0f} s without settling - taken as arrived')
+                    if run['state'] == 'out':
+                        ship_stop(run['lead'], reason='(sea run: taken as arrived)'); sea_run_arrived(rid_run)
+                    else:
+                        sea_run_home(rid_run)
+            else:
+                run.pop('_near', None)
+
+# ---- supply -------------------------------------------------------------------------------------------------------
+def _sea_port_need(rid, terrain, sidx, target_frac=0.8):
+    """(fill fraction, detail, {kind: kg wanted to reach target_frac of the capacity standing}). A Port makes its own
+    metal, fuel and ammo, so the lorries never serve it (the convoy scan skips producers): the sea is its only relief
+    when its factories or stores are bombed or it is drained."""
+    frac, det = _station_fill(rid, terrain, sidx)
+    need = {}
+    for k, (have, cap, _prod) in det.items():
+        if cap > 0 and have < cap * target_frac:
+            need[k] = int(cap * target_frac - have)
+    return frac, det, need
+
+def _sea_port_low(rid, terrain, sidx, det):
+    """The kinds below CONVOY_LOW_FRAC of capacity; metal alone counts only when there is something to rebuild
+    (the road convoys' rule, v968f5t)."""
+    low = {k for k, (have, cap, _prod) in det.items() if cap > 0 and have < cap * CONVOY_LOW_FRAC}
+    if low == {'metal'} and not _SCENE_CAP_LOSS_OBJ.get((rid, sidx)):
+        try:
+            if trn_scene_damage_frac(rid, sidx) <= 0.0:
+                return set()
+        except Exception:
+            return set()
+    return low
+
+def _sea_port_spare(rid, terrain, sidx):
+    """What a port can give away: its stock above the producers' keep (TRAIN_PICKUP_KEEP of capacity)."""
+    _frac, det = _station_fill(rid, terrain, sidx)
+    return {k: max(0, int(have) - int(cap * (TRAIN_PICKUP_KEEP if prod else SUPPLY_CHAIN_RESERVE))) for k, (have, cap, prod) in det.items()}
+
+def sea_supply_run(rid, camp, src, dst, need, reason='', min_kg=None):
+    """Load up to SEA_CARGO_KG of what `dst` needs from `src` and sail. Returns (run id, None) or (None, why)."""
+    terrain = _probe_terrain_for_room(rid)
+    spare = _sea_port_spare(rid, terrain, src)
+    load = {}; room = SEA_CARGO_KG
+    for k in sorted(need, key=lambda k_: (0 if k_ == 'metal' else 1, -need[k_])):
+        kg = min(int(need[k]), int(spare.get(k, 0)), SEA_CARGO_KIND_KG, room)
+        if kg > 0:
+            load[k] = kg; room -= kg
+    _min = SEA_MIN_LOAD_KG if min_kg is None else int(min_kg)
+    if sum(load.values()) < max(1, _min):
+        # v968f10x: name the side that stops her (Alon 11-30 13:30: 'port 102 has only 500 kg of it to spare' - 102 was
+        # full; it was port 104 that lacked only 500 kg)
+        _want = sum(min(int(v), SEA_CARGO_KIND_KG) for v in need.values())
+        if _want < max(1, _min):
+            return None, f'port {dst} lacks only {_want} kg - no ship for less than {_min} kg'
+        return None, (f'port {src} can spare only {sum(load.values())} kg of what port {dst} lacks ({_want} kg) - a port keeps '
+                      f'{TRAIN_PICKUP_KEEP:.0%} of its capacity for itself')
+    m, f, a = _scene_store_take(rid, terrain, src, load.get('metal', 0), load.get('fuel', 0), load.get('ammo', 0))
+    load = {'metal': m, 'fuel': f, 'ammo': a}
+    dxy = tc_scene_xy(terrain, dst)
+    land = {'kind': 'port', 'sidx': int(dst), 'ship_xy': sea_port_anchor(terrain, dst), 'tank_xy': (dxy[0], dxy[1]), 'name': dxy[2].strip()}
+    run_id, why = sea_run_start(rid, camp, 'supply', src, land, [{'cargo': load}], reason=reason)
+    if run_id is None:
+        _scene_store_add(rid, terrain, src, m, f, a)
+        return None, why
+    run = SEARUNS[run_id]
+    _sea_say(run, f'{tc_camp_tag(camp)} supply ship left {_sea_where(terrain, src)} for {_sea_where(terrain, dst)} with '
+                  + ', '.join(f'{int(v / 1000)} t {k}' for k, v in load.items() if v) + (f' and {len(run["escorts"])} escort(s)' if run['escorts'] else ''))
+    return run_id, None
+
+def _sea_supply_active(rid, camp=None, dst=None):
+    return [r for r in SEARUNS.values() if r['room'] == rid and r['kind'] == 'supply' and r['state'] in ('out', 'unloading')
+            and (camp is None or r['camp'] == camp) and (dst is None or r['land'].get('sidx') == dst)]
+
+def sea_schedule(rid):
+    """Room scheduler (about once a minute): the on-need ships and the scheduled ones."""
+    if not SEA_ON or not SHIP_CLASSES or not tank_consts_ok() or not room_has_economy(rid):
+        return
+    if not any(getattr(p, 'entered_game', False) for p in get_sessions_in_room(rid)):
+        return
+    cfg = sea_cfg(rid)
+    if not cfg['supply']:
+        return
+    terrain = _probe_terrain_for_room(rid); now = time.time()
+    if not sealanes(terrain).get('landmass_by_territory'):
+        return                                             # no landmass data for this map: no sea traffic of its own
+    ports = ship_ports(terrain)
+    camps = sorted({c for _s, _x, _y, c in ports if c is not None and c <= 6})
+    for camp in camps:
+        mine = [p for p in ports if p[3] == camp]
+        if len(mine) < 2:
+            continue
+        # on need: a port that has run low calls a ship from the camp's best-stocked other port
+        for sidx, _x, _y, _c in mine:
+            if len(_sea_supply_active(rid, camp)) >= SEA_SUPPLY_RUNS_PER_CAMP:
+                break
+            if now - _SEA_REQ_AT.get((rid, sidx), 0) < SEA_REQUEST_COOLDOWN_S or _sea_supply_active(rid, camp, sidx):
+                continue
+            frac, det, need = _sea_port_need(rid, terrain, sidx)
+            low = _sea_port_low(rid, terrain, sidx, det)
+            if not low or not need:
+                continue
+            need = {k: v for k, v in need.items() if k in low or (k == 'metal' and _SCENE_CAP_LOSS_OBJ.get((rid, sidx)))}
+            src = sea_pick_source(rid, terrain, camp, sidx, need)
+            if src is None:
+                continue
+            _SEA_REQ_AT[(rid, sidx)] = now
+            run_id, why = sea_supply_run(rid, camp, src, sidx, need, reason=f'(on need: stock {frac:.0%})' if frac is not None else '(on need)')
+            if run_id is None:
+                log('SEA', f'room {rid}: port {sidx} camp {camp} needs {need} by sea - no run: {why}')
+        # scheduled: the fullest port to the emptiest
+        if cfg['minutes'] > 0 and now - _SEA_SCHED_AT.get((rid, camp), 0) >= cfg['minutes'] * 60.0 \
+                and len(_sea_supply_active(rid, camp)) < SEA_SUPPLY_RUNS_PER_CAMP:
+            fills = [(_station_fill(rid, terrain, p[0])[0], p[0]) for p in mine]
+            fills = [(f, s) for f, s in fills if f is not None]
+            if len(fills) >= 2:
+                fills.sort()
+                dst, src = fills[0][1], fills[-1][1]
+                _frac, _det, need = _sea_port_need(rid, terrain, dst, target_frac=1.0)
+                _SEA_SCHED_AT[(rid, camp)] = now
+                if src != dst and fills[-1][0] - fills[0][0] >= SEA_SCHED_MIN_GAP and sum(need.values()) >= SEA_MIN_LOAD_KG \
+                        and not _sea_supply_active(rid, camp, dst):
+                    run_id, why = sea_supply_run(rid, camp, src, dst, need, reason=f'(scheduled, every {cfg["minutes"]} min)')
+                    if run_id is None:
+                        log('SEA', f'room {rid}: scheduled run camp {camp} port {src} -> {dst} not sailed: {why}')
+
+def sea_pick_source(rid, terrain, camp, dst, need):
+    """The camp's other port with the most of what is needed to spare; nearer wins a tie."""
+    d = tc_scene_xy(terrain, dst); best = None
+    for sidx, x, y, _c in sea_ports(terrain, camp=camp):
+        if sidx == dst:
+            continue
+        spare = _sea_port_spare(rid, terrain, sidx)
+        score = sum(min(int(spare.get(k, 0)), int(v)) for k, v in need.items())
+        if score < SEA_MIN_LOAD_KG:
+            continue
+        key = (score, -math.hypot(x - d[0], y - d[1]))
+        if best is None or key > best[0]:
+            best = (key, sidx)
+    return best[1] if best else None
+
+# ---- tank lift ----------------------------------------------------------------------------------------------------
+def sea_lift_plan(rid, terrain, camp, fsidx, target_sidx, n):
+    """(plan, None) or (None, why) for moving n tanks of `camp` from factory fsidx to the land of target_sidx.
+    LANDING by the arena's mode: 'port' = the port on the target's land nearest the target, whoever holds it;
+    'friendly' = the nearest one the camp holds; 'beach' = the marked beach nearest the target (nearest port when
+    none is marked). It must lie within the tank range of the target (TC_TANK_LINK_RADIUS_M, the wiki's
+    TankProducerLinkRadius): the landing takes the factory's place in that rule, so a lift does not bring scenes
+    deep inland into reach that no factory could reach before.
+    EMBARKATION: the camp's port on the factory's land with the shortest way factory -> port -> landing. The
+    column forms at that port (the v740f5 forward-staging rule: built at the factory, formed forward)."""
+    mode = sea_cfg(rid)['lift']
+    if not SEA_ON or mode == 'off':
+        return None, 'tank lift by sea is off for this arena'
+    lf, lt = landmass_of(terrain, fsidx), landmass_of(terrain, target_sidx)
+    if lf is None or lt is None or lf == lt:
+        return None, 'same land'
+    fxy = tc_scene_xy(terrain, fsidx); txy = tc_scene_xy(terrain, target_sidx)
+    embs = sea_ports(terrain, camp=camp, land=lf)
+    if not embs:
+        return None, f'no friendly port on {lf}'
+    land = None; beach = None; note = ''
+    if mode == 'beach':
+        bs = sorted(sea_beaches(terrain, land=lt), key=lambda b: math.hypot(b[1] - txy[0], b[2] - txy[1]))
+        if bs:
+            beach = bs[0]
+        else:
+            note = ' (no beach is marked on that land - nearest port instead)'
+    if beach is None:
+        cands = sea_ports(terrain, camp=camp if mode == 'friendly' else None, land=lt)
+        if not cands:
+            return None, (f'no friendly port on {lt}' if mode == 'friendly' else f'no port on {lt}')
+        p = sorted(cands, key=lambda p_: math.hypot(p_[1] - txy[0], p_[2] - txy[1]))[0]
+        land = {'kind': 'port', 'sidx': int(p[0]), 'ship_xy': sea_port_anchor(terrain, p[0]), 'tank_xy': (p[1], p[2]), 'name': 'Port'}
+        lpt = land['ship_xy']
+    else:
+        lpt = (beach[1], beach[2])
+    def _way(p_):
+        a_ = sea_port_anchor(terrain, p_[0])
+        return math.hypot(p_[1] - fxy[0], p_[2] - fxy[1]) + math.hypot(a_[0] - lpt[0], a_[1] - lpt[1])
+    emb = min(embs, key=_way); anc = sea_port_anchor(terrain, emb[0])
+    if beach is not None:
+        _i, bx, by, bname, _lm, bsea = beach
+        d = math.hypot(anc[0] - bx, anc[1] - by) or 1.0; ux, uy = (anc[0] - bx) / d, (anc[1] - by) / d      # out to sea = toward the embarkation port
+        t = math.hypot(txy[0] - bx, txy[1] - by) or 1.0; vx, vy = (txy[0] - bx) / t, (txy[1] - by) / t      # inland = toward the target
+        land = {'kind': 'beach', 'sidx': None,
+                'ship_xy': bsea or (bx + ux * SEA_BEACH_STANDOFF_M, by + uy * SEA_BEACH_STANDOFF_M),          # where the ship stops ('sea' point if marked)
+                'tank_xy': (bx + vx * 120.0, by + vy * 120.0), 'name': bname}
+    drive = math.hypot(land['tank_xy'][0] - txy[0], land['tank_xy'][1] - txy[1])
+    if drive > TC_TANK_LINK_RADIUS_M:
+        return None, (f'the landing ({land["kind"]} {land.get("sidx") or land.get("name")}) is {drive / 1000:.0f} km from the target, '
+                      f'tank range is {TC_TANK_LINK_RADIUS_M / 1000:.0f} km{note}')
+    dist = math.hypot(land['ship_xy'][0] - anc[0], land['ship_xy'][1] - anc[1])
+    if dist > SEA_LIFT_MAX_M:
+        return None, f'{dist / 1000:.0f} km by sea is too far'
+    ships = int(math.ceil(n / float(SEA_TANKS_PER_SHIP)))
+    have = camp_units_state(rid, camp)['ship'] if UNITS_MODEL else ships
+    if have < 1:
+        return None, 'no ship units built'
+    return {'embark': int(emb[0]), 'land': land, 'ships': ships, 'ships_have': int(have), 'mode': mode, 'note': note, 'sea_m': dist, 'drive_m': drive}, None
+
+def sea_factory_candidates(rid, terrain, camp, target_sidx, txy, n_want, purpose):
+    """For tc_raise_column. None = the terrain has no landmass data (everything as before). Otherwise
+    {'fac': first candidate or None, 'cands': [...], 'plans': {factory: plan}, 'why': text}: factories on the target's own
+    land within the 60 km rule first; only when there is none, the stocked factories across the water that can sail."""
+    lt = landmass_of(terrain, target_sidx)
+    if lt is None:
+        return None
+    allc = tc_nearest_tank_factory(rid, terrain, camp, txy[0], txy[1], n_want=n_want, all_candidates=True) or []
+    land_any = [c for c in allc if landmass_of(terrain, c[0]) in (None, lt) and c[3] <= TC_TANK_LINK_RADIUS_M]
+    land = [c for c in land_any if c[4] > 0]
+    if land:
+        return {'fac': land[0], 'cands': land, 'plans': {}, 'why': ''}
+    plans = {}; sea = []; why = ''
+    for c in allc:
+        if c[4] <= 0 or landmass_of(terrain, c[0]) in (None, lt):
+            continue
+        plan, w = sea_lift_plan(rid, terrain, camp, c[0], target_sidx, min(int(n_want), int(c[4])))
+        if plan is None:
+            why = w; continue
+        plans[c[0]] = plan; sea.append(c)
+    if sea:
+        return {'fac': sea[0], 'cands': sea, 'plans': plans, 'why': ''}
+    # nothing can sail: a factory on the target's own land without tanks keeps the old 'No tanks available' answer
+    return {'fac': (land_any or [None])[0], 'cands': [], 'plans': {}, 'why': why}
+
+def sea_stage_ok(terrain, stage_sidx, fac_sidx, target_sidx):
+    """Forward staging (v740f5) only along one land: the staging base, the factory and the target."""
+    return sea_same_land(terrain, stage_sidx, fac_sidx) and sea_same_land(terrain, fac_sidx, target_sidx)
+
+def sea_column_on_land(terrain, x, y, target_sidx):
+    """False when a column standing at (x, y) is on another land than the target (it cannot drive there)."""
+    if landmass_of(terrain, target_sidx) is None:
+        return True
+    near = tc_nearest_scene_any(terrain, x, y)
+    return True if not near else sea_same_land(terrain, near[0], target_sidx)
+
+def sea_lift_start(rid, terrain, camp, cls, n, fsidx, target_sidx, purpose, pilot, plan):
+    """The column is raised (units and loadout already taken by tc_raise_column) and goes by sea. Returns None (the
+    column id exists only after the landing; it is added to the trigger then)."""
+    ships = min(int(math.ceil(int(n) / float(SEA_TANKS_PER_SHIP))), max(1, int(plan.get('ships_have', plan['ships']))))
+    n_go = min(int(n), ships * SEA_TANKS_PER_SHIP)
+    loads = []; left = n_go
+    for _i in range(ships):
+        k = min(SEA_TANKS_PER_SHIP, left); left -= k
+        if k > 0:
+            loads.append({'tanks': k})
+    txy = tc_scene_xy(terrain, target_sidx); tcamp = scene_camp(terrain, target_sidx)
+    meta = {'target': int(target_sidx), 'purpose': purpose, 'pilot': pilot, 'cls': int(cls), 'factory': int(fsidx)}
+    run_id, why = sea_run_start(rid, camp, 'tanks', plan['embark'], plan['land'], loads, reason=f'({purpose} of scene {target_sidx})', meta=meta)
+    if run_id is None or n_go < n:
+        back = int(n) if run_id is None else int(n) - n_go
+        try:                                               # the tanks that cannot sail go back into the factory's stock
+            with _SUPPLY_UNITS_LOCK:
+                u = _SCENE_UNITS.setdefault((rid, int(fsidx)), {'aircraft': 0, 'tank': 0, 'ship': 0}); u['tank'] = int(u.get('tank', 0)) + back
+        except Exception:
+            pass
+    if run_id is None:
+        log('SEA', f'room {rid}: camp {camp} tank lift to scene {target_sidx} not sailed: {why}')
+        tc_say(rid, f'AI: No ships available to carry tanks to {purpose} {tc_camp_tag(tcamp)} {txy[2].strip()} at {tc_grid(txy[0], txy[1])}', camp=camp)
+        return None
+    run = SEARUNS[run_id]
+    who = f' triggered by {pilot}' if pilot else ''
+    lw = _sea_where(terrain, plan['land'].get('sidx'), plan['land'].get('tank_xy'), plan['land'].get('name'))
+    tc_say(rid, f'AI: {n_go} tanks embarking at {_sea_where(terrain, plan["embark"])} to {purpose} {tc_camp_tag(tcamp)} {txy[2].strip()} at '
+                f'{tc_grid(txy[0], txy[1])}, landing at {lw}{who}')
+    log('SEA', f'room {rid}: tank lift run {run_id}: {n_go} tank(s) class {cls} from factory {fsidx} via port {plan["embark"]} to {plan["land"]["kind"]} '
+               f'{plan["land"].get("sidx") or plan["land"].get("name")} ({plan["sea_m"] / 1000:.0f} km, mode {plan["mode"]}{plan["note"]}) - {purpose} scene {target_sidx}')
+    return None
+
+# --- v968f11i WATER AWARENESS -------------------------------------------------------------------------------------------------
+# Alon 11-30 17:31: 'next item on the list for ships - water awareness'. Until now every route was a straight line between two
+# points and nothing in the server knew where the sea is (Portsmouth lies behind the Isle of Wight; Cherbourg - Dunkirk runs
+# through Normandy; a U-boat's patrol point or a test battle could stand on a beach).
+# The sea comes from the game itself: TrnNN\TypeMap.sft, the client's land-type map (512 m cells, coast cells cut by a BSP of
+# straight lines). fa_watermap.py reads it out of the client's Data0N.all and writes mapdata\water_trnNN.bin:
+#   'fine'   one bit per 128 m cell, 1 = water          'coarse'  one byte per 512 m cell, 0 = not all of it is water, else
+#   the number of the WATER the cell belongs to: 1 = the biggest connected one (the sea), 2, 3 .. the smaller ones (a fjord
+#   pocket, a lake; 255 = all the tiny ones). v968f11j: fa_mapdata.py writes every terrain of the game (32), and both ends
+#   of a way are tied to the same water - an end in a pocket is brought over to the sea when that is within reach
+#   (WATER_SEA_REACH_CELLS). In a fjord narrower than 512 m the leg between such an end and the open sea is a straight line and
+#   may cross land (North Cape: ports 13, 17, 18, 21) - a finer search for those is not built.
+# No file for a terrain = nothing changes for that terrain (straight lines as before).
+#   water_at(terrain, x, y)        True / False, None without a map (off the map = False)
+#   water_los(terrain, a, b)       the straight leg stays on water, WATER_MARGIN_M to either side
+#   water_path(terrain, a, b)      None = no map / switched off; [b] = the straight leg is fine; [p1, .., b] = the way round;
+#                                  [] = there is a map and no way was found
+#   water_route(terrain, a, b)     always something to sail: the path, or [b] when there is none (logged)
+# The way round: A* over the open-water 512 m cells (8 neighbours, no cutting of corners), then the corners that are not needed
+# are taken out again by sight. The first and the last leg (harbour mouth to open water) are taken as they are: the berths and
+# the ways in and out of a port come from its piers (v968f10y) and may lie closer to the shore than the margin.
+# A run with escorts asks for the radius of its screen as clearance (cells with open water that far all round; half of it,
+# then none, when there is no such way - the Solent is 4 km wide), and an escort whose station falls on land closes in on
+# her leader until she floats (station keeping, _ship_drive_step - fleets too).
+# SEA ROOM: a ship does not turn on the spot (a transport at 11 m/s swings about 370 m wide), so everything that sails asks
+# water_way() for WATER_ROOM_M off the land first and takes less only where there is no such way. At the two ends of a way
+# only the leg itself has to be wet for WATER_END_FREE_M (harbour mouths); a waiting escort's slot that falls on land is
+# moved in towards the rendezvous point.
+# Who uses it: sea runs (the open-sea part of the route, out and home), `ship sail` / fleets sailing port to port without a
+# hand-mapped lane, `ship goto`, U-boats (patrol points, the hunt, the way home, where she is put to sea), `sea battle` (where
+# it is staged). A lane mapped by hand in sealanes_trnNN.json still wins. Fleet patrol points written by hand are only checked
+# (a leg over land is named in the log).
+import zlib, heapq
+WATER_ON          = True
+WATER_MAPS        = {}        # base terrain -> map dict, or None when there is no file
+WATER_MARGIN_M    = 250.0     # a leg keeps this far off the land (under half a 512 m cell, so cell-to-cell legs always pass)
+WATER_STEP_M      = 100.0
+WATER_ROOM_M      = 600.0     # sea room a route asks for first (a transport swings 370 m wide in a turn); no such way -> half, then the margin
+WATER_END_FREE_M  = 2000.0    # at the two ends of a way (harbour mouths) only the leg itself has to be on water for this far
+WATER_ASTAR_MAX   = 80000     # expanded cells; beyond that: no way found
+WATER_SNAP_CELLS  = 16        # an end point may be this many 512 m cells from open water
+WATER_SEA_REACH_CELLS = 32    # v968f11j: an end that lies in a pocket (a fjord under 512 m wide) is brought over to the sea this far away at most
+WATER_POCKET_CELLS = 400      # a water of fewer cells than this is recognised before the search starts (an end in it and the other not = no way)
+WATER_HEUR        = 1.15      # weighted A*: a little less than the shortest way for a lot less searching
+_WATER_PATHS      = {}        # (terrain, a, b at 250 m) -> path
+WATER_STATS       = {'paths': 0, 'straight': 0, 'round': 0, 'none': 0, 'cached': 0, 'ms': 0.0, 'worst_ms': 0.0}
+
+def water_map(terrain):
+    try:
+        t = int(_tbase(terrain))
+    except Exception:
+        return None
+    if t not in WATER_MAPS:
+        m = None
+        try:
+            p = mapdata_path(f'water_trn{t:02d}.bin')
+            if os.path.exists(p):
+                d = open(p, 'rb').read()
+                if d[:8] != b'FAWM1\0\0\0':
+                    raise ValueError('not a water map (magic)')
+                x0, y0, cell, nx, ny, f, lf, lc = struct.unpack_from('<dddIIIII', d, 8)
+                o = 8 + struct.calcsize('<dddIIIII')
+                fine = zlib.decompress(d[o:o + lf]); coarse = zlib.decompress(d[o + lf:o + lf + lc])
+                if len(fine) != (nx * ny + 7) // 8 or len(coarse) != (nx // f) * (ny // f):
+                    raise ValueError('sizes do not fit')
+                m = {'x0': x0, 'y0': y0, 'cell': cell, 'nx': nx, 'ny': ny, 'f': f, 'fine': fine, 'coarse': coarse, 'cw': nx // f, 'ch': ny // f, 'ccell': cell * f}
+                log('WATER', f'terrain {t}: water map {os.path.basename(p)} - {nx} x {ny} cells of {cell:g} m from ({x0:g},{y0:g}), '
+                             f'{len(coarse) - coarse.count(0)} open-water cells of {cell * f:g} m in {len(set(coarse) - {0})} separate water(s)')
+            else:
+                log('WATER', f'terrain {t}: no {os.path.basename(p)} (fa_watermap.py makes it) - ships sail straight lines on this map')
+        except Exception:
+            logx('WATER', f'water map of terrain {t} not loaded'); m = None
+        WATER_MAPS[t] = m
+    return WATER_MAPS[t]
+
+def water_at(terrain, x, y):
+    m = water_map(terrain)
+    if m is None:
+        return None
+    ix = int((x - m['x0']) // m['cell']); iy = int((y - m['y0']) // m['cell'])
+    if not (0 <= ix < m['nx'] and 0 <= iy < m['ny']):
+        return False
+    k = iy * m['nx'] + ix
+    return bool(m['fine'][k >> 3] >> (k & 7) & 1)
+
+def water_los(terrain, a, b, margin=None, free_a=0.0, free_b=0.0):
+    """True when the straight leg a -> b stays on water with `margin` metres to either side. No map = True.
+    free_a / free_b: over that many metres from a / from b only the leg itself has to be on water (a harbour end)."""
+    m = water_map(terrain)
+    if m is None:
+        return True
+    margin = WATER_MARGIN_M if margin is None else float(margin)
+    ax, ay = float(a[0]), float(a[1]); dx, dy = float(b[0]) - ax, float(b[1]) - ay
+    L = math.hypot(dx, dy)
+    n = int(L / WATER_STEP_M) + 1
+    x0, y0, c, nx, ny, fine = m['x0'], m['y0'], m['cell'], m['nx'], m['ny'], m['fine']
+    offs = ((0.0, 0.0),)
+    if margin > 0.0 and L > 1.0:
+        px, py = -dy / L * margin, dx / L * margin
+        offs = ((0.0, 0.0), (px, py), (-px, -py)) if margin <= 300.0 else ((0.0, 0.0), (px, py), (-px, -py), (px * 0.5, py * 0.5), (-px * 0.5, -py * 0.5))
+    one = offs[:1]
+    for k in range(n + 1):
+        t = k / n; x = ax + dx * t; y = ay + dy * t
+        for ox, oy in (one if (t * L < free_a or (1.0 - t) * L < free_b) else offs):
+            ix = int((x + ox - x0) // c); iy = int((y + oy - y0) // c)
+            if not (0 <= ix < nx and 0 <= iy < ny):
+                return False
+            q = iy * nx + ix
+            if not (fine[q >> 3] >> (q & 7)) & 1:
+                return False
+    return True
+
+def _water_layer(m, n):
+    """The open-water cells that have open water for n cells all round (n = 0: the cells themselves). Rows as big integers:
+    a 512 x 512 map is eroded in a few milliseconds."""
+    n = int(max(0, n))
+    lay = m.setdefault('layers', {0: m['coarse']})
+    if n not in lay:
+        cw, ch = m['cw'], m['ch']; full = (1 << cw) - 1
+        rows = [int(m['coarse'][j * cw:(j + 1) * cw][::-1].translate(_WATER_B2C).decode('ascii'), 2) for j in range(ch)]     # bit i = cell i
+        for _ in range(n):
+            h = [r & (r << 1) & (r >> 1) & full for r in rows]                 # the map's edge counts as land
+            rows = [(h[j] & (h[j - 1] if j > 0 else 0) & (h[j + 1] if j < ch - 1 else 0)) for j in range(ch)]
+        lay[n] = b''.join(bin(r)[2:].zfill(cw)[::-1].encode('ascii').translate(_WATER_C2B) for r in rows)
+    return lay[n]
+_WATER_B2C = bytes([48] + [49] * 255)                    # any water number -> '1'
+_WATER_C2B = bytes.maketrans(b'01', b'\x00\x01')
+
+def _water_snap(m, x, y, co=None):
+    """The open-water 512 m cell nearest to the point: (ci, cj) or None."""
+    cw, ch, cc = m['cw'], m['ch'], m['ccell']
+    co = m['coarse'] if co is None else co
+    fx = (x - m['x0']) / cc; fy = (y - m['y0']) / cc
+    ci = int(fx); cj = int(fy)
+    if 0 <= ci < cw and 0 <= cj < ch and co[cj * cw + ci]:
+        return ci, cj
+    best = None
+    for r in range(1, WATER_SNAP_CELLS + 1):
+        for j in range(cj - r, cj + r + 1):
+            if not (0 <= j < ch):
+                continue
+            edge = (j == cj - r or j == cj + r)
+            for i in (range(ci - r, ci + r + 1) if edge else (ci - r, ci + r)):
+                if 0 <= i < cw and co[j * cw + i]:
+                    d = (i + 0.5 - fx) ** 2 + (j + 0.5 - fy) ** 2
+                    if best is None or d < best[0]:
+                        best = (d, i, j)
+        if best is not None and best[0] <= (r + 0.5) ** 2:
+            break
+    return (best[1], best[2]) if best else None
+
+def _water_tie(terrain, m, p, co, comp=None, reach=None):
+    """The open-water cell an end point is tied to: among the cells within WATER_SNAP_CELLS (of water number `comp`, if
+    given) the nearest one the point can SEE over water, else simply the nearest. v968f11j: in a fjord the nearest open cell
+    may lie behind a headland, or be a pocket with no way out."""
+    cw, ch, cc = m['cw'], m['ch'], m['ccell']
+    fx = (p[0] - m['x0']) / cc; fy = (p[1] - m['y0']) / cc; ci = int(fx); cj = int(fy); r = int(reach or WATER_SNAP_CELLS)
+    cands = []
+    for j in range(max(0, cj - r), min(ch, cj + r + 1)):
+        row = j * cw
+        for i in range(max(0, ci - r), min(cw, ci + r + 1)):
+            v = co[row + i]
+            if v and (comp is None or v == comp):
+                cands.append(((i + 0.5 - fx) ** 2 + (j + 0.5 - fy) ** 2, i, j))
+    if not cands:
+        return None
+    cands.sort()
+    if cands[0][0] > 0.5 and water_at(terrain, p[0], p[1]):
+        for _d, i, j in cands[:24]:
+            if water_los(terrain, p, (m['x0'] + (i + 0.5) * cc, m['y0'] + (j + 0.5) * cc), 0.0):
+                return i, j
+    return cands[0][1], cands[0][2]
+
+def water_fix(terrain, x, y):
+    """The point itself when it is on water, else the middle of the nearest open-water cell; None = no map or no water near."""
+    m = water_map(terrain)
+    if m is None:
+        return None
+    if water_at(terrain, x, y):
+        return (float(x), float(y))
+    s = _water_snap(m, x, y)
+    return (m['x0'] + (s[0] + 0.5) * m['ccell'], m['y0'] + (s[1] + 0.5) * m['ccell']) if s else None
+
+def _water_astar(m, s, g, co=None):
+    """Open-water cells from s to g (both (ci, cj)), or None."""
+    cw, ch = m['cw'], m['ch']
+    co = m['coarse'] if co is None else co
+    if s == g:
+        return [s]
+    for _e, _o in ((g, s), (s, g)):                        # v968f11j: an end shut in a small water the other end is not in -> no way,
+        seen = {_e}; st = [_e]                             # found in a few hundred steps instead of a search of the whole sea
+        while st and len(seen) <= WATER_POCKET_CELLS:
+            ci, cj = st.pop()
+            for di, dj in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)):
+                i = ci + di; j = cj + dj
+                if 0 <= i < cw and 0 <= j < ch and (i, j) not in seen and co[j * cw + i] and (not (di and dj) or (co[cj * cw + i] and co[j * cw + ci])):
+                    seen.add((i, j)); st.append((i, j))
+        if len(seen) <= WATER_POCKET_CELLS and _o not in seen:
+            return None
+    gi, gj = g
+    start = s[1] * cw + s[0]; goal = gj * cw + gi
+    openq = [(0.0, start)]; cost = {start: 0.0}; came = {}
+    push, pop = heapq.heappush, heapq.heappop
+    n = 0
+    while openq:
+        _f, cur = pop(openq)
+        if cur == goal:
+            out = [cur]
+            while cur in came:
+                cur = came[cur]; out.append(cur)
+            out.reverse()
+            return [(k % cw, k // cw) for k in out]
+        n += 1
+        if n > WATER_ASTAR_MAX:
+            return None
+        ci = cur % cw; cj = cur // cw; gc = cost[cur]
+        for di, dj, w in ((1, 0, 1.0), (-1, 0, 1.0), (0, 1, 1.0), (0, -1, 1.0), (1, 1, 1.4142), (1, -1, 1.4142), (-1, 1, 1.4142), (-1, -1, 1.4142)):
+            i = ci + di; j = cj + dj
+            if not (0 <= i < cw and 0 <= j < ch):
+                continue
+            k = j * cw + i
+            if not co[k]:
+                continue
+            if di and dj and not (co[cj * cw + i] and co[j * cw + ci]):
+                continue                                   # no cutting of a corner of land
+            ng = gc + w
+            if ng < cost.get(k, 1e18):
+                cost[k] = ng; came[k] = cur
+                ax = abs(i - gi); ay = abs(j - gj)
+                push(openq, (ng + WATER_HEUR * (max(ax, ay) + 0.4142 * min(ax, ay)), k))
+    return None
+
+def water_path(terrain, a, b, margin=None, clear_m=0.0, quiet=False):
+    """Waypoints to sail from a to b on water (a left out, b the last one). None = no map or switched off, [b] = straight,
+    [] = no way found. clear_m > 0: keep that far off the land all the way (a convoy with its screen); the first and the last
+    leg are still taken as they are."""
+    if not WATER_ON:
+        return None
+    m = water_map(terrain)
+    if m is None:
+        return None
+    a = (float(a[0]), float(a[1])); b = (float(b[0]), float(b[1]))
+    margin = max(WATER_MARGIN_M if margin is None else float(margin), float(clear_m or 0.0))
+    WATER_STATS['paths'] += 1
+    if water_los(terrain, a, b, margin, WATER_END_FREE_M, WATER_END_FREE_M):
+        WATER_STATS['straight'] += 1
+        return [b]
+    key = (int(_tbase(terrain)), int(a[0] // 250), int(a[1] // 250), int(b[0] // 250), int(b[1] // 250), int(margin))
+    hit = _WATER_PATHS.get(key)
+    if hit is not None:
+        WATER_STATS['cached'] += 1
+        return (list(hit[:-1]) + [b]) if hit else []
+    t0 = time.perf_counter()
+    _co = _water_layer(m, int(math.ceil((margin + 6.0) / m['ccell'] - 0.5))) if margin > m['ccell'] * 0.5 else m['coarse']
+    sa = _water_tie(terrain, m, a, _co); sb = _water_tie(terrain, m, b, _co)
+    if sa and sb and _co is m['coarse']:                   # v968f11j: two different waters (a pocket, a lake)? bring one end over
+        _ca = _co[sa[1] * m['cw'] + sa[0]]; _cb = _co[sb[1] * m['cw'] + sb[0]]
+        if _ca != _cb:
+            for _cw in sorted({1, _ca, _cb}):                  # the lowest number is the biggest water: the sea first
+                _a2 = sa if _ca == _cw else _water_tie(terrain, m, a, _co, comp=_cw, reach=WATER_SEA_REACH_CELLS)
+                _b2 = sb if _cb == _cw else _water_tie(terrain, m, b, _co, comp=_cw, reach=WATER_SEA_REACH_CELLS)
+                if _a2 and _b2:
+                    sa, sb = _a2, _b2; break
+            else:
+                sa = sb = None                             # no common water within reach of both ends
+    cells = _water_astar(m, sa, sb, _co) if (sa and sb) else None
+    out = []
+    if cells:
+        cc = m['ccell']
+        full = [a] + [(m['x0'] + (i + 0.5) * cc, m['y0'] + (j + 0.5) * cc) for i, j in cells] + [b]
+        last = len(full) - 1
+        def _see(i, j):
+            if j == i + 1:
+                return True
+            return water_los(terrain, full[i], full[j], margin, WATER_END_FREE_M if i == 0 else 0.0, WATER_END_FREE_M if j == last else 0.0)
+        i = 0
+        while i < last:
+            lo = i + 1; step = 1
+            while lo + step <= last and _see(i, lo + step):      # gallop out ..
+                lo += step; step *= 2
+            hi = min(last, lo + step)
+            while hi > lo:                                       # .. then the farthest one that can be seen
+                if _see(i, hi):
+                    lo = hi; break
+                hi -= max(1, (hi - lo) // 2)
+            out.append(full[lo]); i = lo
+    ms = (time.perf_counter() - t0) * 1000.0
+    WATER_STATS['ms'] += ms; WATER_STATS['worst_ms'] = max(WATER_STATS['worst_ms'], ms)
+    WATER_STATS['round' if out else 'none'] += 1
+    if len(_WATER_PATHS) > 400:
+        _WATER_PATHS.clear()
+    _WATER_PATHS[key] = tuple(out)
+    if quiet:
+        pass
+    elif out:
+        ln = sum(math.hypot(q[0] - p[0], q[1] - p[1]) for p, q in zip([a] + out[:-1], out))
+        log('WATER', f'terrain {key[0]}: way round the land ({a[0]:.0f},{a[1]:.0f}) -> ({b[0]:.0f},{b[1]:.0f}): {len(out)} leg(s), {ln / 1000.0:.1f} km '
+                     f'against {math.hypot(b[0] - a[0], b[1] - a[1]) / 1000.0:.1f} km straight ({len(cells)} cells, {ms:.0f} ms)')
+    else:
+        log('WATER', f'terrain {key[0]}: NO water way ({a[0]:.0f},{a[1]:.0f}) -> ({b[0]:.0f},{b[1]:.0f}) ({"no open water near an end" if not (sa and sb) else "search gave up"}, {ms:.0f} ms)')
+    return list(out)
+
+def water_way(terrain, a, b, room=None, quiet=False):
+    """water_path with sea room: `room` metres (at least WATER_ROOM_M) off the land all the way when there is such a way,
+    else half of it, else the plain margin. Same answers as water_path."""
+    room = max(float(room or 0.0), WATER_ROOM_M)
+    wp = None
+    for c in (room, room * 0.5, 0.0):
+        wp = water_path(terrain, a, b, clear_m=c, quiet=(quiet or c > 0.0))      # only the last try may say 'no way'
+        if wp or wp is None:
+            break
+    if wp and len(wp) > 1 and not quiet:
+        log('WATER', f'way round the land ({a[0]:.0f},{a[1]:.0f}) -> ({b[0]:.0f},{b[1]:.0f}): {len(wp)} legs, '
+                     f'{sum(math.hypot(q[0] - p[0], q[1] - p[1]) for p, q in zip([a] + wp[:-1], wp)) / 1000.0:.1f} km against {math.hypot(b[0] - a[0], b[1] - a[1]) / 1000.0:.1f} km straight, '
+                     f'{c:g} m of sea room')
+    return wp
+
+def water_room(terrain, x, y, r):
+    """True when the point and eight points r metres round it are on water (no map = True)."""
+    if water_map(terrain) is None:
+        return True
+    return bool(water_at(terrain, x, y)) and all(water_at(terrain, x + math.sin(k * 0.7854) * r, y + math.cos(k * 0.7854) * r) for k in range(8))
+
+def water_wet(terrain, origin, xy):
+    """xy when it is on water, else the first point on the line back to origin that is (a screen station on a beach)."""
+    if water_at(terrain, xy[0], xy[1]) is not False:
+        return xy
+    for k in (0.7, 0.45, 0.25, 0.1):
+        p = (origin[0] + (xy[0] - origin[0]) * k, origin[1] + (xy[1] - origin[1]) * k)
+        if k == 0.1 or water_at(terrain, p[0], p[1]) is not False:
+            return p
+    return xy
+
+def water_route(terrain, a, b):
+    """What to sail from a to b: the water way, or the straight leg when there is no map / no way."""
+    wp = water_way(terrain, a, b)
+    return wp if wp else [(float(b[0]), float(b[1]))]
+
+def water_legs_check(terrain, pts):
+    """Indices (1-based) of the legs of a waypoint list that cross land (margin 0). No map = none."""
+    if water_map(terrain) is None:
+        return []
+    return [k + 1 for k in range(len(pts) - 1) if not water_los(terrain, pts[k], pts[k + 1], 0.0)]
+
+def water_console(args):
+    use = ['usage: sea water <room> [x y | mark | @pilot]   water or land at a point',
+           '       sea water <room> path <from> <to>         the way a ship would take (each end: a port scene number, a mark, or x,y)',
+           '       sea water on|off | margin <metres>']
+    if args and args[0].lower() in ('on', 'off'):
+        globals()['WATER_ON'] = (args[0].lower() == 'on'); _WATER_PATHS.clear()
+        return [f'water routing = {"ON" if WATER_ON else "off (straight lines)"}']
+    if len(args) >= 2 and args[0].lower() == 'margin':
+        try:
+            globals()['WATER_MARGIN_M'] = max(0.0, min(255.0, float(args[1]))); _WATER_PATHS.clear()
+        except ValueError:
+            return use
+        return [f'a leg keeps {WATER_MARGIN_M:g} m off the land (255 at most: half a 512 m cell)']
+    if not args:
+        return [f'water routing = {"ON" if WATER_ON else "off"}, {WATER_MARGIN_M:g} m off the land; maps loaded: '
+                + (', '.join(f'terrain {t}: {"yes" if m else "NO FILE"}' for t, m in sorted(WATER_MAPS.items())) or 'none yet') + f'; {WATER_STATS}'] + use
+    try:
+        rid = int(args[0], 0)
+    except ValueError:
+        return use
+    terrain = _probe_terrain_for_room(rid)
+    if water_map(terrain) is None:
+        return [f'room {rid}: no water map for terrain {_tbase(terrain)} (mapdata\\water_trn{int(_tbase(terrain)):02d}.bin, made by fa_watermap.py)']
+    def _pt(tok):
+        if tok.startswith('@'):
+            for p in get_sessions_in_room(rid):
+                if tok[1:].lower() in str(getattr(p, 'current_pilot', '')).lower() and getattr(p, '_pos_xy', None):
+                    return (float(p._pos_xy[0]), float(p._pos_xy[1]))
+            return None
+        if ',' in tok:
+            try:
+                x, y = tok.split(',', 1); return (float(x), float(y))
+            except ValueError:
+                return None
+        mk = _mark_xy(terrain, tok)
+        if mk is not None:
+            return (float(mk[0]), float(mk[1]))
+        try:
+            xy = tc_scene_xy(terrain, int(tok))
+            if xy is None:
+                return None
+            anc = sea_port_anchor(terrain, int(tok)) if scene_type_for(terrain, int(tok)) and 'port' in str(scene_type_for(terrain, int(tok))).lower() else None
+            return (float(anc[0]), float(anc[1])) if anc else (float(xy[0]), float(xy[1]))
+        except (ValueError, TypeError):
+            return None
+    if len(args) >= 4 and args[1].lower() == 'path':
+        a, b = _pt(args[2]), _pt(args[3])
+        if a is None or b is None:
+            return ['an end is unknown - give a port scene number, a ##mark label, @pilot or x,y (no blank inside)']
+        wp = water_way(terrain, a, b)
+        if wp is None:
+            return ['water routing is switched off']
+        if not wp:
+            return [f'NO water way from ({a[0]:.0f},{a[1]:.0f}) to ({b[0]:.0f},{b[1]:.0f}) - a ship would sail the straight line']
+        ln = sum(math.hypot(q[0] - p[0], q[1] - p[1]) for p, q in zip([a] + wp[:-1], wp))
+        return [f'({a[0]:.0f},{a[1]:.0f}) {tc_grid(a[0], a[1])} -> ({b[0]:.0f},{b[1]:.0f}) {tc_grid(b[0], b[1])}: '
+                + ('straight, the leg is clear' if len(wp) == 1 else f'{len(wp)} legs round the land')
+                + f', {ln / 1000.0:.1f} km (straight {math.hypot(b[0] - a[0], b[1] - a[1]) / 1000.0:.1f} km)'] + \
+               [f'  {k + 1}. ({p[0]:.0f},{p[1]:.0f}) {tc_grid(p[0], p[1])}' for k, p in enumerate(wp)]
+    xy = None
+    if len(args) >= 3:
+        try:
+            xy = (float(args[1]), float(args[2]))
+        except ValueError:
+            xy = None
+    if xy is None and len(args) >= 2:
+        xy = _pt(args[1])
+    if xy is None:
+        return use
+    w = water_at(terrain, xy[0], xy[1])
+    near = None
+    for r in range(100, 5001, 100):                        # how far to the other kind
+        if any(water_at(terrain, xy[0] + math.sin(k * 0.3927) * r, xy[1] + math.cos(k * 0.3927) * r) != w for k in range(16)):
+            near = r; break
+    return [f'({xy[0]:.0f},{xy[1]:.0f}) {tc_grid(xy[0], xy[1])}: {"WATER" if w else "LAND"}; '
+            + (f'{"land" if w else "water"} within about {near} m' if near else f'no {"land" if w else "water"} within 5 km')]
+
+# --- v968f11f SHIP GUNS COUNT ------------------------------------------------------------------------------------------------
+# Alon 11-30 16:47 after the first U-boats: 'ships attack each other but don't score any hits or damage'. Every client lets its
+# NetShips fire at what they see, but that is a picture only: a hit on a ship reaches the server solely as msg 75 from a
+# PILOT's client, and nothing came in from these (run_20261130_161304: no SHIPHIT line in 20 minutes of ships in gun range).
+# In the 2009 game the host's own ships did the damage; here the host is the server, so the server books it.
+# The guns are the game's own, AIUNITS\<class>.spi (Data00.all): after the anti-aircraft and flak groups a class may have
+# CANNON groups (bullet kind 14 / flags 5, mount model 1003): [min range, max range, ..] + a shell record whose third value is
+# 0.9 x-ed into the group header exactly as the calibre of the AA groups is (25 -> 22.5, 75 -> 67.5, 850 -> 765) - read here as
+# the shell's power, the same scale as a pilot's weapon (bullets under 100, a 50 kg bomb 2,700). Barrels per turret and
+# turrets are in the group as well. A U-boat has no cannon group (her deck gun is a flak gun, 70 / 75).
+#   power on the hull = shell power - the target's .spd armour (65 / 50), nothing at or under 100, then the hull's own armour -
+#   the same sums as for a pilot's hit (ship_apply_hit). So a cruiser's shell takes 500 off a cargo ship's 30,000-point box,
+#   and a cargo ship's 250 or a carrier's 300 shell does nothing to any hull (armour 300 and up): by the game's numbers only
+#   cruisers and battleships can hurt a ship. SHIP_GUN_POWER_PCT scales the shells.
+# NOT from the game (not found in the files): how often a turret fires and how well it shoots - SHIP_GUN_SALVO_S, and a hit
+# chance per shell from SHIP_GUN_HIT_NEAR_PCT at the minimum range down to SHIP_GUN_HIT_FAR_PCT at the maximum.
+# Target: the nearest enemy ship inside the longest range; a U-boat more than SHIP_GUN_UNDER_M under is not shot at.
+SHIP_GUNS_ON          = True
+SHIP_GUNS             = {       # family -> [(battery, min m, max m, shell power, barrels per turret, turrets)]
+    'battle':  [('main battery', 20.0, 1000.0, 900, 3, 3), ('secondary battery', 20.0, 1000.0, 250, 2, 4)],
+    'cruiser': [('main battery', 200.0, 2300.0, 850, 3, 3)],
+    'carrier': [('guns', 200.0, 2400.0, 300, 2, 4)],
+    'cargo':   [('guns', 100.0, 2000.0, 250, 1, 2)],
+    'uboat':   [],
+}
+SHIP_GUN_SALVO_S      = 6.0
+SHIP_GUN_HIT_NEAR_PCT = 20.0
+SHIP_GUN_HIT_FAR_PCT  = 5.0
+SHIP_GUN_POWER_PCT    = 100.0
+SHIP_GUN_UNDER_M      = 5.0     # a U-boat deeper than this is out of the guns' reach (8 s into her dive)
+SHIP_GUN_STATS        = {'salvoes': 0, 'shells': 0, 'hits': 0, 'harmless': 0}
+
+def ship_gun_can_hurt(shooter_class, target_sh):
+    """The strongest shell of the class against this hull: (power left after both armours, battery tuple) or (0, None)."""
+    best = (0, None)
+    fam2 = ship_family(target_sh['class'])
+    for bat in SHIP_GUNS.get(ship_family(shooter_class)) or []:
+        pw = int(bat[3] * SHIP_GUN_POWER_PCT / 100.0) - SHIP_SPD_ARMOUR.get(fam2, 50)
+        left = pw - int(ship_dmg_params(target_sh)['armour']) if pw > SHIP_HIT_MIN_POWER else 0
+        if left > best[0]:
+            best = (left, bat)
+    return best
+
+def ship_guns_tick(now):
+    """1 Hz: every armed ship with an enemy ship inside gun range fires a salvo every SHIP_GUN_SALVO_S; the hits are booked."""
+    if not SHIP_GUNS_ON or len(SHIPS) < 2:
+        return
+    rooms = {}
+    for on, sh in list(SHIPS.items()):
+        if not sh.get('dead') and not sh.get('damaged'):
+            rooms.setdefault(sh.get('room'), []).append((on, sh))
+    for rid, lst in rooms.items():
+        if len({sh.get('camp') for _on, sh in lst}) < 2:           # one side only: nobody to shoot at
+            for on, sh in lst:
+                if sh.pop('_gun_tgt', None) is not None:
+                    log('SHIPGUN', f'room {rid}: {sh["name"]} 0x{on:04x} camp {sh["camp"]} ceases fire - no enemy ship left')
+            continue
+        for on, sh in lst:
+            bats = SHIP_GUNS.get(ship_family(sh['class']))
+            if not bats or now < sh.get('_gun_at', 0.0) or float(sh.get('sub_z', 0.0)) < -SHIP_GUN_UNDER_M:
+                continue
+            reach = max(b[2] for b in bats)
+            best = None
+            for o2, s2 in lst:
+                if s2.get('camp') == sh.get('camp') or s2.get('damaged') or float(s2.get('sub_z', 0.0)) < -SHIP_GUN_UNDER_M:
+                    continue
+                d = math.hypot(s2['pos'][0] - sh['pos'][0], s2['pos'][1] - sh['pos'][1])
+                if d <= reach and (best is None or d < best[0]):
+                    best = (d, o2, s2)
+            if best is None:
+                if sh.pop('_gun_tgt', None) is not None:
+                    log('SHIPGUN', f'room {rid}: {sh["name"]} 0x{on:04x} camp {sh["camp"]} ceases fire - no enemy ship inside {reach:.0f} m')
+                continue
+            d, o2, s2 = best
+            sh['_gun_at'] = now + SHIP_GUN_SALVO_S
+            new = sh.get('_gun_tgt') != o2
+            sh['_gun_tgt'] = o2
+            fam2 = ship_family(s2['class']); arm2 = int(ship_dmg_params(s2)['armour'])
+            # the side of the target that faces the shooter: x > 0 = starboard
+            rel = math.atan2(sh['pos'][0] - s2['pos'][0], sh['pos'][1] - s2['pos'][1]) - float(s2.get('hdg', 0.0))
+            side = 6 if math.sin(rel) > 0.0 else -6
+            notes = []
+            for name, rmin, rmax, power, barrels, turrets in bats:
+                if not (rmin <= d <= rmax):
+                    continue
+                pw = int(power * SHIP_GUN_POWER_PCT / 100.0) - SHIP_SPD_ARMOUR.get(fam2, 50)
+                n = int(barrels) * int(turrets)
+                SHIP_GUN_STATS['salvoes'] += 1; SHIP_GUN_STATS['shells'] += n
+                if pw <= SHIP_HIT_MIN_POWER or pw <= arm2:
+                    SHIP_GUN_STATS['harmless'] += n
+                    notes.append(f'{name}: shell power {pw} after her deck armour - cannot hurt this hull (armour {arm2})')
+                    continue
+                f = (d - rmin) / max(1.0, rmax - rmin)
+                pct = SHIP_GUN_HIT_NEAR_PCT + (SHIP_GUN_HIT_FAR_PCT - SHIP_GUN_HIT_NEAR_PCT) * max(0.0, min(1.0, f))
+                hits = sum(1 for _i in range(n) if _rnd.random() * 100.0 < pct)
+                notes.append(f'{name}: {n} shells of power {pw}, {pct:.0f}% each')
+                for _i in range(hits):
+                    if s2.get('damaged') or s2.get('dead'):
+                        break
+                    SHIP_GUN_STATS['hits'] += 1
+                    ship_apply_hit(o2, s2, pw, side, _rnd.choice((-1, 1)) * _rnd.randrange(5, 40), shooter=None,
+                                   how=f'{name} of {sh["name"]} 0x{on:04x} at {d:.0f} m', z=3)
+            if new:
+                log('SHIPGUN', f'room {rid}: {sh["name"]} 0x{on:04x} camp {sh["camp"]} opens fire on {s2["name"]} 0x{o2:04x} camp {s2["camp"]} at {d:.0f} m - '
+                               + ('; '.join(notes) or 'no battery bears at this range'))
+
+def ship_guns_console(args):
+    def _tbl():
+        return ['  ' + f'{fam}: ' + ('; '.join(f'{b[0]} {b[1]:g}-{b[2]:g} m, shell power {b[3]}, {b[4]} x {b[5]} barrels' for b in bats) or 'no cannon')
+                for fam, bats in SHIP_GUNS.items()]
+    if args and args[0].lower() in ('on', 'off'):
+        globals()['SHIP_GUNS_ON'] = (args[0].lower() == 'on')
+    elif len(args) >= 2 and args[0].lower() in ('power', 'salvo', 'hit'):
+        try:
+            v = [float(a) for a in args[1:3]]
+        except ValueError:
+            return ['usage: sea guns | on|off | power <percent> | salvo <seconds> | hit <percent at minimum range> [percent at maximum range]']
+        if args[0].lower() == 'power':
+            globals()['SHIP_GUN_POWER_PCT'] = max(1.0, min(2000.0, v[0]))
+        elif args[0].lower() == 'salvo':
+            globals()['SHIP_GUN_SALVO_S'] = max(1.0, min(600.0, v[0]))
+        else:
+            globals()['SHIP_GUN_HIT_NEAR_PCT'] = max(0.0, min(100.0, v[0]))
+            globals()['SHIP_GUN_HIT_FAR_PCT'] = max(0.0, min(100.0, v[1] if len(v) > 1 else min(SHIP_GUN_HIT_FAR_PCT, v[0])))
+    elif args:
+        return ['usage: sea guns | on|off | power <percent> | salvo <seconds> | hit <percent at minimum range> [percent at maximum range]']
+    return [f'ship guns = {"ON" if SHIP_GUNS_ON else "off"}: a salvo every {SHIP_GUN_SALVO_S:g} s, {SHIP_GUN_HIT_NEAR_PCT:g}% a shell at the minimum range down to '
+            f'{SHIP_GUN_HIT_FAR_PCT:g}% at the maximum, shell power {SHIP_GUN_POWER_PCT:g}% of the game\'s; {SHIP_GUN_STATS}'] + _tbl()
+
+# --- v968f11e U-BOATS ---------------------------------------------------------------------------------------------------------
+# Alon 11-30 15:53: 'if you say there are u-boats lets spawn them and work on them'. The game has the class (ship class 190
+# 'uboat', hull and kill value in AIUNITS\uboat.*, the submarine glyph on the map, the kill-line type PPT_TYPE_UBOAT) but nothing
+# in the client makes a NetShip dive, hunt or fire: like the sinking, all of it is the host moving the ship. First cut, to look at:
+#   * `sea uboat <room> <camp> [x y | mark]` raises one. It costs one ship unit of the camp (nearest own port). Without a point
+#     she appears UBOAT_SPAWN_OFF_M off the camp's first port and patrols round a station UBOAT_STATION_OFF_M off it; with a
+#     point she appears there and that is her station.
+#   * AIRCRAFT: an enemy plane in flight within UBOAT_AIR_SIGHT_M makes her crash-dive - UBOAT_DEPTH_M down in UBOAT_DIVE_S,
+#     bows down (the server lowers her, as it lowers a sinking ship); she comes up UBOAT_ALL_CLEAR_S after the last one has
+#     gone. Submerged she makes UBOAT_SUB_MPS instead of UBOAT_SURF_MPS (Type VIIC: 17.7 kn surfaced - the class tops out at
+#     8.3 m/s -, 7.6 kn submerged, crash dive about 30 s).
+#   * HIDDEN: below UBOAT_HIDE_M the object is taken away from every ENEMY client that holds it (a ship's name tag and icon
+#     would stay over the spot) and she is left out of their map and their ship list; her own side keeps her. Once she is
+#     above that depth again the ordinary 1 Hz back-in-range path gives her back. UBOAT_HIDE off = she only goes under.
+#   * HUNTING: enemy ships within UBOAT_DETECT_M - a loaded transport first, then carriers and cargo ships, then warships. She
+#     steers to MEET the ship (intercept at her own speed; if the ship is too fast, the nearest point of its track ahead of
+#     it; a ship running away from her is left alone; another U-boat is her last choice, v968f11f). Inside UBOAT_FIRE_M she fires a salvo of UBOAT_SALVO torpedoes,
+#     surfaced or submerged. No ship can fire a torpedo object in this game, so each torpedo is a booking: after the run
+#     (UBOAT_TORP_MPS, 30 kn) it hits with UBOAT_TORP_HIT_PCT % and is counted on the target's hull exactly like a pilot's
+#     40,000-power torpedo (one sinks a cargo ship - seen 11-30 12:10). UBOAT_TORPEDOES aboard, UBOAT_RELOAD_S between salvoes.
+#   * HOME: torpedoes gone or UBOAT_PATROL_S at sea -> back off her port, taken off the map, the unit returned.
+# v968f11f: she also goes under UBOAT_GUN_MARGIN_M outside the gun range of an enemy ship whose shells can hurt her (cruiser,
+#   battleship - SHIP GUNS above) and stays down UBOAT_GUN_CLEAR_S after it; on the surface inside that range she is shelled.
+# v968f11h (Alon 17:18: 'we need uboats to continue battle they only fire 2 torpeados and stop. also we don't have any animation
+#   for that. since we don't have that we should have an AI line saying that GE submarine has torpedoed GB ship at XX,XX'):
+#   60 s between salvoes instead of 600; the line at FIRING ('ships under U-boat attack', to the attacked side) is gone, every
+#   torpedo HIT now gives the arena '<side> submarine has torpedoed the <side> <ship> at <grid>.' - and when the hit destroys
+#   her, '... has torpedoed and sunk the ...' INSTEAD of the ordinary 'The <side> <ship> has been destroyed.' (one line, not two).
+# Not built: nothing can hurt her under water (no depth charges), and like every ship she knows no coastline.
+UBOAT_ON            = True
+UBOATS              = {}        # onum -> state
+UBOAT_DEPTH_M       = 18.0
+UBOAT_DIVE_S        = 30.0
+UBOAT_RISE_S        = 45.0
+UBOAT_DIVE_PITCH    = 8.0       # degrees bows down while going under / bows up while coming up
+UBOAT_RISE_PITCH    = 5.0
+UBOAT_PITCH_RATE    = 3.0       # degrees a second
+UBOAT_HIDE          = True
+UBOAT_HIDE_M        = 12.0      # two thirds of the dive: for the first 20 s she is still there to be hit
+UBOAT_HIDE_DELAY_S  = 1.0       # state frames to that client stop first, the delete follows (a frame after the delete books the slot again)
+UBOAT_AIR_SIGHT_M   = 3000.0
+UBOAT_ALL_CLEAR_S   = 180.0
+UBOAT_GUN_MARGIN_M  = 500.0     # v968f11f: she goes under this far outside the gun range of a warship that can hurt her
+UBOAT_GUN_CLEAR_S   = 60.0
+UBOAT_SURF_MPS      = 8.3
+UBOAT_SUB_MPS       = 3.9
+UBOAT_DETECT_M      = 20000.0
+UBOAT_FIRE_M        = 1500.0
+UBOAT_SEA_ROOM_M    = 600.0     # v968f11i: a patrol point has water this far all round; her ways keep this far off the land where they can
+UBOAT_HOLD_FRAC     = 0.6       # v968f11g: inside this share of the firing range she stops closing a ship that lies stopped
+UBOAT_CHASE_MAX_S   = 2400.0
+UBOAT_TORP_MPS      = 15.4
+UBOAT_TORP_HIT_PCT  = 50
+UBOAT_TORP_POWER    = 40000
+UBOAT_TORPEDOES     = 14
+UBOAT_SALVO         = 2
+UBOAT_RELOAD_S      = 60.0      # v968f11h (Alon: 'they only fire 2 torpedoes and stop'): was 600
+UBOAT_PATROL_S      = 3600.0
+UBOAT_PATROL_R_M    = 2000.0
+UBOAT_SPAWN_OFF_M   = 2500.0
+UBOAT_STATION_OFF_M = 6000.0
+UBOAT_THINK_S       = 10.0
+UBOAT_WARN          = True      # v968f11h: one AI line to the arena per torpedo HIT ('GE submarine has torpedoed the GB cargo ship at ..')
+UBOAT_WARN_GAP_S    = 10.0      # two hits of one salvo on one ship = one line
+_UBOAT_WARNED       = {}        # (room, camp) -> time
+UBOAT_STATS         = {'spawned': 0, 'dives': 0, 'hidden': 0, 'salvoes': 0, 'torpedoes': 0, 'hits': 0, 'home': 0}
+UBOAT_TUNE          = {'depth': 'UBOAT_DEPTH_M', 'dive': 'UBOAT_DIVE_S', 'rise': 'UBOAT_RISE_S', 'hidedepth': 'UBOAT_HIDE_M', 'sight': 'UBOAT_AIR_SIGHT_M',
+                       'clear': 'UBOAT_ALL_CLEAR_S', 'surfspeed': 'UBOAT_SURF_MPS', 'subspeed': 'UBOAT_SUB_MPS', 'detect': 'UBOAT_DETECT_M', 'range': 'UBOAT_FIRE_M',
+                       'hit': 'UBOAT_TORP_HIT_PCT', 'torpedoes': 'UBOAT_TORPEDOES', 'salvo': 'UBOAT_SALVO', 'reload': 'UBOAT_RELOAD_S', 'patrol': 'UBOAT_PATROL_S',
+                       'radius': 'UBOAT_PATROL_R_M'}
+
+def _uboat_under(sh):
+    return UBOAT_HIDE and float(sh.get('sub_z', 0.0)) < -UBOAT_HIDE_M
+
+def uboat_hidden_from(sh, s):
+    """True when this ship is a submerged U-boat and the session is not on her side."""
+    return _uboat_under(sh) and getattr(s, 'nation', None) != sh.get('camp')
+
+def uboat_spawn(rid, camp, xy=None, reason='', free=False):
+    """(onum, None) or (None, why)."""
+    if not UBOAT_ON:
+        return None, 'U-boats are switched off (`sea uboat on`)'
+    if not SHIP_CLASSES or not tank_consts_ok():
+        return None, 'no ship classes / position constants (tank_tables.json)'
+    cls = ship_class_lookup('uboat', camp)
+    if cls is None:
+        return None, 'no U-boat class in the dumped ship class list'
+    camp = int(camp)
+    terrain = _probe_terrain_for_room(rid)
+    mine = [p for p in ship_ports(terrain) if p[3] == camp]
+    hdg = 0.0; home = None; home_xy = None; station = None
+    if xy is None:
+        if not mine:
+            return None, f'camp {camp} holds no port in this arena - give a point: sea uboat {rid} {camp} <x> <y>'
+        home = mine[0][0]
+    elif mine and not free:
+        home = min(mine, key=lambda p: math.hypot(p[1] - xy[0], p[2] - xy[1]))[0]
+    if home is not None:
+        pl = sea_port_plan(terrain, home, None)
+        home_xy = (pl['berth'][0] + pl['u'][0] * UBOAT_SPAWN_OFF_M, pl['berth'][1] + pl['u'][1] * UBOAT_SPAWN_OFF_M)
+        if xy is None:
+            xy = home_xy; hdg = math.degrees(math.atan2(pl['u'][0], pl['u'][1])) % 360.0
+            station = (pl['berth'][0] + pl['u'][0] * UBOAT_STATION_OFF_M, pl['berth'][1] + pl['u'][1] * UBOAT_STATION_OFF_M)
+    xy = (float(xy[0]), float(xy[1]))
+    if water_at(terrain, xy[0], xy[1]) is False:           # v968f11i
+        if station is None:
+            return None, f'({xy[0]:.0f},{xy[1]:.0f}) is on land - `sea water {rid} <x> <y>` tells water from land'
+        _w = water_fix(terrain, xy[0], xy[1])
+        if _w is None:
+            return None, f'no open water within {WATER_SNAP_CELLS * 0.5:g} km of port {home}'
+        xy = _w; home_xy = _w
+    if station is not None and water_at(terrain, station[0], station[1]) is False:
+        station = water_fix(terrain, station[0], station[1]) or xy
+    if home is not None and UNITS_MODEL and sea_units_take(rid, terrain, camp, home, 1, why='(a U-boat puts to sea)') < 1:
+        return None, f'camp {camp} has no ship unit left'
+    on = spawn_ship(rid, camp, cls, (xy[0], xy[1], 0.0), hdg, reason=f'(U-boat {reason})')
+    if on is None:
+        if home is not None:
+            sea_units_return(rid, home, 1, why='(the U-boat could not be created - given back)')
+        return None, 'the ship could not be created (see the SHIP log)'
+    now = time.time()
+    UBOATS[on] = {'room': rid, 'camp': camp, 'home': home, 'home_xy': home_xy or xy, 'station': station or xy, 'torps': int(UBOAT_TORPEDOES), 'state': 'patrol',
+                  'born': now, 't': now, 'clear_at': 0.0, 'salvo_at': 0.0, 'think_at': now + 2.0, 'fish': [], 'target': None, 'hold': None, 'hits': 0,
+                  'want_sub': False, 'diving': False}
+    UBOAT_STATS['spawned'] += 1
+    log('UBOAT', f'room {rid}: U-boat 0x{on:04x} camp {camp} at ({xy[0]:.0f},{xy[1]:.0f}) {tc_grid(xy[0], xy[1])}, {UBOAT_TORPEDOES:g} torpedoes, '
+                 f'station {tc_grid(UBOATS[on]["station"][0], UBOATS[on]["station"][1])}, home port {home if home is not None else "none"} {reason}')
+    return on, None
+
+def uboat_home(on, why=''):
+    ub = UBOATS.pop(on, None)
+    if ub is None:
+        return
+    if on in SHIPS:
+        delete_ship(on, reason='(U-boat home)')
+    if ub.get('home') is not None and scene_camp(_probe_terrain_for_room(ub['room']), ub['home']) == ub['camp']:
+        sea_units_return(ub['room'], ub['home'], 1, why='(U-boat home)')
+    UBOAT_STATS['home'] += 1
+    log('UBOAT', f'room {ub["room"]}: U-boat 0x{on:04x} camp {ub["camp"]} is home {why} - {ub.get("fired", 0)} torpedo(es) fired, {ub["hits"]} hit(s)')
+
+def _uboat_hide(on, sh):
+    """Take a submerged U-boat away from the enemy clients that hold her: no more state frames at once, the delete a moment later."""
+    room = sh['room']; gone = []
+    for p in get_sessions_in_room(room):
+        a = getattr(p, 'addr', None)
+        if a in sh['peers'] and getattr(p, 'nation', None) != sh.get('camp'):
+            sh['peers'].discard(a); gone.append(p)
+    if gone:
+        raw = bytes([0x03]) + struct.pack('<ff', 0.0, 0.0) + struct.pack('<H', on & 0xFFFF)
+        def _send():
+            for p in gone:
+                if getattr(p, 'current_room', None) == room:
+                    _submit_send(send_rel, p, build_msg13(raw), f'<- delete SHIP 0x{on:04x} (U-boat submerged)', to=3.0)
+        threading.Timer(UBOAT_HIDE_DELAY_S, _send).start()
+    return len(gone)
+
+def uboat_depth_step(on, sh, dt, now):
+    """Every ship tick: bring her to the ordered depth. True = her picture changed (the caller sends the state)."""
+    ub = UBOATS.get(on)
+    if ub is None or sh.get('damaged') or sh.get('dead'):
+        return False
+    x, y, z = sh['pos']
+    tz = -float(UBOAT_DEPTH_M) if ub.get('want_sub') else 0.0
+    moved = False; tp = 0.0
+    if z != tz:
+        if tz < z:
+            z = max(tz, z - UBOAT_DEPTH_M / max(1.0, UBOAT_DIVE_S) * dt); tp = -UBOAT_DIVE_PITCH
+        else:
+            z = min(tz, z + UBOAT_DEPTH_M / max(1.0, UBOAT_RISE_S) * dt); tp = UBOAT_RISE_PITCH
+        sh['pos'] = (x, y, z); moved = True
+    p = math.degrees(sh.get('pitch', 0.0))
+    if abs(p - tp) > 1e-6:
+        p = tp if abs(tp - p) <= UBOAT_PITCH_RATE * dt else p + (UBOAT_PITCH_RATE * dt if tp > p else -UBOAT_PITCH_RATE * dt)
+        sh['pitch'] = math.radians(p); moved = True
+    was = _uboat_under(sh)
+    sh['sub_z'] = z
+    if _uboat_under(sh) and not was:
+        n = _uboat_hide(on, sh); UBOAT_STATS['hidden'] += 1
+        log('UBOAT', f'U-boat 0x{on:04x} is under ({-z:.0f} m): taken away from {n} enemy client(s), off the enemy map and ship list')
+    elif was and not _uboat_under(sh):
+        log('UBOAT', f'U-boat 0x{on:04x} is back above {UBOAT_HIDE_M:g} m: enemy clients in range get her back (back-in-range path)')
+    return moved
+
+def _uboat_air_threat(ub, sh):
+    """(distance, pilot name) of the nearest enemy aircraft in flight within sight, or None."""
+    best = None
+    for p in get_sessions_in_room(ub['room']):
+        if not getattr(p, 'flying', False) or getattr(p, 'nation', None) in (None, ub['camp']):
+            continue
+        xy = getattr(p, '_pos_xy', None)
+        if not xy:
+            continue
+        d = math.hypot(float(xy[0]) - sh['pos'][0], float(xy[1]) - sh['pos'][1])
+        if d <= UBOAT_AIR_SIGHT_M and (best is None or d < best[0]):
+            best = (d, getattr(p, 'current_pilot', '?'))
+    return best
+
+def _uboat_gun_threat(on, ub, sh):
+    """(distance, ship name, onum) of the nearest enemy ship whose guns can hurt her and that has her (nearly) in range, or None."""
+    if not SHIP_GUNS_ON:
+        return None
+    best = None
+    for o2, s2 in list(SHIPS.items()):
+        if o2 == on or s2.get('room') != ub['room'] or s2.get('camp') == ub['camp'] or s2.get('dead') or s2.get('damaged'):
+            continue
+        left, bat = ship_gun_can_hurt(s2['class'], sh)
+        if bat is None:
+            continue
+        d = math.hypot(s2['pos'][0] - sh['pos'][0], s2['pos'][1] - sh['pos'][1])
+        if d <= bat[2] + UBOAT_GUN_MARGIN_M and (best is None or d < best[0]):
+            best = (d, s2.get('name', '?'), o2)
+    return best
+
+def _uboat_aim(sh, tgt, vs):
+    """Where to steer to meet the target at own speed vs: the intercept; if she is too fast, the nearest point of her track
+    ahead of her; None when she is running away."""
+    tx, ty = tgt['pos'][0], tgt['pos'][1]
+    px, py = tx - sh['pos'][0], ty - sh['pos'][1]
+    vt = float(tgt.get('_v', 0.0) or 0.0)
+    if vt < 0.5:
+        return (tx, ty)
+    th = float(tgt.get('hdg', 0.0)); vx, vy = math.sin(th) * vt, math.cos(th) * vt
+    a = vx * vx + vy * vy - vs * vs; b = 2.0 * (px * vx + py * vy); c = px * px + py * py
+    t = None
+    if abs(a) < 1e-6:
+        if b < 0.0:
+            t = -c / b
+    else:
+        disc = b * b - 4.0 * a * c
+        if disc >= 0.0:
+            r = math.sqrt(disc)
+            cands = [q for q in ((-b - r) / (2.0 * a), (-b + r) / (2.0 * a)) if q > 0.0]
+            if cands:
+                t = min(cands)
+    if t is not None and t <= UBOAT_CHASE_MAX_S:
+        return (tx + vx * t, ty + vy * t)
+    tca = -(px * vx + py * vy) / (vt * vt)                 # seconds to her closest point of approach
+    if 0.0 < tca <= UBOAT_CHASE_MAX_S:
+        return (tx + vx * tca, ty + vy * tca)
+    return None
+
+def _uboat_pick_target(on, ub, sh, vs):
+    """(onum, distance, aim point) of the best enemy ship she can get at, or (None, None, None)."""
+    cands = []
+    for o2, s2 in list(SHIPS.items()):
+        if o2 == on or s2.get('room') != ub['room'] or s2.get('camp') == ub['camp'] or s2.get('dead') or s2.get('damaged'):
+            continue
+        if float(s2.get('sub_z', 0.0)) < -1.0:
+            continue                                       # another boat under water
+        d = math.hypot(s2['pos'][0] - sh['pos'][0], s2['pos'][1] - sh['pos'][1])
+        if d > UBOAT_DETECT_M:
+            continue
+        fam = ship_family(s2['class'])
+        cands.append(((0 if (s2.get('payload') or {}) else 1 if fam in ('carrier', 'cargo') else 3 if fam == 'uboat' else 2, d), o2, d, s2))
+    for _key, o2, d, s2 in sorted(cands, key=lambda r: r[0]):
+        aim = _uboat_aim(sh, s2, vs)
+        if aim is not None or d <= UBOAT_FIRE_M:
+            return o2, d, aim or (s2['pos'][0], s2['pos'][1])
+    return None, None, None
+
+def _uboat_steer(on, sh, aim, mps, reason):
+    dr = sh.get('drive')
+    if dr is None and math.hypot(aim[0] - sh['pos'][0], aim[1] - sh['pos'][1]) < 150.0:
+        return                                             # lying in wait on the spot
+    way = [(float(aim[0]), float(aim[1]))]
+    _terr = _probe_terrain_for_room(sh['room'])
+    if WATER_ON and water_map(_terr) is not None:           # v968f11i: not over land
+        _aim = water_fix(_terr, aim[0], aim[1])
+        way = water_way(_terr, sh['pos'], _aim, room=UBOAT_SEA_ROOM_M, quiet=True) if _aim is not None else []
+        if not way:
+            return                                         # no water way to that point: she stays where she is
+    if dr is not None and dr.get('route') is not None and not dr.get('station') and not dr.get('on_arrive'):
+        dr['route'] = list(way); dr['mps'] = mps; dr['reason'] = reason; dr.pop('stopping', None); dr.pop('loop', None)
+    else:
+        ship_set_route(on, way, mps, reason=reason)
+
+def uboat_tick(now):
+    """1 Hz: aircraft watch, torpedoes in the water, the hunt, the way home."""
+    if not UBOATS:
+        return
+    for on, ub in list(UBOATS.items()):
+        sh = SHIPS.get(on)
+        if sh is None:
+            UBOATS.pop(on, None); continue
+        if sh.get('damaged') or sh.get('dead'):
+            continue
+        x, y, z = sh['pos']
+        # --- aircraft: crash dive / all clear
+        thr = _uboat_air_threat(ub, sh)
+        if thr is not None:
+            ub['clear_at'] = now + UBOAT_ALL_CLEAR_S
+        gthr = _uboat_gun_threat(on, ub, sh)               # v968f11f: a warship that can hurt her
+        if gthr is not None:
+            ub['clear_at'] = max(ub['clear_at'], now + UBOAT_GUN_CLEAR_S)
+        want = (now < ub['clear_at']) if ub.get('hold') is None else bool(ub['hold'])
+        ub['want_sub'] = want
+        if want and not ub.get('diving'):
+            ub['diving'] = True; UBOAT_STATS['dives'] += 1
+            log('UBOAT', f'U-boat 0x{on:04x} camp {ub["camp"]} DIVES at {tc_grid(x, y)}' + (f' - {thr[1]} at {thr[0]:.0f} m' if thr else f' - {gthr[1]} 0x{gthr[2]:04x} at {gthr[0]:.0f} m' if gthr else ' (ordered)'))
+        elif not want and ub.get('diving'):
+            ub['diving'] = False
+            log('UBOAT', f'U-boat 0x{on:04x} camp {ub["camp"]} comes up at {tc_grid(x, y)}')
+        cap = min(float(UBOAT_SUB_MPS if z < -1.0 else UBOAT_SURF_MPS), ship_phys(sh['class'])['vmax'])
+        dr = sh.get('drive')
+        if dr and dr.get('route') and abs(dr.get('mps', cap) - cap) > 0.05:
+            dr['mps'] = cap
+        # --- torpedoes in the water
+        for fish in list(ub['fish']):
+            if now < fish[0]:
+                continue
+            ub['fish'].remove(fish)
+            tgt = SHIPS.get(fish[1])
+            if tgt is None or tgt.get('dead') or tgt.get('damaged'):
+                continue
+            if _rnd.randrange(100) < int(UBOAT_TORP_HIT_PCT):
+                ub['hits'] += 1; UBOAT_STATS['hits'] += 1
+                _who = f'{tc_camp_tag(ub["camp"])} submarine'
+                _what = f'the {tc_camp_tag(tgt["camp"])} {SHIP_PRETTY.get(ship_family(tgt["class"]), "ship")} at {tc_grid(tgt["pos"][0], tgt["pos"][1])}'
+                if UBOAT_WARN:
+                    tgt['_kill_text'] = f'{_who} has torpedoed and sunk {_what}.'      # said by the kill line if this hit destroys her
+                ship_apply_hit(fish[1], tgt, int(UBOAT_TORP_POWER) - SHIP_SPD_ARMOUR.get(ship_family(tgt['class']), 50),
+                               6 if _rnd.randrange(2) else -6, 25 if _rnd.randrange(2) else -25, shooter=None, how=f'torpedo of U-boat 0x{on:04x}', z=0)
+                if not tgt.get('damaged'):
+                    tgt.pop('_kill_text', None)
+                    if UBOAT_WARN and now - tgt.get('_torp_said', 0.0) > UBOAT_WARN_GAP_S:
+                        tgt['_torp_said'] = now
+                        try:
+                            tc_say(ub['room'], f'{_who} has torpedoed {_what}.')
+                        except Exception:
+                            logx('UBOAT', 'torpedo line failed')
+            else:
+                log('UBOAT', f'U-boat 0x{on:04x}: a torpedo misses {tgt["name"]} 0x{fish[1]:04x}')
+        # --- home?
+        if ub['state'] != 'home' and ((ub['torps'] <= 0 and not ub['fish']) or now - ub['born'] > UBOAT_PATROL_S):
+            ub['state'] = 'home'; ub['target'] = None
+            log('UBOAT', f'U-boat 0x{on:04x} camp {ub["camp"]} turns for home ({"torpedoes expended" if ub["torps"] <= 0 else "patrol time up / ordered"})')
+            ship_set_route(on, water_route(_probe_terrain_for_room(ub['room']), sh['pos'], ub['home_xy']), cap, reason='(U-boat home)', on_arrive=lambda _on: uboat_home(_on, '(arrived)'))
+        elif ub['state'] == 'home':
+            if sh.get('drive') is None:                    # lost her route (stopped by hand): send her on
+                ship_set_route(on, water_route(_probe_terrain_for_room(ub['room']), sh['pos'], ub['home_xy']), cap, reason='(U-boat home)', on_arrive=lambda _on: uboat_home(_on, '(arrived)'))
+        elif now >= ub['think_at']:
+            ub['think_at'] = now + UBOAT_THINK_S
+            tgt, dist, aim = _uboat_pick_target(on, ub, sh, cap)
+            if tgt != ub['target']:
+                log('UBOAT', f'U-boat 0x{on:04x} camp {ub["camp"]}: ' + (f'contact {SHIPS[tgt]["name"]} 0x{tgt:04x} at {dist:.0f} m - closing' if tgt is not None else 'contact lost - back to her station'))
+            ub['target'] = tgt
+            if tgt is not None:
+                T = SHIPS[tgt]; tp = T['pos']
+                if dist <= UBOAT_FIRE_M and ub['torps'] > 0 and now >= ub['salvo_at']:
+                    n = min(int(UBOAT_SALVO), ub['torps']); run_s = dist / max(1.0, UBOAT_TORP_MPS)
+                    for i in range(n):
+                        ub['fish'].append((now + run_s + 3.0 * i, tgt))
+                    ub['torps'] -= n; ub['fired'] = ub.get('fired', 0) + n; ub['salvo_at'] = now + UBOAT_RELOAD_S
+                    UBOAT_STATS['salvoes'] += 1; UBOAT_STATS['torpedoes'] += n
+                    log('UBOAT', f'U-boat 0x{on:04x} camp {ub["camp"]} fires {n} torpedo(es) at {T["name"]} 0x{tgt:04x} from {dist:.0f} m '
+                                 f'({run_s:.0f} s to run, {"submerged" if z < -1.0 else "surfaced"}), {ub["torps"]} left')
+                if dist > UBOAT_FIRE_M * UBOAT_HOLD_FRAC or float(T.get('_v', 0.0) or 0.0) >= 1.0:
+                    _uboat_steer(on, sh, aim, cap, f'(U-boat closes 0x{tgt:04x})')
+                else:                                      # v968f11g: close enough - she does not run on under her target
+                    _dr = sh.get('drive')
+                    if _dr is not None and _dr.get('route') and not _dr.get('on_arrive'):
+                        _dr['route'] = []; _dr['stopping'] = True
+            elif sh.get('drive') is None:
+                _terr = _probe_terrain_for_room(ub['room'])
+                for _try in range(8):                      # v968f11i: a patrol point on water, reached over water
+                    a = _rnd.uniform(0.0, 2.0 * math.pi); r = _rnd.uniform(0.3, 1.0) * UBOAT_PATROL_R_M
+                    _pp = (ub['station'][0] + math.sin(a) * r, ub['station'][1] + math.cos(a) * r)
+                    if not water_room(_terr, _pp[0], _pp[1], UBOAT_SEA_ROOM_M):
+                        continue
+                    _way = water_way(_terr, sh['pos'], _pp, room=UBOAT_SEA_ROOM_M, quiet=True)
+                    if _way is None:
+                        _way = [_pp]
+                    if _way:
+                        ship_set_route(on, _way, cap, reason='(U-boat patrol)'); break
+
+def uboat_console(args, by='console'):
+    use = ['usage: sea uboat <room> <camp> [x y | mark]   one U-boat to sea (a ship unit of the camp)',
+           '       sea uboat list | dive|surface|auto <onum|all> | home <onum|all> | del <onum|all> | on|off | hide on|off | warn on|off',
+           '       sea uboat set <name> <value>   names: ' + ' '.join(sorted(UBOAT_TUNE))]
+    if not args:
+        return [f'U-boats = {"ON" if UBOAT_ON else "off"}: {len(UBOATS)} at sea; hidden from the enemy when under = {"on" if UBOAT_HIDE else "off"}; '
+                f'torpedo-hit line = {"on" if UBOAT_WARN else "off"}; {UBOAT_STATS}',
+                '  ' + ', '.join(f'{k} {globals()[v]:g}' for k, v in sorted(UBOAT_TUNE.items()))] + use
+    v = args[0].lower()
+    if v in ('on', 'off'):
+        globals()['UBOAT_ON'] = (v == 'on'); return [f'U-boats = {"ON" if UBOAT_ON else "off"}']
+    if v in ('hide', 'warn') and len(args) >= 2 and args[1].lower() in ('on', 'off'):
+        globals()['UBOAT_HIDE' if v == 'hide' else 'UBOAT_WARN'] = (args[1].lower() == 'on')
+        return [f'U-boat {"hidden from the enemy when under" if v == "hide" else "torpedo-hit line"} = {args[1].lower()}']
+    if v == 'set':
+        if len(args) < 3 or args[1].lower() not in UBOAT_TUNE:
+            return use
+        try:
+            val = float(args[2])
+        except ValueError:
+            return use
+        if val < 0.0:
+            return ['the value must not be negative']
+        globals()[UBOAT_TUNE[args[1].lower()]] = val
+        return [f'U-boat {args[1].lower()} = {val:g}']
+    if v == 'list':
+        out = []
+        for on, ub in sorted(UBOATS.items()):
+            sh = SHIPS.get(on)
+            if sh is None:
+                continue
+            out.append(f'0x{on:04x} room {ub["room"]} camp {ub["camp"]} {ub["state"]} at ({sh["pos"][0]:.0f},{sh["pos"][1]:.0f}) {tc_grid(sh["pos"][0], sh["pos"][1])} '
+                       f'depth {max(0.0, -sh["pos"][2]):.0f} m, {sh.get("_v", 0.0):.1f} m/s, {ub["torps"]} torpedoes, {len(ub["fish"])} running, {ub["hits"]} hit(s), '
+                       f'target {("0x%04x" % ub["target"]) if ub["target"] is not None else "none"}'
+                       + (', destroyed' if sh.get('damaged') or sh.get('dead') else '')
+                       + (f', held {"down" if ub["hold"] else "up"} by order' if ub.get('hold') is not None else ''))
+        return out or ['no U-boats at sea']
+    if v in ('dive', 'surface', 'auto', 'home', 'del') and len(args) >= 2:
+        try:
+            ids = list(UBOATS) if args[1].lower() == 'all' else [int(args[1], 0)]
+        except ValueError:
+            return use
+        out = []
+        for on in ids:
+            ub = UBOATS.get(on)
+            if ub is None:
+                out.append(f'0x{on:04x} is not a U-boat at sea'); continue
+            if v == 'del':
+                UBOATS.pop(on, None); delete_ship(on, reason=f'({by})'); out.append(f'0x{on:04x} deleted (her unit is not returned)')
+            elif v == 'home':
+                ub['born'] = 0.0; out.append(f'0x{on:04x} ordered home')
+            else:
+                ub['hold'] = None if v == 'auto' else (v == 'dive')
+                out.append(f'0x{on:04x}: ' + {'dive': 'dives and stays down', 'surface': 'comes up and stays up', 'auto': 'dives and surfaces by herself again'}[v])
+        return out or ['no U-boats at sea']
+    try:
+        rid = int(args[0], 0); camp = int(args[1]); terrain = _probe_terrain_for_room(rid)
+    except (ValueError, IndexError):
+        return use
+    xy = None
+    if len(args) > 2:
+        xy = _mark_xy(terrain, args[2], args[3] if len(args) > 3 else None)
+        if xy is None:
+            return [f'unknown mark {args[2]!r} - give x y, or fly over the spot and type ##mark <label>']
+    on, why = uboat_spawn(rid, camp, xy, reason=f'({by})')
+    return [f'U-boat 0x{on:04x} at sea for camp {camp} - `sea uboat list`' if on is not None else f'no U-boat: {why}']
+
+# --- v968f11g `sea battle`: A STAGED FIGHT FOR TESTING -----------------------------------------------------------------------
+# Alon 11-30 17:03: 'please write up a short test command for this ship to ship to uboat battle so that I don't need to wait
+# for them to sail for hours'. One command puts both sides inside each other's range, lying stopped:
+#   each side: a cargo ship, a cruiser 500 m from her, and a U-boat 1,220 m from the OTHER side's cargo ship (inside her 1,500 m)
+#   the two cargo ships 800 m apart; cruiser to enemy cargo ship 943 m, cruiser to enemy cruiser 1,281 m, cruiser to the
+#   enemy U-boat 1,020 m.
+# So in the first seconds the cruisers open fire on the cargo ships, the U-boats dive from the cruisers (shelled for the first
+# 8 s) and fire their first salvo (79 s to run). Nothing is taken from the ports (no ship units); `sea battle clear` removes it.
+SEA_BATTLE        = {}        # room -> [onum]
+SEA_BATTLE_LAYOUT = [         # (side 0/1, class, x east, y north)
+    (0, 'cargo', -400.0, 0.0), (0, 'cruiser', -400.0, 500.0), (0, 'uboat', 1400.0, -700.0),
+    (1, 'cargo', 400.0, 0.0), (1, 'cruiser', 400.0, -500.0), (1, 'uboat', -1400.0, 700.0)]
+
+def sea_battle_clear(rid=None, by='console'):
+    n = 0
+    for r in ([rid] if rid is not None else list(SEA_BATTLE)):
+        for on in SEA_BATTLE.pop(r, []):
+            UBOATS.pop(on, None)
+            if on in SHIPS:
+                delete_ship(on, reason=f'(test battle cleared by {by})'); n += 1
+    return n
+
+def sea_battle(rid, centre=None, by='console', force=False):
+    """Stage the fight round `centre` (None = 6 km off the first port). Returns the console lines."""
+    terrain = _probe_terrain_for_room(rid)
+    if not SHIP_CLASSES or not tank_consts_ok():
+        return ['no ship classes / position constants (tank_tables.json)']
+    if SEA_BATTLE.get(rid):
+        return [f'a test battle is already staged in room {rid} - `sea battle clear` first']
+    ports = [p for p in ship_ports(terrain) if p[3] is not None]
+    names = room_active_camp_names(rid)
+    camps = sorted({int(p[3]) for p in ports if not names or int(p[3]) in names}) or sorted(names)
+    if len(camps) < 2:
+        return [f'room {rid}: two sides are needed, found camp(s) {camps}']
+    a, b = camps[0], camps[1]
+    if centre is None:
+        mine = [p for p in ports if int(p[3]) == a] or ports
+        if not mine:
+            return ['no port in this arena - give a point: sea battle <room> <x> <y> | <mark> | @<pilot>']
+        pl = sea_port_plan(terrain, mine[0][0], None)
+        for _off in (6000.0, 5000.0, 7000.0, 4000.0, 8000.0, 10000.0, 3000.0, 12000.0):     # v968f11i: the first spot where all of it floats
+            centre = (pl['berth'][0] + pl['u'][0] * _off, pl['berth'][1] + pl['u'][1] * _off)
+            if all(water_at(terrain, centre[0] + dx, centre[1] + dy) is not False for _s, _k, dx, dy in SEA_BATTLE_LAYOUT):
+                break
+        else:
+            centre = (pl['berth'][0] + pl['u'][0] * 6000.0, pl['berth'][1] + pl['u'][1] * 6000.0)
+    cx, cy = float(centre[0]), float(centre[1])
+    _dry = sum(1 for _s, _k, dx, dy in SEA_BATTLE_LAYOUT if water_at(terrain, cx + dx, cy + dy) is False)
+    if _dry and not force:
+        return [f'{_dry} of the {len(SEA_BATTLE_LAYOUT)} ships would stand on land round ({cx:.0f},{cy:.0f}) - pick open water (`sea water {rid} <x> <y>`), or add the word force']
+    made = []; out = []; grp = {0: ship_group_new(), 1: ship_group_new()}
+    for side, kind, dx, dy in SEA_BATTLE_LAYOUT:
+        camp = (a, b)[side]; x, y = cx + dx, cy + dy
+        if kind == 'uboat':
+            on, why = uboat_spawn(rid, camp, (x, y), reason=f'(test battle, {by})', free=True)
+        else:
+            cls = ship_class_lookup(kind, camp)
+            on = spawn_ship(rid, camp, cls, (x, y, 0.0), 0.0, reason=f'(test battle, {by})', group=grp[side]) if cls is not None else None
+            why = 'no such class / spawn refused (see the SHIP log)'
+        if on is None:
+            out.append(f'  camp {camp} {kind}: NOT created - {why}'); continue
+        made.append(on)
+        out.append(f'  camp {camp} {SHIPS[on]["name"]} 0x{on:04x} at ({x:.0f},{y:.0f})')
+    SEA_BATTLE[rid] = made
+    log('SEA', f'room {rid}: test battle staged by {by} at ({cx:.0f},{cy:.0f}) {tc_grid(cx, cy)}: {len(made)} ship(s), camps {a} and {b}')
+    return [f'test battle at ({cx:.0f},{cy:.0f}) {tc_grid(cx, cy)}, camp {a} against camp {b}: {len(made)} ship(s), all inside each other\'s range'] + out + [
+            '  watch the log tags SHIPGUN, SHIPHIT, UBOAT; `sea uboat list`; first torpedoes arrive after about 80 s',
+            f'  faster gunnery: `sea guns hit 60 30` (now {SHIP_GUN_HIT_NEAR_PCT:g} {SHIP_GUN_HIT_FAR_PCT:g}); remove everything: `sea battle clear`']
+
+def sea_battle_console(args, by='console'):
+    use = ['usage: sea battle <room> [x y | mark | @pilot]   stage a cargo ship, a cruiser and a U-boat per side inside gun and torpedo range',
+           '       sea battle clear                          remove the staged ships']
+    if not args:
+        return [f'test battle: {sum(len(v) for v in SEA_BATTLE.values())} staged ship(s) in room(s) {sorted(SEA_BATTLE)}'] + use
+    if args[0].lower() == 'clear':
+        return [f'{sea_battle_clear(by=by)} ship(s) of the test battle removed']
+    try:
+        rid = int(args[0], 0)
+    except ValueError:
+        return use
+    force = bool(args) and args[-1].lower() == 'force'
+    if force:
+        args = args[:-1]
+    centre = None
+    if len(args) > 1 and args[1].startswith('@'):
+        want = args[1][1:].lower()
+        hit = [p for p in get_sessions_in_room(rid) if want and want in str(getattr(p, 'current_pilot', '')).lower() and getattr(p, '_pos_xy', None)]
+        if not hit:
+            return [f'no pilot matching {args[1][1:]!r} with a known position in room {rid} (he must be in flight)']
+        centre = (float(hit[0]._pos_xy[0]), float(hit[0]._pos_xy[1]))
+    elif len(args) > 1:
+        centre = _mark_xy(_probe_terrain_for_room(rid), args[1], args[2] if len(args) > 2 else None)
+        if centre is None:
+            return [f'unknown mark {args[1]!r} - give x y, a ##mark label or @<pilot>']
+    return sea_battle(rid, centre, by=by, force=force)
+
+def sea_console(args, by='console'):
+    """sea | sea list | on|off | speed <mps> | landmass <room> | supply <room> <from port> <to port> | lift <room> <camp> <n> <target scene>
+       | beach <room> list | beach <room> add <mark|x y> [name] | beach <room> del <n> | escorts <room>"""
+    use = ['usage: sea list | on|off | speed <mps> | screen air|asw | spacing <percent> | mapbox on|off | ships65 [on|off|<seconds>] | uboat .. | guns .. | battle <room> [x y | mark | @pilot] | battle clear | water .. | shipcost <kg> | shipcap <n|0> | landmass <room> | supply <room> <from port> <to port> | lift <room> <camp> <n tanks> <target scene>',
+           '       sea beach <room> list | beach <room> add <mark | x y> [name] | beach <room> sea <n> <mark | x y> | beach <room> del <n>   (a beach = a waterline point for the "land on a beach" mode)']
+    if not args:
+        return [f'sea transport = {"ON" if SEA_ON else "off"}: {len(SEARUNS)} run(s) at sea, {SEA_RUN_MPS:g} m/s, {SEA_TANKS_PER_SHIP} tanks or {SEA_CARGO_KG // 1000} t per transport; a ship unit costs {unit_metal_cost("ship")} kg metal, '
+                f'a port builds up to {unit_cap("ship") if UNIT_CAP.get("ship") else "any number"}'] + use
+    v = args[0].lower()
+    if v in ('uboat', 'uboats', 'u-boat'):                  # v968f11e
+        return uboat_console(args[1:], by=by)
+    if v in ('guns', 'gun'):                                # v968f11f
+        return ship_guns_console(args[1:])
+    if v == 'battle':                                       # v968f11g
+        return sea_battle_console(args[1:], by=by)
+    if v == 'water':                                        # v968f11i
+        return water_console(args[1:])
+    try:
+        if v in ('on', 'off'):
+            globals()['SEA_ON'] = (v == 'on'); return [f'sea transport = {"ON" if SEA_ON else "off"}']
+        if v == 'ships65':                                  # v968f11b
+            if len(args) >= 2 and args[1].lower() in ('on', 'off'):
+                globals()['SHIPS65_ON'] = (args[1].lower() == 'on')
+            elif len(args) >= 2:
+                globals()['SHIPS65_PERIOD_S'] = max(0.0, min(600.0, float(args[1])))
+            return [f'ship list (msg 65) = {"ON" if SHIPS65_ON else "off"}: answered when a client asks'
+                    + (f' and sent to everyone every {SHIPS65_PERIOD_S:g} s' if SHIPS65_PERIOD_S > 0 else ' (no periodic send)')
+                    + f'; {SHIPS65_STATS["requests"]} request(s), {SHIPS65_STATS["answers"]} answered, {SHIPS65_STATS["periodic"]} periodic']
+        if v == 'mapbox' and len(args) >= 2 and args[1].lower() in ('on', 'off'):       # v968f11a
+            globals()['SHIP_GROUP_BOX'] = (args[1].lower() == 'on')
+            return ['ship groups on the map: one box per group (convoys, task groups)' if SHIP_GROUP_BOX else 'ship groups on the map: one icon per ship, as before v968f11a']
+        if v == 'screen' and len(args) >= 2 and args[1].lower() in ('air', 'asw'):      # v968f11a
+            globals()['SEA_SCREEN'] = args[1].lower()
+            return ['escort screen = anti-aircraft: equally spaced on the circle 2,000 yd from the nearest ship' if SEA_SCREEN == 'air' else
+                    'escort screen = anti-submarine: the day table for a single-column convoy (1 ahead 2,000 yd .. 6: bows 3,000, 60 deg 4,000, beams 5,000 yd)']
+        if v == 'spacing' and len(args) >= 2:
+            globals()['SEA_SPACING'] = max(0.1, min(3.0, float(args[1]) / 100.0))
+            return [f'convoy distances at {SEA_SPACING:.0%} of the wartime figures: column {SEA_COLUMN_GAP_M * SEA_SPACING:.0f} m, AA screen {SEA_AA_SCREEN_M * SEA_SPACING:.0f} m (new runs)']
+        if v == 'shipcost' and len(args) >= 2:              # v968f10z
+            UNIT_METAL_COST_BY_KIND['ship'] = max(0, int(args[1]))
+            return [f'a ship unit costs {unit_metal_cost("ship")} kg of the port\'s metal' + ('' if UNIT_METAL_COST_BY_KIND['ship'] else ' (the common unit price)')]
+        if v == 'shipcap' and len(args) >= 2:
+            UNIT_CAP['ship'] = int(args[1]) if int(args[1]) > 0 else None
+            return [f'a port builds ships up to {unit_cap("ship")} held' if UNIT_CAP['ship'] else 'no cap on ship units']
+        if v == 'speed' and len(args) >= 2:
+            globals()['SEA_RUN_MPS'] = max(2.0, min(20.0, float(args[1]))); return [f'sea runs sail at {SEA_RUN_MPS:g} m/s (new runs)']
+        if v == 'list':
+            out = []
+            for i, r in sorted(SEARUNS.items()):
+                ld = SHIPS.get(r['lead'])
+                out.append(f'run {i} room {r["room"]} camp {r["camp"]} {r["kind"]} {r["state"]}: port {r["src"]} -> {r["land"]["kind"]} {r["land"].get("sidx") or r["land"].get("name")}, '
+                           f'{len(_sea_alive(r))}/{len(r["ships"])} transport(s), {len(_sea_alive(r, "escorts"))}/{len(r["escorts"])} escort(s)'
+                           + (f', lead 0x{r["lead"]:04x} at ({ld["pos"][0]:.0f},{ld["pos"][1]:.0f}) {ld.get("_v", 0.0):.1f} m/s' if ld else '')
+                           + f', load {[SHIPS[o].get("payload") for o in r["ships"] if o in SHIPS]}')
+            return out or ['no sea runs']
+        if v == 'landmass' and len(args) >= 2:
+            rid = int(args[1], 0); terrain = _probe_terrain_for_room(rid); cfg = sea_cfg(rid)
+            m = sealanes(terrain).get('landmass_by_territory')
+            _sup = 'off' if not cfg['supply'] else (f'on need + every {cfg["minutes"]} min' if cfg['minutes'] else 'on need only')
+            out = [f'room {rid} terrain {_tbase(terrain)}: tank lift mode {cfg["lift"]}, escorts {cfg["escorts"]}, sea supply {_sup}']
+            if not m:
+                return out + ['  no landmass data in the sea-lanes file: the whole map is one land, nothing goes by sea on its own']
+            out.append(f'  landmass by territory: {m}')
+            for sidx, x, y, camp in ship_ports(terrain):
+                u = scene_units_state(rid, sidx).get('ship', 0)
+                _fr = _station_fill(rid, terrain, sidx)[0]; _a = sea_port_anchor(terrain, sidx)
+                _hb = port_harbour(terrain, sidx) if sea_port_user_anchor(terrain, sidx) is None else None
+                _w = (f'transports lie {math.hypot(_a[0] - x, _a[1] - y):.0f} m off the scene centre at ({_a[0]:.0f},{_a[1]:.0f})'
+                      + (f' = {SEA_HARBOUR_CLEAR_M:.0f} m off the pier heads, broadside; escorts wait {SEA_RDV_CLEAR_M:.0f} m + their screen further out; ' if _hb else ', ')
+                      + (f'worked out from its {_hb["piers"]} piers (out to sea = {math.degrees(math.atan2(_hb["dir"][0], _hb["dir"][1])) % 360:.0f} deg)' if _hb
+                         else ('anchor set by hand' if sea_port_user_anchor(terrain, sidx) else 'NO piers found - the scene centre')))
+                _st, _pp = supply_state(rid, terrain, sidx)
+                _mc = int(((_pp or {}).get('caps') or {}).get('metal', 0)); _at = int(_mc * UNITS_METAL_RESERVE) + unit_metal_cost('ship')
+                _bld = ('at the cap - not building' if u >= unit_cap('ship') else
+                        (f'builds the next at {_at} kg' if _at <= _mc else f'CANNOT build: needs {_at} kg, its metal store holds {_mc} kg (metal factory down?)'))
+                out.append(f'  port {sidx} at {tc_grid(x, y)} on {landmass_of(terrain, sidx)}: camp {camp}, {u} ship unit(s), stock '
+                           + (f'{_fr:.0%}' if _fr is not None else '?') + f', metal {int((_st or {}).get("metal", 0))}/{_mc} kg ({_bld}); {_w}')
+            out.append(f'  beaches: {[(b[3], tc_grid(b[1], b[2]), b[4]) for b in sea_beaches(terrain)] or "none marked"}')
+            return out
+        if v == 'supply' and len(args) >= 4:
+            rid = int(args[1], 0); a = int(args[2]); b = int(args[3]); terrain = _probe_terrain_for_room(rid)
+            camp = scene_camp(terrain, a)
+            if camp is None or scene_camp(terrain, b) != camp:
+                return [f'not sailed: port {a} (camp {camp}) and port {b} (camp {scene_camp(terrain, b)}) must belong to one camp - `sea landmass {rid}`']
+            _f, _d, need = _sea_port_need(rid, terrain, b, target_frac=1.0)
+            _test = sum(need.values()) < SEA_MIN_LOAD_KG          # v968f10x: by hand she sails to a full port too, with a test load
+            if _test:
+                need = {'metal': SEA_CARGO_KIND_KG, 'fuel': SEA_CARGO_KIND_KG, 'ammo': SEA_CARGO_KIND_KG}
+            run_id, why = sea_supply_run(rid, camp, a, b, need, reason=f'({by})', min_kg=1 if _test else None)
+            if run_id is None:
+                return [f'not sailed: {why}']
+            _ld = (SHIPS.get(SEARUNS[run_id]['lead']) or {}).get('payload', {}).get('cargo', {})
+            return [f'run {run_id} sailed from port {a} for port {b} with ' + ', '.join(f'{v} kg {k}' for k, v in _ld.items() if v)
+                    + (f' - port {b} is full, so this is a test load: what finds no room there rides home' if _test else '')]
+        if v == 'lift' and len(args) >= 5:
+            rid = int(args[1], 0); camp = int(args[2]); n = int(args[3]); target = int(args[4]); terrain = _probe_terrain_for_room(rid)
+            txy = tc_scene_xy(terrain, target)
+            c = sea_factory_candidates(rid, terrain, camp, target, txy, n, 'attack')
+            if c is None:
+                return ['this terrain has no landmass data']
+            if not c['plans']:
+                return [f'no lift: {c["why"] or "a factory on the same land can drive there"}']
+            fs = c['cands'][0][0]; plan = c['plans'][fs]
+            cls = TANK_CLASS_BY_CAMP.get(camp, TANK_CLASS_DEFAULT)
+            if UNITS_MODEL:
+                n = camp_units_take(rid, camp, 'tank', n, prefer_xy=(c['cands'][0][1], c['cands'][0][2]))
+            if n <= 0:
+                return ['no tank units at that factory']
+            sea_lift_start(rid, terrain, camp, cls, n, fs, target, 'attack', None, plan)
+            return [f'lift of {n} tank(s) from factory {fs} via port {plan["embark"]} ordered - see the SEA log / `sea list`']
+        if v == 'beach' and len(args) >= 3:
+            rid = int(args[1], 0); terrain = _probe_terrain_for_room(rid); sl = sealanes(terrain); bl = sl.setdefault('beaches', [])
+            w = args[2].lower()
+            if w == 'list':
+                return [f'{b[0] + 1}: {b[3]} at ({b[1]:.0f},{b[2]:.0f}) {tc_grid(b[1], b[2])} on {b[4]}'
+                        + (f', ship stops at ({b[5][0]:.0f},{b[5][1]:.0f})' if b[5] else f', ship stops {SEA_BEACH_STANDOFF_M:g} m off toward her port')
+                        for b in sea_beaches(terrain)] or ['no beaches marked']
+            if w == 'sea' and len(args) >= 5:              # where the ship stops off that beach
+                i = int(args[3]) - 1
+                xy = _mark_xy(terrain, args[4], args[5] if len(args) > 5 else None)
+                if not (0 <= i < len(bl)) or xy is None:
+                    return ['no such beach number / unknown mark']
+                bl[i]['sea'] = [round(xy[0], 1), round(xy[1], 1)]; sealanes_save(terrain)
+                return [f'beach {bl[i].get("name")!r}: the ship stops at {tc_grid(xy[0], xy[1])}']
+            if w == 'add' and len(args) >= 4:
+                xy = _mark_xy(terrain, args[3], args[4] if len(args) > 4 else None)
+                if xy is None:
+                    return [f'unknown mark {args[3]!r} - fly over the waterline and type ##mark <label>, or give x y']
+                used = 1 if args[3] in sea_marks(terrain) else 2
+                name = ' '.join(args[3 + used:]) or (args[3] if used == 1 else f'beach {len(bl) + 1}')
+                bl.append({'name': name, 'xy': [round(xy[0], 1), round(xy[1], 1)]}); sealanes_save(terrain)
+                return [f'beach {name!r} at {tc_grid(xy[0], xy[1])} saved ({len(bl)} on this terrain)']
+            if w == 'del' and len(args) >= 4:
+                i = int(args[3]) - 1
+                if 0 <= i < len(bl):
+                    gone = bl.pop(i); sealanes_save(terrain); return [f'beach {gone.get("name")!r} removed']
+                return ['no such beach number']
+    except Exception as e:
+        return [f'sea: {e}']
+    return use
+
+# --- v968f11b MSG 65: 'SEND ME THE SHIPS' -----------------------------------------------------------------------------
+# Alon 11-30 14:30: next naval item. The client sends a bare msg 65 (0x41, one byte) at the join, whenever the HQ opens
+# and at every flight start; nothing answered it (the generic path echoed the byte back: a list of no ships).
+# The answer is msg 65 itself, 10 bytes per ship (FA.exe FUN_004fad80, 'SERVER_SHIPS_COORD_MESSAGE', read 11-30):
+#   [0] class id   [1] floating-airfield number (carriers; 0xFF = none)   [2] camp (bits 0-2) | 0x10 = flight deck open
+#   [3] heading, 256ths of a circle (FUN_00564ee0: value << 8 as a 16-bit angle)   [4] object number u16
+#   [6] x s16, [8] y s16 in 16 m units (both << 4)
+# What the client does with a record:
+#   - it HOLDS the ship as an object: nothing, unless her last net update is older than 25 s (then deck flag + radar entry);
+#   - it does NOT hold her (out of range, or the pilot sits in the HQ): a carrier's floating airfield is created (FUN_00565b60:
+#     number, camp, position, heading, the class's model) or moved, and opened / closed - so the carrier is a start field
+#     and stands on the map for a pilot who is nowhere near her; when the ship object arrives later it adopts that
+#     airfield (FUN_00565950 looks the number up first). Every ship whose class has a radar gets / moves a radar entry.
+#   - after the list every mobile radar entry NOT named in it is dropped (FUN_004f88a0) - so the list is always complete.
+SHIPS65_ON       = True      # `sea ships65 on|off`
+SHIPS65_PERIOD_S = 0.0       # 0 = only when a client asks (what the client is known to do). `sea ships65 <seconds>` also sends
+                             # the list to everyone in an arena with ships at that interval - whether the 2009 host did is not known
+_SHIPS65_AT      = {}        # room -> time of the last periodic send
+SHIPS65_STATS    = {'requests': 0, 'answers': 0, 'periodic': 0}
+
+def build_ships_65(room_id, viewer_camp=None):
+    """(packet or None, number of ships). Sunk ships are left out (their radar entry is then dropped by the client)."""
+    body = bytearray([0x41]); n = 0
+    for onum, sh in sorted(SHIPS.items()):
+        if sh.get('room') != room_id or sh.get('dead'):
+            continue
+        if 'sub_z' in sh and _uboat_under(sh) and viewer_camp != sh.get('camp'):
+            continue                                       # v968f11e: a submerged U-boat is not in the enemy's list
+        faf = int(sh.get('faf') or 0)
+        closed = bool(sh.get('damaged') or sh.get('deck_closed'))
+        try:
+            closed = closed or (bool(faf) and any(ship_box_state(sh, i) >= 4 for i in range(4)))
+        except Exception:
+            pass
+        x = max(-32768, min(32767, int(round(sh['pos'][0] / 16.0)))); y = max(-32768, min(32767, int(round(sh['pos'][1] / 16.0))))
+        body += struct.pack('<BBBBHhh', int(sh['class']) & 0xff, faf if 0 < faf < 0xff else 0xff,
+                            (int(sh.get('camp', 0)) & 7) | (0x10 if faf and not closed else 0),
+                            int(round((sh.get('hdg', 0.0) % (2.0 * math.pi)) / (2.0 * math.pi) * 256.0)) & 0xff, onum & 0xffff, x, y)
+        n += 1
+        if n >= 200:
+            break
+    return (build_ingame_pkt(bytes(body)) if n else None), n
+
+def handle_ships_request_65(s):
+    """The client asked for the ship list."""
+    SHIPS65_STATS['requests'] += 1
+    rid = getattr(s, 'current_room', None)
+    if not SHIPS65_ON or rid is None:
+        return 0
+    pkt, n = build_ships_65(rid, getattr(s, 'nation', None))
+    if pkt is None:
+        return 0                                           # no ships in this arena: nothing to say (an empty list changes nothing on the client)
+    _submit_send(send_rel, s, pkt, f'<- SHIPS 65: {n} ship(s) (asked)', to=3.0)
+    SHIPS65_STATS['answers'] += 1
+    log('SHIPS65', f'room {rid}: {getattr(s, "current_pilot", "?")} asked for the ships - {n} sent')
+    return n
+
+def ships65_tick(now):
+    """Optional periodic list (SHIPS65_PERIOD_S > 0) to everyone in an arena that has ships."""
+    if not SHIPS65_ON or SHIPS65_PERIOD_S <= 0:
+        return
+    for rid in {sh.get('room') for sh in list(SHIPS.values()) if not sh.get('dead')}:
+        if now - _SHIPS65_AT.get(rid, 0.0) < SHIPS65_PERIOD_S:
+            continue
+        _SHIPS65_AT[rid] = now
+        for p in get_sessions_in_room(rid):
+            pkt, n = build_ships_65(rid, getattr(p, 'nation', None)) if getattr(p, 'entered_game', False) else (None, 0)
+            if pkt is not None:
+                _submit_send(send_rel, p, pkt, f'<- SHIPS 65: {n} ship(s) (every {SHIPS65_PERIOD_S:g} s)', to=3.0); SHIPS65_STATS['periodic'] += 1
 
 def ship_console(args, by='console'):
     """ship classes | spawn <room> <class> <x> <y> [camp] [hdg] | list | del <onum|all> | move <onum> <x> <y>
@@ -21463,6 +24471,8 @@ def ship_console(args, by='console'):
     if not args:
         return ['usage: ship classes | spawn <room> <class> <x> <y> [camp] [hdg] | list | del <onum|all> | move <onum> <x> <y> | hdg <onum> <deg> | hdgoff <deg> | aux <onum> a0..a3 | flags <onum> <n> | pitch|roll <onum> <deg>',
                 '       ship goto <onum> <x> <y> [mps] | route <onum> <mps> x1 y1 x2 y2 .. | stop <onum|all> | ports <room> | sail <onum> <from_port> <to_port> [mps] | phys [..] | ahead <s>',
+                '       ship damage [on|off] | hit <onum> <power> [box 0-3] | sink <onum> [now] | repair <onum|all> | strength <pct> | sinkdelay <s> | wreck <s> | relay|killline|deck|ff on|off',
+                '       ship smoke <onum> <box 0-3> <state 0-5> | smokemsg on|off | z <onum> <m>   (boxes: 0 port fore, 1 starboard fore, 2 port aft, 3 starboard aft)',
                 '       ship marks <room> [set <label> <x> <y> | del <label>] | grid <room> <row> <letters> | port <room> <scene> anchor <mark|x y> | port <room> <scene> approach <mark ..> | lane <room> <from> <to> <mark ..|del>']
     v = args[0].lower()
     try:
@@ -21473,22 +24483,32 @@ def ship_console(args, by='console'):
         if v == 'spawn' and len(args) >= 5:
             rid = int(args[1], 0); x = float(args[3]); y = float(args[4])
             camp = int(args[5]) if len(args) > 5 else 0; hdg = float(args[6]) if len(args) > 6 else 0.0
+            # v968f10s: say on the console WHY a spawn is refused (it was 'spawn refused (see SHIP log)')
+            _act = room_active_camp_names(rid)
+            if _act and camp not in _act:
+                return [f'ship spawn: camp {camp} does not play in room {rid} - its camps are '
+                        + ', '.join(f'{c} ({_act[c][0] or tc_camp_tag(c)})' for c in sorted(_act)) + f'. Put the camp after x y: ship spawn {rid} {args[2]} {args[3]} {args[4]} <camp>']
+            if not tank_consts_ok():
+                return ['ship spawn: the position constants are missing (mapdata/tank_tables.json) - no AI object can be created']
             cls = ship_class_lookup(args[2], camp)
             if cls is None:
                 return [f'unknown ship class {args[2]!r} - try `ship classes`']
             on = spawn_ship(rid, camp, cls, (x, y, 0.0), hdg, reason=f'({by})')
+            if on is not None and not SHIPS[on]['peers']:
+                return [f'ship 0x{on:04x} ({SHIPS[on]["name"]}, camp {camp}) spawned at ({x:.0f},{y:.0f}) - no pilot in flight within range yet; she is created for a pilot when he comes near']
             return [f'ship 0x{on:04x} spawned' if on is not None else 'spawn refused (see SHIP log)']
         if v == 'list':
             return [f'0x{o:04x} room {s_["room"]} class {s_["class"]} ({s_["name"]}) camp {s_["camp"]} at ({s_["pos"][0]:.0f},{s_["pos"][1]:.0f}) hdg {math.degrees(s_["hdg"]):.0f} '
                     f'{s_.get("_v", 0.0):.1f} m/s' + (f' -> ({s_["drive"]["route"][0][0]:.0f},{s_["drive"]["route"][0][1]:.0f}) +{len(s_["drive"]["route"]) - 1} wp' if s_.get('drive') and s_['drive']['route'] else '')
-                    + f' peers {len(s_["peers"])}' for o, s_ in SHIPS.items()] or ['no ships']
+                    + f' peers {len(s_["peers"])}' + ship_dmg_brief(s_) for o, s_ in SHIPS.items()] or ['no ships']
         if v == 'del' and len(args) >= 2:
             if args[1].lower() == 'all':
                 return [f'deleted {sum(1 for o in list(SHIPS) if delete_ship(o, by))} ship(s)']
             return [f'deleted -> {delete_ship(int(args[1], 0), by)} session(s)']
         if v == 'goto' and len(args) >= 4:
             on = int(args[1], 0); mps = float(args[4]) if len(args) > 4 else None
-            ok = ship_set_route(on, [(float(args[2]), float(args[3]))], mps, reason=f'({by} goto)')
+            _gp = water_route(_probe_terrain_for_room(SHIPS[on]['room']), SHIPS[on]['pos'], (float(args[2]), float(args[3]))) if on in SHIPS else [(float(args[2]), float(args[3]))]   # v968f11i
+            ok = ship_set_route(on, _gp, mps, reason=f'({by} goto' + (f', {len(_gp)} legs round the land)' if len(_gp) > 1 else ')'))
             return [f'0x{on:04x} under way to ({float(args[2]):.0f},{float(args[3]):.0f}) at {SHIPS[on]["drive"]["mps"]:.1f} m/s' if ok else 'no such ship']
         if v == 'route' and len(args) >= 5:
             on = int(args[1], 0); mps = float(args[2]); pts = [(float(args[i]), float(args[i + 1])) for i in range(3, len(args) - 1, 2)]
@@ -21607,6 +24627,58 @@ def ship_console(args, by='console'):
         if v == 'aux' and len(args) >= 6:
             s_ = SHIPS[int(args[1], 0)]; s_['aux'] = tuple(int(a) for a in args[2:6])
             return [f'aux set -> {ship_broadcast_state(int(args[1], 0))} session(s)']
+        if v == 'damage':                                               # v968f10r
+            if len(args) >= 2 and args[1].lower() in ('on', 'off'):
+                globals()['SHIP_DAMAGE_ON'] = (args[1].lower() == 'on')
+            out = [f'ship damage = {"ON" if SHIP_DAMAGE_ON else "off"}: hits handed to the clients {"on" if SHIP_HIT_RELAY else "off"}, native kill line {"on" if SHIP_KILL_LINE_33 else "off"}, '
+                   f'carrier deck closing {"on" if SHIP_CARRIER_CLOSE else "off"}, friendly fire {"on" if SHIP_FRIENDLY_FIRE else "off"}, strength {SHIP_STRENGTH_PCT:g}%, '
+                   f'sinks {SHIP_SINK_DELAY_S:g} s after she is destroyed, wreck removed {SHIP_WRECK_S:g} s later',
+                   '  hull = 4 boxes; a hit counts power - armour; a box at 100 % of max destroys the ship; repair per minute and box:']
+            out += [f'  {f:8s} max {p["max"]:>6} armour {p["armour"]:>3} repair {p["repair"]:>3} crit {p["crit_pct"]}% x{p["crit"][0]:g}-{p["crit"][1]:g}  score {SHIP_KILL_SCORE.get(f)}'
+                    for f, p in SHIP_DAMAGE_PARAMS.items()]
+            out += [f'  0x{o:04x} room {s_["room"]} {s_["name"]} camp {s_["camp"]}:{ship_dmg_brief(s_) or " undamaged"}'
+                    + (f' - damage by {dict(sorted(s_["dmg"]["by"].items(), key=lambda r: -r[1]))}' if (s_.get("dmg") or {}).get("by") else '') for o, s_ in SHIPS.items()]
+            out.append(f'  since start: {SHIP_STATS}')
+            return out
+        if v in ('relay', 'killline', 'deck', 'ff') and len(args) >= 2 and args[1].lower() in ('on', 'off'):
+            _name = {'relay': 'SHIP_HIT_RELAY', 'killline': 'SHIP_KILL_LINE_33', 'deck': 'SHIP_CARRIER_CLOSE', 'ff': 'SHIP_FRIENDLY_FIRE'}[v]
+            globals()[_name] = (args[1].lower() == 'on')
+            return [f'{_name} = {globals()[_name]}']
+        if v == 'strength' and len(args) >= 2:
+            globals()['SHIP_STRENGTH_PCT'] = max(1.0, min(1000.0, float(args[1])))
+            return [f'ship hull strength = {SHIP_STRENGTH_PCT:g}% of the game\'s numbers (hits are scaled, so the clients\' own picture stays in step)']
+        if v == 'sinkdelay' and len(args) >= 2:
+            globals()['SHIP_SINK_DELAY_S'] = max(0.0, float(args[1]))
+            return [f'a destroyed ship sinks after {SHIP_SINK_DELAY_S:g} s (the game: 90)']
+        if v == 'wreck' and len(args) >= 2:
+            globals()['SHIP_WRECK_S'] = max(10.0, float(args[1]))
+            return [f'a sinking ship is removed after {SHIP_WRECK_S:g} s']
+        if v == 'hit' and len(args) >= 3:
+            on = int(args[1], 0); s_ = SHIPS[on]; power = int(float(args[2])); q = (int(args[3]) & 3) if len(args) > 3 else 0
+            x = 8 if q & 1 else -8; y = -20 if q & 2 else 20          # v968f10t: +1 = starboard, +2 = aft
+            if power <= SHIP_HIT_MIN_POWER:
+                return [f'power {power} is at or under {SHIP_HIT_MIN_POWER} - no effect on a ship']
+            rp = ship_apply_hit(on, s_, power, x, y, shooter=None, how=f'{by} hit', z=3)
+            n = ship_relay_hits(on, s_, None, [(1, rp, x, y, 3)], why=f'({by})')
+            return [f'0x{on:04x} ({s_["name"]}): power {power} on box {q} ->{ship_dmg_brief(s_) or " no damage"}; shown to {n} client(s) in flight']
+        if v == 'sink' and len(args) >= 2:
+            on = int(args[1], 0); s_ = SHIPS[on]
+            a = ship_damaged(on, None, reason=f'({by})')
+            b = ship_sink(on, reason=f'({by})') if (len(args) > 2 and args[2].lower() == 'now') else False
+            return [f'0x{on:04x} ({s_["name"]}):{ship_dmg_brief(s_)}' + ('' if (a or b) else ' (no change)')]
+        if v == 'repair' and len(args) >= 2:
+            ids = list(SHIPS) if args[1].lower() == 'all' else [int(args[1], 0)]
+            return [f'{sum(1 for o in ids if ship_repair(o, reason=f"({by})"))} ship(s) repaired (a destroyed ship cannot be)']
+        if v == 'z' and len(args) >= 3:                                # v968f10t: test - height of a ship
+            s_ = SHIPS[int(args[1], 0)]; s_['pos'] = (s_['pos'][0], s_['pos'][1], float(args[2]))
+            return [f'height {float(args[2]):g} m -> {ship_broadcast_state(int(args[1], 0))} session(s)']
+        if v == 'smoke' and len(args) >= 4:                            # v968f10t: test - smoke state of one hull box
+            on = int(args[1], 0); s_ = SHIPS[on]; bx = int(args[2]) & 3; stt = max(0, min(5, int(args[3])))
+            ship_smoke_set(on, s_, bx, stt, (8 if bx & 1 else -8, -20 if bx & 2 else 20, 3), why=f'({by})')
+            return [f'0x{on:04x} ({s_["name"]}): smoke box {bx} ({"starboard" if bx & 1 else "port"} {"aft" if bx & 2 else "fore"}) state {stt}; all boxes {[a for a, _b in ship_smoke_slots(s_)]}']
+        if v == 'smokemsg' and len(args) >= 2 and args[1].lower() in ('on', 'off'):
+            globals()['SHIP_SMOKE_ON'] = (args[1].lower() == 'on')
+            return [f'ship smoke messages (msg 12) = {"on" if SHIP_SMOKE_ON else "off"}']
         if v == 'flags' and len(args) >= 3:
             s_ = SHIPS[int(args[1], 0)]; s_['flags'] = int(args[2], 0)
             return [f'flags set -> {ship_broadcast_state(int(args[1], 0))} session(s)']
@@ -21614,7 +24686,20 @@ def ship_console(args, by='console'):
         return ['no such ship']
     except Exception as e:
         return [f'ship: {e}']
-    return ['ship: unknown verb']
+    # v968f10s: a known verb with arguments missing used to answer 'unknown verb' (Alon 11-30 10:21, `ship spawn`)
+    _use = {'spawn': 'ship spawn <room> <class> <x> <y> [camp] [heading]   - room AND both coordinates are needed; camps 0 US 1 GB 2 SU 3 GE 4 JP '
+                     '(default 0); e.g. ship spawn 63 cargo -7300 1581 3.  ##pos in the arena chat gives the coordinates under your plane',
+            'del': 'ship del <onum|all>', 'move': 'ship move <onum> <x> <y>', 'goto': 'ship goto <onum> <x> <y> [mps]',
+            'route': 'ship route <onum> <mps> x1 y1 x2 y2 ..', 'stop': 'ship stop <onum|all>', 'ports': 'ship ports <room>',
+            'sail': 'ship sail <onum> <from_port> <to_port> [mps]', 'hdg': 'ship hdg <onum> <deg>', 'hit': 'ship hit <onum> <power> [box 0-3]',
+            'sink': 'ship sink <onum> [now]', 'repair': 'ship repair <onum|all>', 'strength': 'ship strength <pct>', 'sinkdelay': 'ship sinkdelay <s>',
+            'wreck': 'ship wreck <s>', 'relay': 'ship relay on|off', 'killline': 'ship killline on|off', 'deck': 'ship deck on|off', 'ff': 'ship ff on|off',
+            'marks': 'ship marks <room> [set <label> <x> <y> | del <label>]', 'grid': 'ship grid <room> <row> <letters>',
+            'flags': 'ship flags <onum> <n>', 'aux': 'ship aux <onum> a0 a1 a2 a3', 'ahead': 'ship ahead <s>',
+            'smoke': 'ship smoke <onum> <box 0-3> <state 0-5>', 'z': 'ship z <onum> <metres>', 'smokemsg': 'ship smokemsg on|off'}
+    if v in _use:
+        return [f'ship {v}: arguments missing or wrong ({" ".join(args[1:]) or "none given"}) - usage: {_use[v]}']
+    return [f'ship: unknown verb {v!r} - type `ship` alone for the list']
 
 def car_console(args, by='console'):
     """car classes | car spawn <room> <class> <x> <y> [camp] [heading] | car list | car del <onum|all>
@@ -21772,7 +24857,7 @@ def car_console(args, by='console'):
         return [f'car: bad arguments ({e})']
     return ['car: unknown verb']
 
-def delete_tank(onum, reason='', entry=None):
+def delete_tank(onum, reason='', entry=None, score_to=None):
     """Server-require-delete (msg-3 record) the tank on every client that has it. `entry` =
     a full 12-byte kill entry ([id][0x53][hunter tail]) makes every client run ExitDataArrive:
     FUN_004f8f20 MEC 5 on a non-plane non-chute object -> FUN_00478640 'X has destroyed Y'
@@ -21787,11 +24872,20 @@ def delete_tank(onum, reason='', entry=None):
     else:
         raw = bytes([0x03]) + struct.pack('<ff', 0.0, 0.0) + struct.pack('<H', onum & 0xFFFF)
     pkt = build_msg13(raw)
-    n = 0
+    n = 0; _carried = False
     for p in get_sessions_in_room(t['room']):
         if getattr(p, 'addr', None) in t['peers']:
-            _submit_send(send_rel, p, pkt, f'<- delete TANK 0x{onum:04x}{" (kill entry)" if entry else ""} {reason}', to=3.0)
+            _pk = pkt; _c1 = False
+            if score_to is not None and p is score_to and entry is not None:
+                _pk, _c1 = kill_entry_pkt(p, raw, score_to, True, '(tank kill)')           # v968f11k
+                _carried = _carried or _c1
+            _submit_send(send_rel, p, _pk, f'<- delete TANK 0x{onum:04x}{" (kill entry)" if entry else ""}{" + his stat block" if _c1 else ""} {reason}', to=3.0)
             n += 1
+    if score_to is not None and not _carried:            # v968f11k: he does not hold the tank (or no entry) - the block alone
+        try:
+            send_stat_block_25(score_to, reason='(tank kill)')
+        except Exception:
+            logx('TANK', 'stat block after a tank kill failed')
     log('TANK', f'room {t["room"]}: delete tank 0x{onum:04x}{" with kill entry" if entry else ""} -> {n} session(s) {reason}')
     return n
 
@@ -21922,6 +25016,26 @@ def _mirror_insert_cull_ai(s, x, y):
     except Exception:
         logx('INSERT-CULL', 'AI mirror failed')
         return 0
+
+def cull_tail_apply(s, tail_ids):
+    """v968f11k [THE COLUMN NOBODY TOLD THE SERVER HE HAD DROPPED] (Meno 12-03 23:39-23:49, messages68: German tanks on the
+    map at 68,AX, none on the ground, while Taurus was being shot at by them). His TAB at 23:39:36 sent [own plane 0x03da]
+    [exit 0x90] + [0x03c0][0x03cb .. 0x03c4][0x0105] .. - Skyyr's plane, the eight tanks of column 17, lorries. The tail was
+    handed to _tank_note_client_delete, which walks a delete NOTIFY: an id that is not an AI object is taken for a plane
+    entry with exit data and stepped by 3 or more bytes. The first tail id was a peer's plane, so every id behind it was
+    read one byte off (0xcb03, 0xca03 ..), no tank matched, the column kept him in its peer sets and was never created for
+    him again in that life. A cull tail is a run of bare 2-byte ids whatever they name (v712f5 said so for the cull list
+    that comes as its own message; the tail was left on the old walker). It is also never a RANGE cull - the plane is
+    leaving the world - so it starts no re-create cooldown: 'four kilometres closer than where he died' may never come."""
+    n = _ai_cull_list(s, tail_ids)
+    try:
+        _cd = s.__dict__.get('_recreate_cd')
+        if _cd:
+            for _tid in tail_ids:
+                _cd.pop(car_resolve(_tid), None)
+    except Exception:
+        pass
+    return n
 
 def _ai_cull_list(s, ids):
     """v712f5: process a client cull list of 2-byte object ids: every id that is one of our AI
@@ -22105,6 +25219,7 @@ def _handle_tank_hit_51(s, pl):
         body = bytes(pl)
         if len(body) < 11 or body[4] != 0x33:
             return
+        ordn_report(s, 51)                                   # v968f11l
         i = 5
         while i + 6 <= len(body):
             victim, attacker, dmg = struct.unpack_from('<HHH', body, i)
@@ -22374,6 +25489,7 @@ def soldier_killed(onum, killer, reason='', ai_hunter=None):
         if onum in (st.get('objs') or []):
             st['objs'].remove(onum)
     kname = getattr(killer, 'current_pilot', None) if killer is not None else None
+    _owed25s = False                                 # v968f11k
     log('PARA', f'soldier 0x{onum:04x} camp {sd["camp"]} KILLED by {kname or "?"} {reason}'
                 f'{" - stick " + str(sd.get("stick")) + " now " + str(st["n"]) if st else ""}')
     if killer is not None and kname and GROUND_KILL_SCORE:
@@ -22385,7 +25501,10 @@ def soldier_killed(onum, killer, reason='', ai_hunter=None):
                 _ng = db_bump_pilot_counter(kname, 'ai_ground', 1)
                 log('SCORE', f'{kname} +{SOLDIER_KILL_SCORE} = soldier kill (0x{onum:04x}) -> '
                              f'{"BOMBER" if _bomber else "FIGHTER"} score | total {_sc} rank {_old}->{_rk} ground={_ng}')
-                send_stat_block_25(killer, reason='(soldier kill)')
+                if KILL_SCORE_BEHIND_ENTRY and SOLDIER_KILL_ENTRY and getattr(killer, 'my_obj_number', None) is not None:
+                    _owed25s = True
+                else:
+                    send_stat_block_25(killer, reason='(soldier kill)')
         except Exception:
             logx('PARA', 'soldier kill credit failed')
     entry = None
@@ -22403,6 +25522,8 @@ def soldier_killed(onum, killer, reason='', ai_hunter=None):
     sd2 = SOLDIERS.pop(onum, None)
     ai_onum_released(onum)                                   # v782f5
     if sd2 is None:
+        if _owed25s:
+            send_stat_block_25(killer, reason='(soldier kill)')
         return
     _SOLDIER_GONE[onum] = (time.time(), f'killed {reason}')          # v685f5
     if len(_SOLDIER_GONE) > 500:                                     # v690f5: bounded
@@ -22410,9 +25531,18 @@ def soldier_killed(onum, killer, reason='', ai_hunter=None):
             _SOLDIER_GONE.pop(_k, None)
     raw = bytes([0x03]) + struct.pack('<ff', 0.0, 0.0) + (bytes(entry) if entry else struct.pack('<H', onum & 0xFFFF))
     pkt = build_msg13(raw)
+    _carried_s = False
     for p in get_sessions_in_room(sd2['room']):
         if getattr(p, 'addr', None) in sd2['peers']:
-            _submit_send(send_rel, p, pkt, f'<- delete SOLDIER 0x{onum:04x}{" (kill entry)" if entry else ""} {reason}', to=3.0)
+            _pk = pkt
+            if _owed25s and p is killer and entry is not None:
+                _pk, _carried_s = kill_entry_pkt(p, raw, killer, True, '(soldier kill)')   # v968f11k
+            _submit_send(send_rel, p, _pk, f'<- delete SOLDIER 0x{onum:04x}{" (kill entry)" if entry else ""} {reason}', to=3.0)
+    if _owed25s and not _carried_s:
+        try:
+            send_stat_block_25(killer, reason='(soldier kill)')
+        except Exception:
+            logx('PARA', 'stat block after a soldier kill failed')
 
 def tank_killed(onum, killer, reason=''):
     """v572f5/v574f5: book the kill and delete the tank with a KILL ENTRY (see delete_tank) -
@@ -22445,6 +25575,7 @@ def tank_killed(onum, killer, reason=''):
                         f'{" -> continues to (%.0f,%.0f)" % (_dest[0], _dest[1]) if _dest is not None else " (no destination)"}')
     kname = getattr(killer, 'current_pilot', None) if killer is not None else None
     log('TANK', f'tank 0x{onum:04x} class {t["class"]} camp {t["camp"]} DESTROYED by {kname or "?"} {reason}')
+    _owed25 = False                                  # v968f11k: his stat block rides behind the kill entry
     if killer is not None and kname and GROUND_KILL_SCORE:
         try:
             _mode = scoring_mode_for_room(killer.current_room)
@@ -22455,7 +25586,10 @@ def tank_killed(onum, killer, reason=''):
                 _nt = db_bump_pilot_counter(kname, 'ai_tanks', 1)
                 log('SCORE', f'{kname} +{_tks} = tank kill (0x{onum:04x}, class {t.get("class")}) -> '
                              f'{"BOMBER" if _bomber else "FIGHTER"} score | total {_sc} rank {_old}->{_rk} tanks={_nt}')
-                send_stat_block_25(killer, reason='(tank kill)')
+                if KILL_SCORE_BEHIND_ENTRY:
+                    _owed25 = True
+                else:
+                    send_stat_block_25(killer, reason='(tank kill)')
             else:
                 log('SCORE', f'{kname} tank kill NOT booked (room outside the scored arena modes)')
         except Exception:
@@ -22464,7 +25598,7 @@ def tank_killed(onum, killer, reason=''):
     if killer is not None and getattr(killer, 'my_obj_number', None) is not None:
         # 12-byte kill entry: [id][0x53 = MEC 5 shot down | EEC 3][hunter obj|St|PI|PPT(plane)|nation]
         entry = struct.pack('<H', onum & 0x7fff) + bytes([0x53]) + kill_tail_hunter(killer, killer.my_obj_number)
-    delete_tank(onum, reason=f'(killed by {kname or "?"})', entry=entry)
+    delete_tank(onum, reason=f'(killed by {kname or "?"})', entry=entry, score_to=(killer if _owed25 else None))
 
 # --- v575f5 TC TRIGGERS (step 3 of the TC layer) -----------------------------------------
 # The screenshot/wiki contract:
@@ -22882,7 +26016,12 @@ def tc_raise_column(room_id, camp, n_want, target_sidx, purpose, trigger_pilot):
                                 f'{txy[2].strip()} at {tc_grid(txy[0], txy[1])}')
                 return None
     fac = tc_nearest_tank_factory(room_id, terrain, camp, txy[0], txy[1], n_want=n_want)
-    if fac is None or fac[3] > TC_TANK_LINK_RADIUS_M:
+    _sea = sea_factory_candidates(room_id, terrain, camp, target_sidx, txy, n_want, purpose)   # v968f10w: None = no landmass data, as before
+    if _sea is not None and not (purpose == 'defend' and TC_DEFEND_AT_TARGET):
+        fac = _sea['fac']
+        if (fac is None or not _sea['cands']) and _sea.get('why'):
+            log('TC', f'room {room_id}: camp {camp} cannot send tanks to scene {target_sidx} by sea: {_sea["why"]}')
+    if fac is None or (fac[3] > TC_TANK_LINK_RADIUS_M and not (_sea and _sea['plans'])):
         # v602f5 film wording (the wiki's TankProducerLinkRadius rule)
         tc_say(room_id, f'AI: The scene {tc_camp_tag(scene_camp(terrain, target_sidx))} {txy[2].strip()} at '
                         f'{tc_grid(txy[0], txy[1])} is out of range of any tanks units')
@@ -22892,7 +26031,7 @@ def tc_raise_column(room_id, camp, n_want, target_sidx, purpose, trigger_pilot):
     # fresh battalion cannot be raised (no units built, pool empty, or the tank cap with nothing to
     # recall). Each trigger therefore gets its own tanks while the camp can afford them.
     def _reuse_idle(_why):
-        _r = tc_find_idle_column(room_id, camp, txy[0], txy[1])
+        _r = tc_find_idle_column(room_id, camp, txy[0], txy[1], land=(terrain, int(target_sidx)))
         if _r is None:
             return None
         gid, col = _r
@@ -22920,6 +26059,8 @@ def tc_raise_column(room_id, camp, n_want, target_sidx, purpose, trigger_pilot):
     # WHAT is missing so a supply run can fix it.
     _cands = [c for c in tc_nearest_tank_factory(room_id, terrain, camp, txy[0], txy[1], n_want=n_want, all_candidates=True)
               if c[3] <= TC_TANK_LINK_RADIUS_M and c[4] > 0] or [(fac[0], fac[1], fac[2], fac[3], n_want)]
+    if _sea is not None and not (purpose == 'defend' and TC_DEFEND_AT_TARGET):
+        _cands = list(_sea['cands']) or [(fac[0], fac[1], fac[2], fac[3], n_want)]   # v968f10w: the target's own land first, else the factories that can sail
     _dry = []                                      # factories that had tanks but no loadout
     for _ci, (fsidx, fx, fy, fd, _units) in enumerate(_cands):
         ftype = scene_type_for(terrain, fsidx) or 'Tank Factory'
@@ -22968,7 +26109,7 @@ def tc_raise_column(room_id, camp, n_want, target_sidx, purpose, trigger_pilot):
     # base's own stores are charged here to keep 'the airfield has the supplies for it' honest).
     if TC_STAGE_FROM_FORWARD_BASE and purpose == 'attack':
         _stage = tc_forward_staging_scene(room_id, terrain, camp, txy[0], txy[1], max_d=fd)
-        if _stage is not None and (fd - _stage[3]) >= TC_STAGE_MIN_GAIN_M:
+        if _stage is not None and (fd - _stage[3]) >= TC_STAGE_MIN_GAIN_M and sea_stage_ok(terrain, _stage[0], fsidx, target_sidx):
             _sst, _sp = supply_state(room_id, terrain, _stage[0])
             _need_a = TC_TANK_AMMO_KG * loaded; _need_f = TC_TANK_FUEL_KG * loaded
             if _sst is not None and _sst.get('ammo', 0) >= _need_a and _sst.get('fuel', 0) >= _need_f:
@@ -22984,6 +26125,9 @@ def tc_raise_column(room_id, camp, n_want, target_sidx, purpose, trigger_pilot):
                 log('TC', f'room {room_id}: forward base {_stage[0]} is {_stage[3]:.0f} m out but has no '
                           f'supplies for {loaded} tank(s) - forming at the factory instead')
     cls = TANK_CLASS_BY_CAMP.get(int(camp), TANK_CLASS_DEFAULT)
+    _plan = (_sea or {}).get('plans', {}).get(fsidx) if not (purpose == 'defend' and TC_DEFEND_AT_TARGET) else None
+    if _plan is not None and not sea_same_land(terrain, fsidx, target_sidx):       # v968f10w: across the water - by ship
+        return sea_lift_start(room_id, terrain, camp, cls, loaded, fsidx, int(target_sidx), purpose, trigger_pilot, _plan)
     if purpose == 'defend' and TC_DEFEND_AT_TARGET:
         # v585f5: form on the far side of the target from the enemy's likely approach is not
         # knowable here - form on a clear spot beside the scene centre; the columns tick parks
@@ -23057,7 +26201,7 @@ def tc_mission_lines(room_id, camp, tcamp, purpose, form_xy, txy, trigger_pilot,
 TC_REUSE_RADIUS = 20000.0   # v600f5: idle friendly column within this of a new target is re-tasked
 TC_TANK_LINK_RADIUS_M = 60000.0  # v602f5: farther than this from any tank producer -> 'out of range of any tanks units'
 
-def tc_find_idle_column(room_id, camp, tx, ty):
+def tc_find_idle_column(room_id, camp, tx, ty, land=None):
     """Nearest column of `camp` that is holding / deployed on a perimeter with no enemy in gun
     range (idle), within TC_REUSE_RADIUS of (tx,ty)."""
     best = None
@@ -23071,6 +26215,8 @@ def tc_find_idle_column(room_id, camp, tx, ty):
             continue
         lead = TANKS.get(col['leader']) or members[0]
         d = math.hypot(lead['pos'][0] - tx, lead['pos'][1] - ty)
+        if land is not None and not sea_column_on_land(land[0], lead['pos'][0], lead['pos'][1], land[1]):
+            continue                                   # v968f10w: across the water - she cannot drive there
         if d <= TC_REUSE_RADIUS and (best is None or d < best[2]):
             best = (gid, col, d)
     return (best[0], best[1]) if best else None
@@ -25024,6 +28170,7 @@ def train_killed(onum, killer, reason='', ai_hunter=None):
     tr['dead'] = True
     _TRAIN_LOST_AT[(tr['room'], tr['camp'], tr['road'], tr.get('start', 'rear'))] = time.time()   # v679f5: per slot
     kname = getattr(killer, 'current_pilot', None) if killer is not None else None
+    _owed25t = False                                 # v968f11k
     if kname:
         evs_on_object(tr['room'], killer, 'train', 'destroyed a train')              # v958f5
     log('TRAIN', f'train 0x{onum:04x} camp {tr["camp"]} DESTROYED by {kname or "?"} {reason} - cargo lost {tr.get("load")}')
@@ -25036,7 +28183,10 @@ def train_killed(onum, killer, reason='', ai_hunter=None):
                 _ng = db_bump_pilot_counter(kname, 'ai_ground', 1)
                 db_bump_pilot_counter(kname, 'ai_trains', 1)               # v714f5: pilot + squadron train tally
                 log('SCORE', f'{kname} +{TRAIN_KILL_SCORE} = train kill (0x{onum:04x}) | total {_sc} rank {_old}->{_rk} ground={_ng}')
-                send_stat_block_25(killer, reason='(train kill)')
+                if KILL_SCORE_BEHIND_ENTRY:
+                    _owed25t = True          # the kill line comes with the wreck's removal, TRAIN_WRECK_S later
+                else:
+                    send_stat_block_25(killer, reason='(train kill)')
         except Exception:
             logx('TRAIN', 'train kill credit failed')
     # v747f5 (Taurus 09-17: 'blue line, no explosion - the train just despawned'): the client only
@@ -25060,15 +28210,24 @@ def train_killed(onum, killer, reason='', ai_hunter=None):
     # the delete carries the kill entry (the blue line) after the wreck time, exactly as a dead
     # tank's does (tank_killed wrecks, then deletes TANK_WRECK_S later).
 
-    def _remove(_onum=onum, _room=_room, _peers=_peers, _entry=entry, _reason=reason):
+    def _remove(_onum=onum, _room=_room, _peers=_peers, _entry=entry, _reason=reason, _owed=_owed25t, _killer=killer):
         time.sleep(TRAIN_WRECK_S)
         TRAINS.pop(_onum, None)
         ai_onum_released(_onum)                              # v782f5
         raw = bytes([0x03]) + struct.pack('<ff', 0.0, 0.0) + (bytes(_entry) if _entry else struct.pack('<H', _onum & 0xFFFF))
         pkt = build_msg13(raw)
+        _carried_t = False
         for p in get_sessions_in_room(_room):
             if getattr(p, 'addr', None) in _peers:
-                _submit_send(send_rel, p, pkt, f'<- delete TRAIN 0x{_onum:04x}{" (kill entry)" if _entry else ""} {_reason}', to=3.0)
+                _pk = pkt
+                if _owed and p is _killer and _entry is not None:
+                    _pk, _carried_t = kill_entry_pkt(p, raw, _killer, True, '(train kill)')    # v968f11k
+                _submit_send(send_rel, p, _pk, f'<- delete TRAIN 0x{_onum:04x}{" (kill entry)" if _entry else ""} {_reason}', to=3.0)
+        if _owed and not _carried_t:
+            try:
+                send_stat_block_25(_killer, reason='(train kill)')
+            except Exception:
+                logx('TRAIN', 'stat block after a train kill failed')
     threading.Thread(target=_remove, daemon=True).start()
 
 TRAIN_WRECK_S = TANK_WRECK_S    # v747f5: the wrecked consist stays as long as a dead tank does (20 s)
@@ -25559,6 +28718,11 @@ def _note_client_cull(s, onum, x, y):
     # v832f5: a delete within RECREATE_SPAWN_GRACE_S of the pilot's ServerConfirm is the client
     # rejecting a create it was not ready for, not a range cull - no cooldown, let it come back
     if time.time() - s.__dict__.get('_obj_confirmed_at', 0.0) < RECREATE_SPAWN_GRACE_S:
+        s.__dict__.setdefault('_recreate_cd', {}).pop(onum, None)
+        return
+    if getattr(s, '_left_world', False):
+        # v968f11k: his plane is gone (TAB, death, exit) - the list is his client emptying the world, not a range cull;
+        # a distance noted here would be measured from where the last life ended
         s.__dict__.setdefault('_recreate_cd', {}).pop(onum, None)
         return
     pos = s.__dict__.get('_pos_xy')
@@ -26339,7 +29503,8 @@ GROUP_POS_SCALE   = 0.01            # _DAT_00a23268 read from the client (f64): 
 GROUP_STRATEGY    = {'none': 0, 'goto': 1, 'attack': 2, 'defend': 3, 'defence': 3, 'hold': 3, 'return': 4}
 # f1 KIND codes, probe-verified 09-16 (3-bit): 0/4 destroyer, 1 tank, 2 fighter, 3 bomber, 5 soldier,
 # 6 submarine/carrier, 7 lorry. No train glyph exists - trains use the lorry (supply convoy).
-GROUP_KIND        = {'ship': 0, 'tank': 1, 'fighter': 2, 'bomber': 3, 'soldier': 5, 'sub': 6, 'lorry': 7, 'train': 7}
+GROUP_KIND        = {'ship': 0, 'tank': 1, 'fighter': 2, 'bomber': 3, 'soldier': 5, 'sub': 6, 'lorry': 7, 'train': 7,
+                     'shipgroup': 4}     # v968f11a: 4 = the destroyer glyph AND the kind FUN_004f0e50 binds to the ship list (0 binds nothing)
 GROUP_MISSION_NONE = 0xf
 TRAIN_GROUP_RECORDS = False    # v966f5: OFF (user 10-23: 'lose the train lorry icon and box') - the lorry glyph
                                # (kind 7) now marks the road convoys / cars; trains stay on the big map (msg 70)
@@ -26503,9 +29668,14 @@ def room_group_records(room_id, viewer_camp=None):
                         'w6': 0x4000 | (int(cid) & 0x3fff)})
         # v967f5e: ships on the tactical map (user: the carrier showed on the HQ map, not in the world
         # map) - kind 0 (destroyer glyph) for surface ships, 6 (submarine) for the uboat
+        _sgrp = {}
         for onum, sh in list(SHIPS.items()):
             if sh.get('room') != room_id or sh.get('dead'):
                 continue
+            if 'sub_z' in sh and _uboat_under(sh) and viewer_camp != sh.get('camp'):
+                continue                                   # v968f11e: a submerged U-boat is on her own side's map only
+            if SHIP_GROUP_BOX and sh.get('grp'):           # v968f11a: one record for the whole group, below
+                _sgrp.setdefault(sh['grp'], []).append((onum, sh)); continue
             if sh.get('faf'):
                 continue        # v968f5c: a carrier is drawn by the client as a floating airfield already (double icon, Alon 15:07)
             _dr = sh.get('drive') or {}
@@ -26516,6 +29686,21 @@ def room_group_records(room_id, viewer_camp=None):
                         'uc': int(sh.get('class', 150)), 'count': 1,
                         'x': _dst[0] if _dst else sh['pos'][0], 'y': _dst[1] if _dst else sh['pos'][1], 'tx': sh['pos'][0], 'ty': sh['pos'][1],
                         'w6': 0x4000 | (int(onum) & 0x3fff)})
+        for _g, _mem in _sgrp.items():
+            _bind = [(o, s_) for o, s_ in _mem if not s_.get('faf')]         # a carrier is never the bound class (she is a floating airfield on the map)
+            if not _bind:
+                continue
+            _cnt = {}
+            for _o, _s in _bind:
+                _cnt[_s['class']] = _cnt.get(_s['class'], 0) + 1
+            _uc = max(_cnt, key=lambda c_: (_cnt[c_], 0 if str(SHIP_CLASSES.get(c_, '')).startswith('cargo') else 1))
+            _ld = next((s_ for _o, s_ in _mem if (s_.get('drive') or {}).get('route')), _mem[0][1])
+            _rt = (_ld.get('drive') or {}).get('route') or []
+            _dst = ((_rt[0] if (_ld.get('drive') or {}).get('loop') else _rt[-1]) if _rt else None)
+            _cx = sum(s_['pos'][0] for _o, s_ in _bind if s_['class'] == _uc) / _cnt[_uc]; _cy = sum(s_['pos'][1] for _o, s_ in _bind if s_['class'] == _uc) / _cnt[_uc]
+            out.append({'camp': _ld.get('camp', 0), 'kind': GROUP_KIND['shipgroup'], 'strategy': GROUP_STRATEGY['goto'] if _dst else GROUP_STRATEGY['defend'], 'f3': 1,
+                        'uc': int(_uc), 'count': min(255, len(_mem)), 'x': _dst[0] if _dst else _cx, 'y': _dst[1] if _dst else _cy, 'tx': _cx, 'ty': _cy,
+                        'w6': int(_g) & 0x7fff})
         for onum, c in list(CARS.items()):
             if c.get('room') != room_id or c.get('dead') or onum in _in_convoy:
                 continue
@@ -28592,6 +31777,7 @@ def crater_record_in(s, body, echo=False):
                 _p.__dict__.setdefault('_craters_have', set()).add(body)
         if echo:
             _submit_send(send_rel, s, _crpkt, '<- CRATER 52 echo', to=3.0)
+        ordn_report(s, 52)                                   # v968f11l
         log('CRATER', f'{s.current_pilot}: crater record ({len(body)}B, {max(0, (len(body) - 7) // 4)} crater(s)'
                       f'{", scene " + str(_sc) if _sc is not None else ""}) kept, relayed to {_ncr} peer(s)')
     except Exception:
@@ -32437,6 +35623,10 @@ def relay_telemetry(src, data, _split_obj=None):
                 except Exception:
                     pass
                 src._pos_xy = (_ox, _oy); src._pos_z = _oz; src._pos_at = time.time(); src._pos_obj = _co_onum
+                try:
+                    ordn_frame(src, pl, _ox, _oy, _oz)                     # v968f11l: ordnance release log (log only)
+                except Exception:
+                    pass
                 if src.__dict__.pop('_insert_cull_pending', False):          # v938f5
                     _mirror_insert_cull(src, _ox, _oy)
                 if src.__dict__.get('_load_hold_until') is not None:          # v968f7z: world up, he is flying
@@ -34671,6 +37861,7 @@ def handle_compound(s, outer_cmd, pl):
     # msg 31 (0x1f) compound-wrapped: ground-object damage report - consume, NEVER echo
     # (no client-side inbound handler for 31; echo raises 'Unknown Type 31'). v199.
     if inner_sub == 0x1f and getattr(s, 'entered_game', False):
+        ordn_report(s, 31)
         _handle_ground_damage_31(s, bytes(inner[5:]), via=' (compound)')
         return
     # Echo-by-default (lobby AND in-game) - matches the session that reached flight
@@ -35632,6 +38823,42 @@ def broadcast_supply_grant_60(room_id, flags=0x04, amount=0xffff, amount2=0xffff
     log('SUPPLY60', f'room {room_id}: msg 60 broadcast -> {len(sess)} session(s) {reason}')
     return len(sess)
 
+def recs36_no_score(recs36):
+    """v968f11k [A GROUND KILL IN AN ARENA THAT DOES NOT SCORE WROTE THE OBJECT'S VALUE OVER THE PILOT'S SCORE] (Taurus 12-03
+    21:48, room 240: 'You have destroyed GBR Fuel Tank. Score:-164338', then 'Score:0'). A msg-36 f32 above zero is STORED
+    by the client as the pilot's fighter or bomber total (v783f5) and the line is printed at once with the difference; the
+    path for kills that are not booked still sent the object's value (40), so his client took 40 for his fighter score -
+    164,378 less than it had - until the next stat block. A kill that is not booked carries 0.0: the client leaves the
+    score alone and prints 'Score:0' (what a booked fighter kill carried from v783f5 to v968f11k, see GK36_FIGHTER_TOTAL)."""
+    return [(r[0], r[1], 0.0) for r in recs36]
+
+# v968f11l [A BUILDING KILL LINE CARRIES ITS POINTS] (Alon 12-05: "fighters should score on buildings in the fighter score").
+# They did score there - the server booked every one - but the LINE read 'Score:0': v783f5 meant the msg 36 to carry the
+# killer's new category total, the lookup asked db_get_pilot_stat25 for 'score', the key is 'fighter_score', and a
+# fighter's 36 has carried 0.0 ever since (Meno 12-02 22:05: five buildings, 1,050 points booked, five 'Score:0'; 41 such
+# lines in Taurus's log of 12-03). The client (FUN_004f9d90, per 7-byte record): queue the line with the scores as they
+# are, and if the f32 is above 0.0 STORE it as the fighter or bomber score by the plane's class (client_files_as_fighter),
+# then print the head of the queue with 'Score:' = new - stored. So each record now carries a RUNNING total of the score
+# the client files the plane under: old total + the points of the objects so far. One line per object, each with its own
+# points (three tents in one pass used to be one number and two blanks, on bombers too). For the two planes the server
+# books to the other score (FW-190F-8, J9Y) the total sent is that of the client's side plus the points - the line is
+# right, and the stat block that follows the 36 puts both scores to what is booked. Before this an FW-190F-8 pilot was
+# sent his BOMBER total, which his client filed as his FIGHTER score: the line showed the difference of the two.
+# `killscore buildings off` = the wire of v968f11k (fighters 0.0, bombers one total on every record).
+GK36_FIGHTER_TOTAL = True
+def recs36_with_totals(recs36, st, plane_id, booked_bomber):
+    """recs36 [(obj, camp, value)] of a BOOKED kill -> the same with value replaced by the running total the killer's client
+    is to hold after each object. `st` = his stat row read AFTER the booking, booked_bomber = which score the points went to."""
+    slot_fighter = client_files_as_fighter(plane_id)
+    tot = float(st.get('fighter_score' if slot_fighter else 'bomber_score', 0) or 0)
+    pts = [(int(round(r[2])) if r[2] > 0 else 0) for r in recs36]
+    start = (tot - sum(pts)) if (slot_fighter != bool(booked_bomber)) else tot
+    out = []; cum = 0
+    for r, p in zip(recs36, pts):
+        cum += p
+        out.append((r[0], r[1], (float(start + cum) if p > 0 else 0.0)))
+    return out
+
 def broadcast_scene_36(room_id, records, reason='', force=False, killer=None):
     """Deliver a goi-object DESTROY to a room. `records` = [(obj_idx, camp, score), ...].
     v557f5 [2009 CONTRACT, from the decompiled msg-36 handler FUN_004f9d90]: msg 36 is
@@ -36114,6 +39341,124 @@ def trn_scene_damage_frac(room, scene):
     dead = sum(o['value'] for o in objs if (room, o['obj']) in _SCENE36_DESTROYED)
     return max(0.0, min(1.0, dead / tot))
 
+# v968f11l [ORDNANCE RELEASE LOG] (Alon 12-05 "good idea"; Meno 12-02 'my bomb disappeared', Taurus 12-03 'two bombs from 500 ft,
+# neither exploded'). A bomb is the dropper's own client object - the server heard of one only if it exploded on something
+# (msg 31 / 51 damage, msg 52 crater), so a bomb that did nothing left no trace and the reports could not be told from a
+# miss. But every plane update carries the plane's ordnance word: FUN_004c8930 hands the dword at +0x22 of the update
+# (position at +0, so pl[43:47] here; update 79 B, 81 / 83 with gunner bytes) to FUN_004adc80, which compares it with the
+# ordnance the plane still carries and, when the new word is SMALLER, makes the dropped bomb / rocket / torpedo on the peers.
+# One bit per loaded store; a release clears bits. Log only - nothing is sent, nothing is changed:
+#   ORDN  <pilot> (<plane>): released store bit(s) [..] at <grid>, <alt> above sea level, N s after spawn
+#   ORDN  <pilot>: 20 s after the release of hh:mm:ss ..: <what he reported in that time> | NOTHING reported
+# A word that changes more than ORDN_MAX_PER_LIFE times in a life is not an ordnance word (wrong offset): that life goes
+# quiet, and after three such lives the log switches itself off. `ordn`, `ordn on|off`, `ordn offset <n>`, `ordn wait <s>`.
+ORDN_LOG = True
+ORDN_OFFSET = 43            # index into the msg-7 frame as relay_telemetry sees it: 4 head + [7][tick u16][onum u16] + 0x22
+ORDN_WAIT_S = 20.0          # how long after a release the pilot's own reports are collected before the outcome line
+ORDN_MAX_PER_LIFE = 40
+_ORDN_NOISY = [0]
+_ORDN_KIND = {31: 'damage on ground objects (msg 31)', 51: 'hit on a tank / lorry / train (msg 51)', 52: 'crater (msg 52)', 75: 'hit on a ship (msg 75)'}
+
+def ordn_report(s, kind):
+    """One of the pilot's own explosion / hit reports has arrived (31, 51, 52, 75) - remembered for the outcome line."""
+    try:
+        if ORDN_LOG and s.__dict__.get('_ordn') is not None:
+            _r = s.__dict__.setdefault('_ordn_rep', [])
+            _r.append((time.time(), kind))
+            if len(_r) > 240:
+                del _r[:-120]
+    except Exception:
+        pass
+
+def _ordn_outcomes(s, st, now, final=''):
+    """Write the outcome line of every release that is ORDN_WAIT_S old (all of them when the life has ended)."""
+    keep = []
+    for (t, bits) in st['pend']:
+        if not final and now - t < ORDN_WAIT_S:
+            keep.append((t, bits)); continue
+        cnt = {}
+        for (tt, k) in s.__dict__.get('_ordn_rep', ()):
+            if t - 0.5 <= tt <= t + ORDN_WAIT_S:
+                cnt[k] = cnt.get(k, 0) + 1
+        what = ', '.join(f'{n} x {_ORDN_KIND.get(k, "msg %d" % k)}' for k, n in sorted(cnt.items()))
+        span = f'{min(ORDN_WAIT_S, now - t):.0f} s after' if not final else f'{final} {now - t:.0f} s after'
+        log('ORDN', f'{s.current_pilot}: {span} the release of {time.strftime("%H:%M:%S", time.gmtime(t))} (store bit(s) {bits}): '
+                    + (what if what else 'NOTHING reported by his client - no damage (31 / 51 / 75), no crater (52)'))
+    st['pend'] = keep
+
+def ordn_frame(s, pl, x, y, z):
+    """Called for every frame of the pilot's OWN plane (relay_telemetry): watch the ordnance word."""
+    if not ORDN_LOG:
+        return
+    if (len(pl) - 4) not in TELEM_NORMAL_SIZES or len(pl) < ORDN_OFFSET + 4:
+        return
+    now = time.time(); obj = getattr(s, 'my_obj_number', None)
+    w = int.from_bytes(pl[ORDN_OFFSET:ORDN_OFFSET + 4], 'little')
+    st = s.__dict__.get('_ordn')
+    if st is None or st['obj'] != obj:
+        if st is not None and st['pend']:
+            _ordn_outcomes(s, st, now, final='the plane was gone')
+        s.__dict__['_ordn'] = {'obj': obj, 'w': w, 't0': now, 'n': 0, 'pend': [], 'quiet': False}
+        s.__dict__['_ordn_rep'] = []
+        return
+    if st['pend']:
+        _ordn_outcomes(s, st, now)
+    if w == st['w'] or st['quiet']:
+        st['w'] = w
+        return
+    old = st['w']; st['w'] = w; st['n'] += 1
+    if st['n'] > ORDN_MAX_PER_LIFE:
+        st['quiet'] = True; st['pend'] = []; _ORDN_NOISY[0] += 1
+        log('ORDN', f'{s.current_pilot}: the word at frame offset {ORDN_OFFSET} changed {st["n"]} times in this life - not an ordnance word? '
+                    f'No more lines for this life ({_ORDN_NOISY[0]} such life/lives so far).')
+        if _ORDN_NOISY[0] >= 3:
+            globals()['ORDN_LOG'] = False
+            log('ORDN', f'ordnance release log switched OFF by itself: three lives with a constantly changing word at offset {ORDN_OFFSET}. '
+                        f'`ordn offset <n>` then `ordn on`.')
+        return
+    gone = [i for i in range(32) if (old >> i) & 1 and not (w >> i) & 1]
+    back = [i for i in range(32) if (w >> i) & 1 and not (old >> i) & 1]
+    try:
+        _pn = PLANE_ROSTER[int(getattr(s, 'plane_type', -1))]
+    except Exception:
+        _pn = '?'
+    try:
+        _where = tc_grid(x, y)
+    except Exception:
+        _where = '?'
+    _first = (st['n'] == 1)
+    _pw = s.__dict__.get('_payload24')
+    log('ORDN', f'{s.current_pilot} ({_pn}): '
+                + (f'released store bit(s) {gone}' if gone else '')
+                + (f'{", " if gone else ""}store bit(s) {back} back on board (re-arm)' if back else '')
+                + f' - ordnance word 0x{old:08x} -> 0x{w:08x} at {_where}, {z:.0f} m / {z * 3.28084:.0f} ft above sea level, '
+                  f'{now - st["t0"]:.0f} s after spawn'
+                + (f' [pylon words of the spawn {bytes(_pw).hex()}]' if (_first and _pw) else ''))
+    if gone:
+        st['pend'].append((now, gone))
+
+def ordn_console(args, src='console'):
+    global ORDN_LOG, ORDN_OFFSET, ORDN_WAIT_S
+    a = [x.lower() for x in (args or [])]
+    try:
+        if a and a[0] in ('on', 'off'):
+            ORDN_LOG = (a[0] == 'on')
+            if ORDN_LOG:
+                _ORDN_NOISY[0] = 0
+            log('ORDN', f'ordnance release log = {ORDN_LOG} by {src}')
+        elif len(a) >= 2 and a[0] == 'offset':
+            _o = int(a[1])
+            if 9 <= _o <= 84:
+                ORDN_OFFSET = _o; _ORDN_NOISY[0] = 0
+                log('ORDN', f'ordnance word offset = {ORDN_OFFSET} by {src}')
+        elif len(a) >= 2 and a[0] == 'wait':
+            ORDN_WAIT_S = max(3.0, min(120.0, float(a[1])))
+    except Exception:
+        pass
+    log('CONSOLE', f'ordn = {"on" if ORDN_LOG else "off"}: log only - a line when the plane of a pilot drops a bomb, rocket or torpedo (the ordnance word of his own '
+                   f'plane updates, frame offset {ORDN_OFFSET}), and {ORDN_WAIT_S:.0f} s later a line with what his client reported in that time '
+                   f'(damage, crater) or that it reported nothing. Tag ORDN. `ordn on|off`, `ordn offset <9..84>`, `ordn wait <seconds>`')
+
 def _handle_ground_damage_31(s, body, via=''):
     """FA msg 31 (0x1f) - GROUND-OBJECT DAMAGE REPORT (HitToGO), client->server ONLY. The
     client's inbound dispatch slot for 31 (0xc81f54) is hard-zeroed in BOTH registrations
@@ -36241,7 +39586,8 @@ def _handle_ground_damage_31(s, body, via=''):
         if GROUND_KILL_SCORE and s.current_pilot and _gk_pts_pre > 0 and scoring_mode_for_room(s.current_room) is not None:
             pass                      # booked just below; the 36 is sent after it with the new total
         else:
-            broadcast_scene_36(s.current_room, _recs36, reason='(auto: msg-31 damage killed object)', killer=s)
+            broadcast_scene_36(s.current_room, (recs36_no_score(_recs36) if _gk_pts_pre > 0 else _recs36),      # v968f11k
+                               reason='(auto: msg-31 damage killed object)', killer=s)
             _sent36 = True
         # v558f5 [GROUND-KILL SCORE, server side]. The msg-36 f32 only credits the killer's
         # CLIENT-LOCAL score record, and the server re-pushes msg 25 from the DB with every 88 /
@@ -36270,8 +39616,11 @@ def _handle_ground_damage_31(s, body, via=''):
                     _st = db_get_pilot_stat25(s.current_pilot)
                     _cat_total = float(_st.get('bomber_score' if _gk_bomber else 'score', 0) or 0)
                 except Exception:
-                    _cat_total = None
-                _recs36_tot = [(r[0], r[1], (_cat_total if (_cat_total is not None and r[2] > 0) else 0.0)) for r in _recs36]
+                    _cat_total = None; _st = None
+                if GK36_FIGHTER_TOTAL and _st is not None:                      # v968f11l
+                    _recs36_tot = recs36_with_totals(_recs36, _st, getattr(s, 'plane_type', None), _gk_bomber)
+                else:
+                    _recs36_tot = [(r[0], r[1], (_cat_total if (_cat_total is not None and r[2] > 0) else 0.0)) for r in _recs36]
                 broadcast_scene_36(s.current_room, _recs36_tot, reason='(auto: msg-31 damage killed object)', killer=s)
                 _sent36 = True
                 try:
@@ -37389,7 +40738,7 @@ def _ingame_own_object_removed(s, tb, stored):
             if len(stored) >= _tail0 + 2:
                 _tail_ids = [struct.unpack_from('<H', stored, i)[0] for i in range(_tail0, len(stored) - 1, 2)]
                 if any(i in TANKS or i in SOLDIERS or i in TRAINS or i in CARS or i in SHIPS for i in _tail_ids):
-                    _tank_note_client_delete(s, bytes(stored[:5]) + bytes(stored[_tail0:]))
+                    cull_tail_apply(s, _tail_ids)                                          # v968f11k
                 for _tid in _tail_ids:
                     if _tid in TANKS or _tid in SOLDIERS or _tid in TRAINS or _tid in CARS or _tid in SHIPS or _tid in (0, 0xffff):
                         continue
@@ -38096,7 +41445,9 @@ UNIT_CAP_PER_SCENE = 20                  # v621f5: max built-not-deployed units 
 # wartime production; only hits on the scene's buildings and deployments draw them down). UNIT_CAP
 # entries are honoured only if set to a positive number; None = unlimited.
 UNIT_SEED = {'aircraft': 10, 'tank': 27, 'ship': 10}
-UNIT_CAP  = {'aircraft': None, 'tank': None, 'ship': None}
+# v968f10z (Alon 11-30 13:54, 'both'): SHIPS are capped at 20 per port - the port stops building at 20 (ships that come home
+# above that are kept, building resumes below it). Aircraft and tanks stay uncapped (v657f5).
+UNIT_CAP  = {'aircraft': None, 'tank': None, 'ship': 20}
 
 def unit_cap(kind):
     c = UNIT_CAP.get(kind)
@@ -38108,6 +41459,22 @@ UNITS_MODEL        = True                # master switch for the v429f5 units la
 SPAWN_SPENDS_UNITS = True                # v602f5: a spawn spends an aircraft unit (tank unit + narration when none)
 UNIT_METAL_COST    = 500                 # TUNABLE: stored metal consumed to build one unit (v622f5: 2000 -> 500; at 2000
                                          # an airfield making 1000 kg/min and building 1 unit/min ticked DOWN 1000/min)
+# v968f10z [A SHIP IS NOT AN AEROPLANE] (Alon 11-30 13:39 'ship units do not drain from ports'; 13:54 'both'): every kind cost
+# the same 500 kg, so a port turned out a ship a minute and a five-ship convoy was paid back in five minutes. The game's own
+# average unit costs (fa_memdump.json: aircraft 245-290, ship 2800-3125) rate a ship at about eleven aircraft; at that
+# ratio a ship unit costs 5,400 kg. One flat figure for every camp (the per-camp ratios differ by a few percent and would
+# only make one navy cheaper than another). A port holds 10,000 kg of metal and keeps 30 % back, so it builds at 8,400 kg:
+# with its 2,000 kg/min of production and the metal trains drawing on it, about one ship every 3-4 minutes. A port with a
+# metal factory bombed (capacity 5,000 kg) cannot reach the price and builds no ships until it is repaired.
+UNIT_METAL_COST_BY_KIND = {'ship': 5400}
+
+def unit_metal_cost(kind):
+    try:
+        c = int(UNIT_METAL_COST_BY_KIND.get(kind) or 0)
+    except (TypeError, ValueError):
+        c = 0
+    return c if c > 0 else int(UNIT_METAL_COST)
+
 UNIT_CAP_PER_CAMP  = 99                  # TUNABLE: max built-not-deployed units of a type per camp
 UNITS_PER_TICK_MAX = 1                   # TUNABLE: units of a type a camp can build in one step (v618f5: was 4 -
                                          # 4 x 3 kinds x 2000 kg = 24 t metal/min per camp, above any camp's production)
@@ -38731,15 +42098,19 @@ def _camp_build_units(room_id, terrain, camp):
                     continue
             cap = int(p['caps'].get('metal', 0))
             made = 0
+            _cost = unit_metal_cost(kind)                  # v968f10z: per kind (a ship 5,400 kg)
             with _SUPPLY_LOCK:
                 reserve = int(cap * UNITS_METAL_RESERVE)
                 for _i in range(UNITS_PER_TICK_MAX):
-                    if st['metal'] - UNIT_METAL_COST >= reserve:
-                        st['metal'] -= UNIT_METAL_COST
+                    if st['metal'] - _cost >= reserve:
+                        st['metal'] -= _cost
                         made += 1
             if made:
                 with _SUPPLY_UNITS_LOCK:
                     su[kind] = min(unit_cap(kind), su[kind] + made)
+                if kind in UNIT_METAL_COST_BY_KIND:        # rare enough to log: one line per ship built
+                    log('UNITS', f'room {room_id}: {(scene_type_for(terrain, sidx) or "scene").strip()} {sidx} (camp {camp}) built {made} {kind} unit(s) for '
+                                 f'{made * _cost} kg of metal - {su[kind]} held, {st["metal"]} kg metal left')
     return camp_units_state(room_id, camp)
 
 def _camp_build_units_legacy(room_id, terrain, camp):
@@ -39059,6 +42430,10 @@ def _supply_chain_step(rid):
             ensure_fleets(rid)                                          # v968f5b: scripted task groups (self-gating)
         except Exception:
             logx('FLEET', 'ensure_fleets failed')
+        try:
+            sea_schedule(rid)                                           # v968f10w: supply ships on need / scheduled (self-gating)
+        except Exception:
+            logx('SEA', 'sea_schedule failed')
     try:
         tc_check_win(rid)                          # v640f5
     except Exception:
@@ -40991,8 +44366,9 @@ PREFIXED_LOBBY_SUBS = {0xcb, 0xce, 0xd2, 0xd4, 0xd5, 0xd7, 0xd9, 0xdb, 0xdf, 0xd
     # re-frame (drop the 4-byte prefix, release cmd) hands them exactly what they expect.
 PREFIXED_INGAME_SUBS = {0x22, 0x1a, 0x33, 0x39, 0x46, 0x2a, 0x70,
                         0x6a, 0x69, 0x71,   # v948f5: cargo 106 / air-drop 105 / paratroop 113 (see below)
-                        0x37}               # v967f5f: carrier take-off request 55 (Alon 04:24: 'out 55'5' x14, nothing
+                        0x37,               # v967f5f: carrier take-off request 55 (Alon 04:24: 'out 55'5' x14, nothing
                                             # on the server, no echo - the prefixed form was dropped unseen)
+                        0x4b}               # v968f10r: HitToShip 75 - no pl[8] fallback anywhere, re-framed like 0x33
     # v948f5 [FLOWN-IN CARGO NEVER LANDED]: Moira 10-20 16:40:22 unloaded 917 kg x3 at Front Airfield
     # 43 - the client logged 'out 106'19' and 69 ms later 'in 106'19' + 'Unknown Type 106': the request
     # came back as an ECHO. No CARGO line on the server. The three pick-ups that session arrived
@@ -41459,6 +44835,18 @@ def handle_post_auth(s, cmd, pl):
         # v968f7g hook sat in the direct 0x43 chain and never saw Alon's 'out 21'12': no CHAT21 line)
         handle_direct_chat_21(s, stored)
         return
+    if sub == 0x41 and cmd == 0 and len(stored) <= 6 and getattr(s, 'entered_game', False):
+        # v968f11b [msg 65 = 'send me the ships']: a bare one-byte request; answered here, before the size-shaped blocks
+        handle_ships_request_65(s)
+        return
+    if sub == 0x4b and cmd == 0 and getattr(s, 'entered_game', False):
+        # v968f10r [msg 75 = HitToShip, handled HERE - before the size-shaped blocks]: a msg 75 is 1 + (5 + 9 x records)
+        # per ship bytes, so its type byte is whatever the length makes it: 3 records on one ship = 33 B -> T=0x12,
+        # 7 records = 69 B -> T=0x52 (both blocks end in a silent catch-all), 12 records -> T=0x22 and 14 -> T=0x42
+        # (both blocks ECHO what they do not know). The same length rule that ate the 7-chute air-drop (v968f9x).
+        # Handled before any of them, in every size; never echoed.
+        _handle_ship_hits_75(s, stored)
+        return
     if sub == 0x59:
         handle_timecheck_89(s, stored)                                    # v968f7h: same for the TimeCheck reply
         return
@@ -41546,9 +44934,11 @@ def handle_post_auth(s, cmd, pl):
     # type-scan double-wrap (sub=0x00, msg-id at pl[8]). Compound form is caught in
     # handle_compound. See _handle_ground_damage_31 for the wire layout + evidence.
     if sub == 0x1f and s.entered_game:
+        ordn_report(s, 31)
         _handle_ground_damage_31(s, bytes(pl[5:]))
         return
     if sub == 0x00 and len(pl) > 9 and pl[8] == 0x1f and s.entered_game:
+        ordn_report(s, 31)
         _handle_ground_damage_31(s, bytes(pl[9:]), via=' (scan)')
         return
 
@@ -42855,7 +46245,7 @@ def handle_post_auth(s, cmd, pl):
         # dispatch handler; echoing it makes FA log "NET::MESSAGE with Unknown Type N" and
         # drop the link. messages16.log: the client built TRN02, spawned, took off, then
         # died the instant the server echoed 83/84/24 back. 0x18=24, 0x53=83, 0x54=84.
-        NO_ECHO_SUBS = {0x20, 0x03, 0x45, 0x18, 0x53, 0x54, 0x4d, 0x21, 0x0e, 0x19, 0x3b, 0x47, 0x49, 0x07, 0x33, 0x71, 0x6a, 0x69, 0x37, 0x06, 0x59, 0x15}   # v968f7g: 0x15 = msg 21 direct chat, relayed to the target (handle_direct_chat_21). v968f7e: 0x06 = the client's 3-byte msg 6 (no inbound handler in FA.exe -> 'Unsupported message 6' x91 in the uploaded logs on every echo); 0x59 = msg 89 TimeCheck reply (handled)   # v967f5e: 0x37=msg55 carrier take-off request -> queue reply  # v572f5: 0x33=msg51 NetTank HIT report [victim u16][attacker u16][dmg u16] from the shooter's client to the owner station (us) - handled by _handle_tank_hit_51, never echoed. v589f5: 0x71=msg113 ParatroopRequest -> answered with msg 114. v606f5: 0x6a=msg106 CargoRequest -> answered with msg 107. v609f5: 0x69=msg105 GiveRscToScene (air-dropped cargo) -> answered with msg 107. // v442f5: 0x07=msg7 TELEMETRY added - a telemetry frame arriving on the RELIABLE channel (counter-wrapped internet forms, or the client's occasional reliable-channel state frame) fell through to the generic echo and the sender received its OWN telemetry back: the solo 'in 7'84' stream in messages62 (one every few seconds, matching the reliably-sent subset). Telemetry is relay-only (relay_telemetry, peers, re-stamped) - NEVER back to the sender ('the sender never gets its own telemetry back' is a relay invariant, v351). // v437f5: 0x3b=msg59 Ask-resources (handled -> msg-60 reply; an echo feeds the client its own request), 0x47=msg71 production QUERY (handled -> INFO reply; an ECHO is an instant CTD - the receiver asserts (Length-7)%83==0, VNet_Rcv.cpp:1496, messages55 2026-08-14), 0x49=msg73 SendRepairInfo load-state report (fire-and-forget to the server; 2009 relays it to PEERS ('Repair PlnID...' lines), never back to the sender - peer relay TODO). 0x4d=msg77 plane-preload counts (echo -> index>=0 crash); 0x21=msg33 bail/eject report (echo of its 0xFFFF object index -> ARR<NET::OBJECT*,2048>[65535] bounds-error CTD, same class as 0x03); 0x0e=msg14 Reassign (v204: client->server object-owner reassign on respawn; FA has NO inbound in-game handler at 0xcbc1c8 -> an echo logs 'Unsupported message 14' and corrupts the object list. The client's own respawn CreateObject already re-binds the object on peers, so the reassign is redundant for us -> swallow.); 0x19=msg25 ace/rank/score state report (v220: client->server, fire-and-forget; echoing it back makes the client re-ingest its own report as authoritative and re-evaluate ace/rank against garbage/stale stats at a team-change spawn -> bogus 'new Ace Status'/'new Rank' announcements - Test2 log messages46. Consume, never echo.)
+        NO_ECHO_SUBS = {0x20, 0x03, 0x45, 0x18, 0x53, 0x54, 0x4d, 0x21, 0x0e, 0x19, 0x3b, 0x47, 0x49, 0x07, 0x33, 0x71, 0x6a, 0x69, 0x37, 0x06, 0x59, 0x15, 0x4b}   # v968f10r: 0x4b = msg 75 HitToShip - booked by _handle_ship_hits_75 and handed to the clients holding the ship, never the blind echo. v968f7g: 0x15 = msg 21 direct chat, relayed to the target (handle_direct_chat_21). v968f7e: 0x06 = the client's 3-byte msg 6 (no inbound handler in FA.exe -> 'Unsupported message 6' x91 in the uploaded logs on every echo); 0x59 = msg 89 TimeCheck reply (handled)   # v967f5e: 0x37=msg55 carrier take-off request -> queue reply  # v572f5: 0x33=msg51 NetTank HIT report [victim u16][attacker u16][dmg u16] from the shooter's client to the owner station (us) - handled by _handle_tank_hit_51, never echoed. v589f5: 0x71=msg113 ParatroopRequest -> answered with msg 114. v606f5: 0x6a=msg106 CargoRequest -> answered with msg 107. v609f5: 0x69=msg105 GiveRscToScene (air-dropped cargo) -> answered with msg 107. // v442f5: 0x07=msg7 TELEMETRY added - a telemetry frame arriving on the RELIABLE channel (counter-wrapped internet forms, or the client's occasional reliable-channel state frame) fell through to the generic echo and the sender received its OWN telemetry back: the solo 'in 7'84' stream in messages62 (one every few seconds, matching the reliably-sent subset). Telemetry is relay-only (relay_telemetry, peers, re-stamped) - NEVER back to the sender ('the sender never gets its own telemetry back' is a relay invariant, v351). // v437f5: 0x3b=msg59 Ask-resources (handled -> msg-60 reply; an echo feeds the client its own request), 0x47=msg71 production QUERY (handled -> INFO reply; an ECHO is an instant CTD - the receiver asserts (Length-7)%83==0, VNet_Rcv.cpp:1496, messages55 2026-08-14), 0x49=msg73 SendRepairInfo load-state report (fire-and-forget to the server; 2009 relays it to PEERS ('Repair PlnID...' lines), never back to the sender - peer relay TODO). 0x4d=msg77 plane-preload counts (echo -> index>=0 crash); 0x21=msg33 bail/eject report (echo of its 0xFFFF object index -> ARR<NET::OBJECT*,2048>[65535] bounds-error CTD, same class as 0x03); 0x0e=msg14 Reassign (v204: client->server object-owner reassign on respawn; FA has NO inbound in-game handler at 0xcbc1c8 -> an echo logs 'Unsupported message 14' and corrupts the object list. The client's own respawn CreateObject already re-binds the object on peers, so the reassign is redundant for us -> swallow.); 0x19=msg25 ace/rank/score state report (v220: client->server, fire-and-forget; echoing it back makes the client re-ingest its own report as authoritative and re-evaluate ace/rank against garbage/stale stats at a team-change spawn -> bogus 'new Ace Status'/'new Rank' announcements - Test2 log messages46. Consume, never echo.)
         # v222: the same message can arrive with its id in the TYPE byte and sub=0x00, which the
         # sub-byte check above cannot see. msg 33 (0x21) SCORE-EVENT does exactly that
         # ('cmd=0 type=0x21 sub=0x00 -> echo' in run 104546), so it was being blind-echoed despite
@@ -42917,6 +46307,8 @@ def handle_post_auth(s, cmd, pl):
                 _handle_give_rsc_105(s, stored)         # v609f5: air-dropped cargo chutes
             elif sub == 0x37:
                 _handle_takeoff_request_55(s, stored)   # v967f5e: carrier take-off queue
+            elif sub == 0x4b:
+                _handle_ship_hits_75(s, stored)         # v968f10r: hits on a ship
             log('POST-AUTH', f'cmd=0 sub=0x{sub:02x} (notify, must not echo) -> swallow')
             return
         if TRIM_RELIABLE_ECHOES and sub in TRIM_ECHO_SUBS:

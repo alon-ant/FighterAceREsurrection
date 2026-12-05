@@ -4,7 +4,11 @@
   "sea lanes for terrain 6 (English Channel). ports: anchor = the water point where a ship waits off the port",
   "(defaults to the scene position - MOVE IT ONTO WATER); approach = waypoints leading OUT of the anchor to open sea, in order.",
   "lanes: from/to = port scene indices, points = open-sea waypoints from the end of from.approach to the end of to.approach",
-  "(a lane is used in both directions). Console: ship ports <room>, ship sail <onum> <from> <to> [mps]."
+  "(a lane is used in both directions). Console: ship ports <room>, ship sail <onum> <from> <to> [mps].",
+  "landmass_by_territory (v968f10w): territory number (the scene's ORIGINAL owner in the terrain file) -> the land it stands on. Tanks and lorries",
+  "never drive from one land to another; they go by ship. Remove the entry and the whole map is one land again (no sea transport on its own).",
+  "beaches: [{\"name\", \"xy\": [x, y], \"sea\": [x, y] (optional: where the ship stops)}] - waterline points for the arena setting \"tank lift: land on a beach\".",
+  "Console: sea landmass <room> | sea beach <room> add <mark|x y> [name] | sea beach <room> sea <n> <mark|x y> | sea beach <room> del <n>."
  ],
  "terrain": 6,
  "ports": {
@@ -70,5 +74,13 @@
   }
  },
  "lanes": [],
- "direct": true
+ "direct": true,
+ "landmass_by_territory": {
+  "0": "england",
+  "1": "england",
+  "2": "continent",
+  "3": "continent",
+  "4": "continent"
+ },
+ "beaches": []
 }

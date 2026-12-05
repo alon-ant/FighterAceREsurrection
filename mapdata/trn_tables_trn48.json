@@ -1,0 +1,6506 @@
+{
+ "terrain": 48,
+ "counts": {
+  "gst": 32,
+  "gat": 9,
+  "got": 93,
+  "gsi": 41,
+  "goi": 286
+ },
+ "gst": [
+  {
+   "i": 0,
+   "name": "Tank Factory",
+   "raw_tail": "acc5273703000000ffffffff0060ea46"
+  },
+  {
+   "i": 1,
+   "name": "FAB",
+   "raw_tail": "acc52737000000000500000000401c46"
+  },
+  {
+   "i": 2,
+   "name": "IC Template",
+   "raw_tail": "acc5273703000000ffffffff00401c46"
+  },
+  {
+   "i": 3,
+   "name": "Rail Yard ",
+   "raw_tail": "acc5273704000000ffffffff00401c46"
+  },
+  {
+   "i": 4,
+   "name": "Radar Station",
+   "raw_tail": "acc5273702000000ffffffff00401c46"
+  },
+  {
+   "i": 5,
+   "name": "Aircraft Factory",
+   "raw_tail": "acc5273703000000ffffffff00401c46"
+  },
+  {
+   "i": 6,
+   "name": "HostField",
+   "raw_tail": "69a3c34100000000000000000060ea46"
+  },
+  {
+   "i": 7,
+   "name": "AA Installation",
+   "raw_tail": "da413f4102000000ffffffff00401c46"
+  },
+  {
+   "i": 8,
+   "name": "Team Field",
+   "raw_tail": "aa58044400000000030000000060ea46"
+  },
+  {
+   "i": 9,
+   "name": "Test 1",
+   "raw_tail": "acc52737000000000000000000401c46"
+  },
+  {
+   "i": 10,
+   "name": "Grass Airfield",
+   "raw_tail": "acc52737000000000700000000401c46"
+  },
+  {
+   "i": 11,
+   "name": "Bomber Airfield ",
+   "raw_tail": "acc52737010000000800000000606a46"
+  },
+  {
+   "i": 12,
+   "name": "Bosk",
+   "raw_tail": "acc5273706000000ffffffff00007a44"
+  },
+  {
+   "i": 13,
+   "name": "Old AA battery",
+   "raw_tail": "acc5273702000000ffffffff00401c46"
+  },
+  {
+   "i": 14,
+   "name": "Bomber Airfield",
+   "raw_tail": "acc52737010000000000000000401c46"
+  },
+  {
+   "i": 15,
+   "name": "Bomber Airfield",
+   "raw_tail": "acc52737010000000000000000401c46"
+  },
+  {
+   "i": 16,
+   "name": "Figter  Airfield",
+   "raw_tail": "acc52737000000000000000000401c46"
+  },
+  {
+   "i": 17,
+   "name": "Figter  Airfield",
+   "raw_tail": "acc52737000000000000000000401c46"
+  },
+  {
+   "i": 18,
+   "name": "Figter  Airfield",
+   "raw_tail": "acc52737000000000000000000401c46"
+  },
+  {
+   "i": 19,
+   "name": "Figter  Airfield",
+   "raw_tail": "acc52737000000000000000000401c46"
+  },
+  {
+   "i": 20,
+   "name": "Figter  Airfield",
+   "raw_tail": "acc52737000000000000000000401c46"
+  },
+  {
+   "i": 21,
+   "name": "Bomber Airfield",
+   "raw_tail": "acc52737010000000000000000401c46"
+  },
+  {
+   "i": 22,
+   "name": "Bomber Airfield",
+   "raw_tail": "acc52737010000000000000000401c46"
+  },
+  {
+   "i": 23,
+   "name": "Bomber Airfield",
+   "raw_tail": "acc52737010000000000000000401c46"
+  },
+  {
+   "i": 24,
+   "name": "Bomber Airfield",
+   "raw_tail": "acc52737010000000000000000401c46"
+  },
+  {
+   "i": 25,
+   "name": "Bomber Airfield",
+   "raw_tail": "acc52737010000000000000000401c46"
+  },
+  {
+   "i": 26,
+   "name": "Airfield",
+   "raw_tail": "acc5273700000000000000000060ea46"
+  },
+  {
+   "i": 27,
+   "name": "AntiAircrafts II",
+   "raw_tail": "acc5273702000000ffffffff00401c46"
+  },
+  {
+   "i": 28,
+   "name": "AntiAircrafts",
+   "raw_tail": "acc5273702000000ffffffff00401c46"
+  },
+  {
+   "i": 29,
+   "name": "Bomber Airfield ",
+   "raw_tail": "acc5273701000000000000000060ea46"
+  },
+  {
+   "i": 30,
+   "name": "Mostiki",
+   "raw_tail": "acc5273702000000ffffffff00401c46"
+  },
+  {
+   "i": 31,
+   "name": "Front Line Airfield",
+   "raw_tail": "acc5273700000000030000000060ea46"
+  }
+ ],
+ "got": [
+  {
+   "i": 0,
+   "name": "Hangar",
+   "value": 150,
+   "life": 5000,
+   "repair": 500,
+   "radius": 0,
+   "category": 0,
+   "prod_num": 2008,
+   "prod_kind": 2,
+   "prod_index": 8,
+   "destroy_mode": 0
+  },
+  {
+   "i": 1,
+   "name": "Hangar",
+   "value": 150,
+   "life": 5000,
+   "repair": 500,
+   "radius": 0,
+   "category": 0,
+   "prod_num": 2001,
+   "prod_kind": 2,
+   "prod_index": 1,
+   "destroy_mode": 0
+  },
+  {
+   "i": 2,
+   "name": "Hardened Ammo Bunker",
+   "value": 500,
+   "life": 1000,
+   "repair": 100,
+   "radius": 0,
+   "category": 0,
+   "prod_num": 23,
+   "prod_kind": 0,
+   "prod_index": 23,
+   "destroy_mode": 0
+  },
+  {
+   "i": 3,
+   "name": "Flak battery",
+   "value": 100,
+   "life": 2400,
+   "repair": 240,
+   "radius": 0,
+   "category": 3,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 4,
+   "name": "Flak battery",
+   "value": 100,
+   "life": 2400,
+   "repair": 240,
+   "radius": 0,
+   "category": 3,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 5,
+   "name": "AA battery",
+   "value": 100,
+   "life": 600,
+   "repair": 60,
+   "radius": 0,
+   "category": 1,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 6,
+   "name": "AA battery",
+   "value": 100,
+   "life": 1200,
+   "repair": 120,
+   "radius": 0,
+   "category": 2,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 7,
+   "name": "Headquarters",
+   "value": 100,
+   "life": 2000,
+   "repair": 200,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 8,
+   "name": "Headquarters",
+   "value": 100,
+   "life": 2000,
+   "repair": 200,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 9,
+   "name": "Headquarters",
+   "value": 100,
+   "life": 2000,
+   "repair": 200,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 10,
+   "name": "Headquarters",
+   "value": 100,
+   "life": 2000,
+   "repair": 200,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 11,
+   "name": "Headquarters",
+   "value": 100,
+   "life": 2000,
+   "repair": 200,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 12,
+   "name": "Large Ammo Bunker",
+   "value": 120,
+   "life": 1000,
+   "repair": 100,
+   "radius": 0,
+   "category": 0,
+   "prod_num": 1001,
+   "prod_kind": 1,
+   "prod_index": 1,
+   "destroy_mode": 0
+  },
+  {
+   "i": 13,
+   "name": "Ammo Bunker",
+   "value": 100,
+   "life": 1000,
+   "repair": 100,
+   "radius": 0,
+   "category": 0,
+   "prod_num": 4,
+   "prod_kind": 0,
+   "prod_index": 4,
+   "destroy_mode": 0
+  },
+  {
+   "i": 14,
+   "name": "Shed",
+   "value": 10,
+   "life": 500,
+   "repair": 50,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 15,
+   "name": "Shed",
+   "value": 10,
+   "life": 500,
+   "repair": 50,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 16,
+   "name": "Tent",
+   "value": 5,
+   "life": 100,
+   "repair": 10,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 17,
+   "name": "Antenna",
+   "value": 120,
+   "life": 5000,
+   "repair": 500,
+   "radius": 50000,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 18,
+   "name": "Antenna",
+   "value": 100,
+   "life": 1000,
+   "repair": 100,
+   "radius": 20000,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 19,
+   "name": "Tree",
+   "value": 0,
+   "life": 0,
+   "repair": 0,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 20,
+   "name": "Tree",
+   "value": 0,
+   "life": 0,
+   "repair": 0,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 21,
+   "name": "Tree",
+   "value": 0,
+   "life": 0,
+   "repair": 0,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 22,
+   "name": "Ammo Factory",
+   "value": 300,
+   "life": 10000,
+   "repair": 1000,
+   "radius": 0,
+   "category": 0,
+   "prod_num": 1009,
+   "prod_kind": 1,
+   "prod_index": 9,
+   "destroy_mode": 0
+  },
+  {
+   "i": 23,
+   "name": "Tank Factory",
+   "value": 300,
+   "life": 10000,
+   "repair": 1000,
+   "radius": 0,
+   "category": 0,
+   "prod_num": 2005,
+   "prod_kind": 2,
+   "prod_index": 5,
+   "destroy_mode": 0
+  },
+  {
+   "i": 24,
+   "name": "Plane Factory",
+   "value": 300,
+   "life": 10000,
+   "repair": 1000,
+   "radius": 0,
+   "category": 0,
+   "prod_num": 2007,
+   "prod_kind": 2,
+   "prod_index": 7,
+   "destroy_mode": 0
+  },
+  {
+   "i": 25,
+   "name": "Fuel Factory",
+   "value": 450,
+   "life": 10000,
+   "repair": 1000,
+   "radius": 0,
+   "category": 0,
+   "prod_num": 1010,
+   "prod_kind": 1,
+   "prod_index": 10,
+   "destroy_mode": 1
+  },
+  {
+   "i": 26,
+   "name": "Fuel Tank",
+   "value": 40,
+   "life": 1000,
+   "repair": 100,
+   "radius": 0,
+   "category": 0,
+   "prod_num": 21,
+   "prod_kind": 0,
+   "prod_index": 21,
+   "destroy_mode": 1
+  },
+  {
+   "i": 27,
+   "name": "Fuel Tank",
+   "value": 50,
+   "life": 1000,
+   "repair": 50,
+   "radius": 0,
+   "category": 0,
+   "prod_num": 16,
+   "prod_kind": 0,
+   "prod_index": 16,
+   "destroy_mode": 1
+  },
+  {
+   "i": 28,
+   "name": "Hardened Fuel Tank",
+   "value": 120,
+   "life": 1000,
+   "repair": 100,
+   "radius": 0,
+   "category": 0,
+   "prod_num": 15,
+   "prod_kind": 0,
+   "prod_index": 15,
+   "destroy_mode": 1
+  },
+  {
+   "i": 29,
+   "name": "Metal Factory",
+   "value": 200,
+   "life": 10000,
+   "repair": 1000,
+   "radius": 0,
+   "category": 0,
+   "prod_num": 1008,
+   "prod_kind": 1,
+   "prod_index": 8,
+   "destroy_mode": 0
+  },
+  {
+   "i": 30,
+   "name": "House",
+   "value": 50,
+   "life": 500,
+   "repair": 50,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 31,
+   "name": "House",
+   "value": 50,
+   "life": 500,
+   "repair": 50,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 32,
+   "name": "House",
+   "value": 50,
+   "life": 500,
+   "repair": 50,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 33,
+   "name": "House",
+   "value": 50,
+   "life": 500,
+   "repair": 50,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 34,
+   "name": "House",
+   "value": 50,
+   "life": 500,
+   "repair": 50,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 35,
+   "name": "Church",
+   "value": 100,
+   "life": 1000,
+   "repair": 100,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 36,
+   "name": "Rail Yard",
+   "value": 150,
+   "life": 2000,
+   "repair": 200,
+   "radius": 0,
+   "category": 0,
+   "prod_num": 19,
+   "prod_kind": 0,
+   "prod_index": 19,
+   "destroy_mode": 0
+  },
+  {
+   "i": 37,
+   "name": "Airfield",
+   "value": -1,
+   "life": 0,
+   "repair": 0,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 3
+  },
+  {
+   "i": 38,
+   "name": "Bomber Airfield",
+   "value": -1,
+   "life": 0,
+   "repair": 0,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 3
+  },
+  {
+   "i": 39,
+   "name": "",
+   "value": -1,
+   "life": 0,
+   "repair": 0,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 3
+  },
+  {
+   "i": 40,
+   "name": "",
+   "value": -1,
+   "life": 0,
+   "repair": 0,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 3
+  },
+  {
+   "i": 41,
+   "name": "",
+   "value": -1,
+   "life": 0,
+   "repair": 0,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 3
+  },
+  {
+   "i": 42,
+   "name": "Rail Bridge",
+   "value": 10,
+   "life": 10,
+   "repair": 0,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 43,
+   "name": "Hangar",
+   "value": 180,
+   "life": 10000,
+   "repair": 1000,
+   "radius": 0,
+   "category": 0,
+   "prod_num": 2010,
+   "prod_kind": 2,
+   "prod_index": 10,
+   "destroy_mode": 0
+  },
+  {
+   "i": 44,
+   "name": "HeadQuarters",
+   "value": 100,
+   "life": 2000,
+   "repair": 200,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 45,
+   "name": "Workshop",
+   "value": 100,
+   "life": 1000,
+   "repair": 100,
+   "radius": 0,
+   "category": 0,
+   "prod_num": 24,
+   "prod_kind": 0,
+   "prod_index": 24,
+   "destroy_mode": 0
+  },
+  {
+   "i": 46,
+   "name": "Quarters",
+   "value": 50,
+   "life": 500,
+   "repair": 50,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 47,
+   "name": "House",
+   "value": 10,
+   "life": 500,
+   "repair": 50,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 48,
+   "name": "BrickHouse",
+   "value": 10,
+   "life": 500,
+   "repair": 50,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 49,
+   "name": "A small Sheep",
+   "value": 1,
+   "life": 5000,
+   "repair": 5000,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 50,
+   "name": "Flak battery",
+   "value": 100,
+   "life": 2400,
+   "repair": 240,
+   "radius": 0,
+   "category": 3,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 51,
+   "name": "Birchwood",
+   "value": 0,
+   "life": 50,
+   "repair": 5,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 52,
+   "name": "Grove",
+   "value": 0,
+   "life": 50,
+   "repair": 5,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 53,
+   "name": "Tree",
+   "value": 0,
+   "life": 10,
+   "repair": 3,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 2
+  },
+  {
+   "i": 54,
+   "name": "Tree",
+   "value": 0,
+   "life": 10,
+   "repair": 3,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 2
+  },
+  {
+   "i": 55,
+   "name": "Tree",
+   "value": 0,
+   "life": 10,
+   "repair": 3,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 2
+  },
+  {
+   "i": 56,
+   "name": "Tree",
+   "value": 0,
+   "life": 10,
+   "repair": 3,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 2
+  },
+  {
+   "i": 57,
+   "name": "Tree",
+   "value": 0,
+   "life": 10,
+   "repair": 3,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 2
+  },
+  {
+   "i": 58,
+   "name": "Tree",
+   "value": 0,
+   "life": 10,
+   "repair": 3,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 2
+  },
+  {
+   "i": 59,
+   "name": "Tree",
+   "value": 0,
+   "life": 10,
+   "repair": 3,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 2
+  },
+  {
+   "i": 60,
+   "name": "Tree",
+   "value": 0,
+   "life": 10,
+   "repair": 3,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 2
+  },
+  {
+   "i": 61,
+   "name": "Tree",
+   "value": 0,
+   "life": 10,
+   "repair": 3,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 2
+  },
+  {
+   "i": 62,
+   "name": "Tree",
+   "value": 0,
+   "life": 10,
+   "repair": 3,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 2
+  },
+  {
+   "i": 63,
+   "name": "Fir",
+   "value": 0,
+   "life": 13,
+   "repair": 3,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 2
+  },
+  {
+   "i": 64,
+   "name": "Fir",
+   "value": 0,
+   "life": 13,
+   "repair": 3,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 2
+  },
+  {
+   "i": 65,
+   "name": "Fir",
+   "value": 0,
+   "life": 13,
+   "repair": 3,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 2
+  },
+  {
+   "i": 66,
+   "name": "Fir",
+   "value": 0,
+   "life": 13,
+   "repair": 3,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 2
+  },
+  {
+   "i": 67,
+   "name": "Fir",
+   "value": 0,
+   "life": 13,
+   "repair": 3,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 2
+  },
+  {
+   "i": 68,
+   "name": "Fir",
+   "value": 0,
+   "life": 13,
+   "repair": 3,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 2
+  },
+  {
+   "i": 69,
+   "name": "Fir",
+   "value": 0,
+   "life": 13,
+   "repair": 3,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 2
+  },
+  {
+   "i": 70,
+   "name": "Fir",
+   "value": 0,
+   "life": 13,
+   "repair": 3,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 2
+  },
+  {
+   "i": 71,
+   "name": "Fir",
+   "value": 0,
+   "life": 13,
+   "repair": 3,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 2
+  },
+  {
+   "i": 72,
+   "name": "Fir",
+   "value": 0,
+   "life": 13,
+   "repair": 3,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 2
+  },
+  {
+   "i": 73,
+   "name": "Ammo Storage",
+   "value": 50,
+   "life": 1000,
+   "repair": 100,
+   "radius": 0,
+   "category": 0,
+   "prod_num": 27,
+   "prod_kind": 0,
+   "prod_index": 27,
+   "destroy_mode": 1
+  },
+  {
+   "i": 74,
+   "name": "Fuel Storage",
+   "value": 50,
+   "life": 1000,
+   "repair": 100,
+   "radius": 0,
+   "category": 0,
+   "prod_num": 28,
+   "prod_kind": 0,
+   "prod_index": 28,
+   "destroy_mode": 1
+  },
+  {
+   "i": 75,
+   "name": "Field Hospital",
+   "value": 50,
+   "life": 200,
+   "repair": 20,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 76,
+   "name": "Tent",
+   "value": -1,
+   "life": 200,
+   "repair": 190,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 3
+  },
+  {
+   "i": 77,
+   "name": "Tent",
+   "value": 25,
+   "life": 200,
+   "repair": 20,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 78,
+   "name": "Fuel tanks",
+   "value": 50,
+   "life": 1000,
+   "repair": 100,
+   "radius": 0,
+   "category": 0,
+   "prod_num": 25,
+   "prod_kind": 0,
+   "prod_index": 25,
+   "destroy_mode": 1
+  },
+  {
+   "i": 79,
+   "name": "Fuel tanks",
+   "value": 50,
+   "life": 1000,
+   "repair": 100,
+   "radius": 0,
+   "category": 0,
+   "prod_num": 26,
+   "prod_kind": 0,
+   "prod_index": 26,
+   "destroy_mode": 1
+  },
+  {
+   "i": 80,
+   "name": "Commander's house",
+   "value": 20,
+   "life": 500,
+   "repair": 50,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 81,
+   "name": "Little house",
+   "value": 10,
+   "life": 500,
+   "repair": 50,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 82,
+   "name": "Fir-grove",
+   "value": 0,
+   "life": 50,
+   "repair": 5,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 83,
+   "name": "RailRoadBridge",
+   "value": 300,
+   "life": 4000,
+   "repair": 400,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 5
+  },
+  {
+   "i": 84,
+   "name": "Bridge",
+   "value": 300,
+   "life": 4000,
+   "repair": 400,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 5
+  },
+  {
+   "i": 85,
+   "name": "Palm-tree",
+   "value": 0,
+   "life": 10,
+   "repair": 3,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 2
+  },
+  {
+   "i": 86,
+   "name": "Palm-tree",
+   "value": 0,
+   "life": 10,
+   "repair": 3,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 2
+  },
+  {
+   "i": 87,
+   "name": "Palm-tree",
+   "value": 0,
+   "life": 10,
+   "repair": 3,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 2
+  },
+  {
+   "i": 88,
+   "name": "Runway",
+   "value": -1,
+   "life": 0,
+   "repair": 0,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 3
+  },
+  {
+   "i": 89,
+   "name": "Host",
+   "value": -1,
+   "life": 100,
+   "repair": 10,
+   "radius": 0,
+   "category": 3,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 3
+  },
+  {
+   "i": 90,
+   "name": "Palms",
+   "value": 0,
+   "life": 50,
+   "repair": 10,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 2
+  },
+  {
+   "i": 91,
+   "name": "Headquarters",
+   "value": 25,
+   "life": 200,
+   "repair": 25,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 92,
+   "name": "Tent",
+   "value": 25,
+   "life": 200,
+   "repair": 25,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  }
+ ],
+ "gsi": [
+  {
+   "i": 0,
+   "scene_type": 7,
+   "camp": 3,
+   "flags": 3,
+   "x": -3199.31640625,
+   "y": -5508.607421875,
+   "tail": "f47fbb4400401c46",
+   "type_name": "AA Installation"
+  },
+  {
+   "i": 1,
+   "scene_type": 7,
+   "camp": 3,
+   "flags": 3,
+   "x": -3578.19140625,
+   "y": -7299.54296875,
+   "tail": "f47fbb4400401c46",
+   "type_name": "AA Installation"
+  },
+  {
+   "i": 2,
+   "scene_type": 7,
+   "camp": 3,
+   "flags": 3,
+   "x": -4612.3671875,
+   "y": -8193.11328125,
+   "tail": "f47fbb4400401c46",
+   "type_name": "AA Installation"
+  },
+  {
+   "i": 3,
+   "scene_type": 7,
+   "camp": 3,
+   "flags": 3,
+   "x": -5782.552734375,
+   "y": -7434.3984375,
+   "tail": "f47fbb4400401c46",
+   "type_name": "AA Installation"
+  },
+  {
+   "i": 4,
+   "scene_type": 7,
+   "camp": 3,
+   "flags": 3,
+   "x": -6557.76953125,
+   "y": -6386.603515625,
+   "tail": "f47fbb4400401c46",
+   "type_name": "AA Installation"
+  },
+  {
+   "i": 5,
+   "scene_type": 7,
+   "camp": 3,
+   "flags": 3,
+   "x": -5767.9140625,
+   "y": -5235.3203125,
+   "tail": "f47fbb4400401c46",
+   "type_name": "AA Installation"
+  },
+  {
+   "i": 6,
+   "scene_type": 7,
+   "camp": 3,
+   "flags": 3,
+   "x": -4863.056640625,
+   "y": -4470.201171875,
+   "tail": "f47fbb4400401c46",
+   "type_name": "AA Installation"
+  },
+  {
+   "i": 7,
+   "scene_type": 8,
+   "camp": 3,
+   "flags": 98307,
+   "x": -4801.16796875,
+   "y": -6360.541015625,
+   "tail": "ff7f77440060ea46",
+   "type_name": "Team Field"
+  },
+  {
+   "i": 8,
+   "scene_type": 8,
+   "camp": 0,
+   "flags": 98304,
+   "x": 73.671875,
+   "y": 7821.71875,
+   "tail": "028077440060ea46",
+   "type_name": "Team Field"
+  },
+  {
+   "i": 9,
+   "scene_type": 7,
+   "camp": 0,
+   "flags": 0,
+   "x": -909.470703125,
+   "y": 6394.37109375,
+   "tail": "f47fbb4400401c46",
+   "type_name": "AA Installation"
+  },
+  {
+   "i": 10,
+   "scene_type": 7,
+   "camp": 0,
+   "flags": 0,
+   "x": 1155.3359375,
+   "y": 6643.46875,
+   "tail": "f47fbb4400401c46",
+   "type_name": "AA Installation"
+  },
+  {
+   "i": 11,
+   "scene_type": 7,
+   "camp": 0,
+   "flags": 0,
+   "x": 1288.85546875,
+   "y": 7810.9609375,
+   "tail": "f47fbb4400401c46",
+   "type_name": "AA Installation"
+  },
+  {
+   "i": 12,
+   "scene_type": 7,
+   "camp": 0,
+   "flags": 0,
+   "x": 1280.140625,
+   "y": 8699.89453125,
+   "tail": "f47fbb4400401c46",
+   "type_name": "AA Installation"
+  },
+  {
+   "i": 13,
+   "scene_type": 7,
+   "camp": 0,
+   "flags": 0,
+   "x": 0.03125,
+   "y": 9337.81640625,
+   "tail": "f47fbb4400401c46",
+   "type_name": "AA Installation"
+  },
+  {
+   "i": 14,
+   "scene_type": 7,
+   "camp": 0,
+   "flags": 0,
+   "x": -1667.70703125,
+   "y": 7807.1484375,
+   "tail": "f47fbb4400401c46",
+   "type_name": "AA Installation"
+  },
+  {
+   "i": 15,
+   "scene_type": 7,
+   "camp": 0,
+   "flags": 0,
+   "x": -1156.787109375,
+   "y": 9336.83984375,
+   "tail": "f47fbb4400401c46",
+   "type_name": "AA Installation"
+  },
+  {
+   "i": 16,
+   "scene_type": 6,
+   "camp": 4,
+   "flags": 98308,
+   "x": -1.3515625,
+   "y": 0.33984375,
+   "tail": "f47fbb440060ea46",
+   "type_name": "HostField"
+  },
+  {
+   "i": 17,
+   "scene_type": 8,
+   "camp": 1,
+   "flags": 98305,
+   "x": 7351.8125,
+   "y": 2430.0859375,
+   "tail": "018077440060ea46",
+   "type_name": "Team Field"
+  },
+  {
+   "i": 18,
+   "scene_type": 7,
+   "camp": 1,
+   "flags": 1,
+   "x": 5899.34375,
+   "y": 2808.890625,
+   "tail": "f47fbb4400401c46",
+   "type_name": "AA Installation"
+  },
+  {
+   "i": 19,
+   "scene_type": 7,
+   "camp": 1,
+   "flags": 1,
+   "x": 6909.234375,
+   "y": 3715.47265625,
+   "tail": "f47fbb4400401c46",
+   "type_name": "AA Installation"
+  },
+  {
+   "i": 20,
+   "scene_type": 7,
+   "camp": 1,
+   "flags": 1,
+   "x": 8194.62109375,
+   "y": 4221.61328125,
+   "tail": "f47fbb4400401c46",
+   "type_name": "AA Installation"
+  },
+  {
+   "i": 21,
+   "scene_type": 7,
+   "camp": 1,
+   "flags": 1,
+   "x": 8705.859375,
+   "y": 3082.30078125,
+   "tail": "f47fbb4400401c46",
+   "type_name": "AA Installation"
+  },
+  {
+   "i": 22,
+   "scene_type": 7,
+   "camp": 1,
+   "flags": 1,
+   "x": 8842.671875,
+   "y": 1658.97265625,
+   "tail": "f47fbb4400401c46",
+   "type_name": "AA Installation"
+  },
+  {
+   "i": 23,
+   "scene_type": 7,
+   "camp": 1,
+   "flags": 1,
+   "x": 7947.5234375,
+   "y": 1143.25390625,
+   "tail": "f47fbb4400401c46",
+   "type_name": "AA Installation"
+  },
+  {
+   "i": 24,
+   "scene_type": 7,
+   "camp": 1,
+   "flags": 1,
+   "x": 6553.54296875,
+   "y": 967.109375,
+   "tail": "f47fbb4400401c46",
+   "type_name": "AA Installation"
+  },
+  {
+   "i": 25,
+   "scene_type": 8,
+   "camp": 2,
+   "flags": 98306,
+   "x": 4478.61328125,
+   "y": -6289.28125,
+   "tail": "018077440060ea46",
+   "type_name": "Team Field"
+  },
+  {
+   "i": 26,
+   "scene_type": 7,
+   "camp": 2,
+   "flags": 2,
+   "x": 4220.59765625,
+   "y": -4593.056640625,
+   "tail": "f47fbb4400401c46",
+   "type_name": "AA Installation"
+  },
+  {
+   "i": 27,
+   "scene_type": 7,
+   "camp": 2,
+   "flags": 2,
+   "x": 5516.59375,
+   "y": -5362.724609375,
+   "tail": "f47fbb4400401c46",
+   "type_name": "AA Installation"
+  },
+  {
+   "i": 28,
+   "scene_type": 7,
+   "camp": 2,
+   "flags": 2,
+   "x": 6275.03515625,
+   "y": -6648.73046875,
+   "tail": "f47fbb4400401c46",
+   "type_name": "AA Installation"
+  },
+  {
+   "i": 29,
+   "scene_type": 7,
+   "camp": 2,
+   "flags": 2,
+   "x": 5384.16015625,
+   "y": -7551.037109375,
+   "tail": "f47fbb4400401c46",
+   "type_name": "AA Installation"
+  },
+  {
+   "i": 30,
+   "scene_type": 7,
+   "camp": 2,
+   "flags": 2,
+   "x": 4225.6953125,
+   "y": -8097.4453125,
+   "tail": "f47fbb4400401c46",
+   "type_name": "AA Installation"
+  },
+  {
+   "i": 31,
+   "scene_type": 7,
+   "camp": 2,
+   "flags": 2,
+   "x": 3273.75390625,
+   "y": -7374.068359375,
+   "tail": "f47fbb4400401c46",
+   "type_name": "AA Installation"
+  },
+  {
+   "i": 32,
+   "scene_type": 7,
+   "camp": 2,
+   "flags": 2,
+   "x": 2812.87109375,
+   "y": -6396.7421875,
+   "tail": "f47fbb4400401c46",
+   "type_name": "AA Installation"
+  },
+  {
+   "i": 33,
+   "scene_type": 8,
+   "camp": 4,
+   "flags": 98308,
+   "x": -7588.1171875,
+   "y": 2473.921875,
+   "tail": "018077440060ea46",
+   "type_name": "Team Field"
+  },
+  {
+   "i": 34,
+   "scene_type": 7,
+   "camp": 4,
+   "flags": 4,
+   "x": -5895.9375,
+   "y": 3078.23828125,
+   "tail": "f47fbb4400401c46",
+   "type_name": "AA Installation"
+  },
+  {
+   "i": 35,
+   "scene_type": 7,
+   "camp": 4,
+   "flags": 4,
+   "x": -7172.345703125,
+   "y": 3719.6796875,
+   "tail": "f47fbb4400401c46",
+   "type_name": "AA Installation"
+  },
+  {
+   "i": 36,
+   "scene_type": 7,
+   "camp": 4,
+   "flags": 4,
+   "x": -8193.15625,
+   "y": 3984.26953125,
+   "tail": "f47fbb4400401c46",
+   "type_name": "AA Installation"
+  },
+  {
+   "i": 37,
+   "scene_type": 7,
+   "camp": 4,
+   "flags": 4,
+   "x": -8862.0625,
+   "y": 3217.96875,
+   "tail": "f47fbb4400401c46",
+   "type_name": "AA Installation"
+  },
+  {
+   "i": 38,
+   "scene_type": 7,
+   "camp": 4,
+   "flags": 4,
+   "x": -9258.048828125,
+   "y": 1628.578125,
+   "tail": "f47fbb4400401c46",
+   "type_name": "AA Installation"
+  },
+  {
+   "i": 39,
+   "scene_type": 7,
+   "camp": 4,
+   "flags": 4,
+   "x": -7936.90234375,
+   "y": 969.14453125,
+   "tail": "f47fbb4400401c46",
+   "type_name": "AA Installation"
+  },
+  {
+   "i": 40,
+   "scene_type": 7,
+   "camp": 4,
+   "flags": 4,
+   "x": -6528.322265625,
+   "y": 1162.66796875,
+   "tail": "f47fbb4400401c46",
+   "type_name": "AA Installation"
+  }
+ ],
+ "goi": [
+  {
+   "i": 0,
+   "type": 5,
+   "scene": 0,
+   "x": -3192.451171875,
+   "y": -5503.0390625,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 1,
+   "type": 5,
+   "scene": 0,
+   "x": -3205.919921875,
+   "y": -5515.103515625,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 2,
+   "type": 6,
+   "scene": 0,
+   "x": -3198.7109375,
+   "y": -5508.892578125,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 3,
+   "type": 5,
+   "scene": 0,
+   "x": -3192.767578125,
+   "y": -5514.8359375,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 4,
+   "type": 5,
+   "scene": 0,
+   "x": -3205.228515625,
+   "y": -5503.33203125,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 5,
+   "type": 5,
+   "scene": 1,
+   "x": -3571.326171875,
+   "y": -7293.97265625,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 6,
+   "type": 5,
+   "scene": 1,
+   "x": -3584.794921875,
+   "y": -7306.0390625,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 7,
+   "type": 6,
+   "scene": 1,
+   "x": -3577.5859375,
+   "y": -7299.828125,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 8,
+   "type": 5,
+   "scene": 1,
+   "x": -3571.642578125,
+   "y": -7305.76953125,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 9,
+   "type": 5,
+   "scene": 1,
+   "x": -3584.103515625,
+   "y": -7294.267578125,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 10,
+   "type": 5,
+   "scene": 2,
+   "x": -4605.501953125,
+   "y": -8187.54296875,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 11,
+   "type": 5,
+   "scene": 2,
+   "x": -4618.970703125,
+   "y": -8199.609375,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 12,
+   "type": 6,
+   "scene": 2,
+   "x": -4611.76171875,
+   "y": -8193.3984375,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 13,
+   "type": 5,
+   "scene": 2,
+   "x": -4605.818359375,
+   "y": -8199.33984375,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 14,
+   "type": 5,
+   "scene": 2,
+   "x": -4618.279296875,
+   "y": -8187.837890625,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 15,
+   "type": 5,
+   "scene": 3,
+   "x": -5775.6875,
+   "y": -7428.828125,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 16,
+   "type": 5,
+   "scene": 3,
+   "x": -5789.15625,
+   "y": -7440.89453125,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 17,
+   "type": 6,
+   "scene": 3,
+   "x": -5781.9453125,
+   "y": -7434.68359375,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 18,
+   "type": 5,
+   "scene": 3,
+   "x": -5776.00390625,
+   "y": -7440.625,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 19,
+   "type": 5,
+   "scene": 3,
+   "x": -5788.46484375,
+   "y": -7429.123046875,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 20,
+   "type": 5,
+   "scene": 4,
+   "x": -6550.904296875,
+   "y": -6381.03515625,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 21,
+   "type": 5,
+   "scene": 4,
+   "x": -6564.373046875,
+   "y": -6393.099609375,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 22,
+   "type": 6,
+   "scene": 4,
+   "x": -6557.1640625,
+   "y": -6386.888671875,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 23,
+   "type": 5,
+   "scene": 4,
+   "x": -6551.220703125,
+   "y": -6392.83203125,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 24,
+   "type": 5,
+   "scene": 4,
+   "x": -6563.681640625,
+   "y": -6381.328125,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 25,
+   "type": 5,
+   "scene": 5,
+   "x": -5761.048828125,
+   "y": -5229.75,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 26,
+   "type": 5,
+   "scene": 5,
+   "x": -5774.517578125,
+   "y": -5241.81640625,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 27,
+   "type": 6,
+   "scene": 5,
+   "x": -5767.30859375,
+   "y": -5235.60546875,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 28,
+   "type": 5,
+   "scene": 5,
+   "x": -5761.365234375,
+   "y": -5241.546875,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 29,
+   "type": 5,
+   "scene": 5,
+   "x": -5773.826171875,
+   "y": -5230.044921875,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 30,
+   "type": 5,
+   "scene": 6,
+   "x": -4856.19140625,
+   "y": -4464.6328125,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 31,
+   "type": 5,
+   "scene": 6,
+   "x": -4869.66015625,
+   "y": -4476.697265625,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 32,
+   "type": 6,
+   "scene": 6,
+   "x": -4862.44921875,
+   "y": -4470.486328125,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 33,
+   "type": 5,
+   "scene": 6,
+   "x": -4856.5078125,
+   "y": -4476.4296875,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 34,
+   "type": 5,
+   "scene": 6,
+   "x": -4868.96875,
+   "y": -4464.92578125,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 35,
+   "type": 39,
+   "scene": 7,
+   "x": -4790.05859375,
+   "y": -6345.052734375,
+   "tail": "ff7f7744feffff3ed7b35d3f0000000000000000000000000000803f"
+  },
+  {
+   "i": 36,
+   "type": 6,
+   "scene": 7,
+   "x": -4321.2265625,
+   "y": -6150.779296875,
+   "tail": "ff7f7744fcffff3ed5b35d3f0000000000000000000000000000803f"
+  },
+  {
+   "i": 37,
+   "type": 6,
+   "scene": 7,
+   "x": -4852.4375,
+   "y": -5843.822265625,
+   "tail": "ff7f7744feffff3ed7b35d3f0000000000000000000000000000803f"
+  },
+  {
+   "i": 38,
+   "type": 6,
+   "scene": 7,
+   "x": -4733.310546875,
+   "y": -6844.275390625,
+   "tail": "ff7f7744feffff3ed7b35d3f0000000000000000000000000000803f"
+  },
+  {
+   "i": 39,
+   "type": 6,
+   "scene": 7,
+   "x": -5250.970703125,
+   "y": -6546.998046875,
+   "tail": "ff7f7744feffff3ed7b35d3f0000000000000000000000000000803f"
+  },
+  {
+   "i": 40,
+   "type": 6,
+   "scene": 7,
+   "x": -4480.7109375,
+   "y": -6544.943359375,
+   "tail": "ff7f7744feffff3ed7b35d3f0000000000000000000000000000803f"
+  },
+  {
+   "i": 41,
+   "type": 6,
+   "scene": 7,
+   "x": -5106.39453125,
+   "y": -6180.513671875,
+   "tail": "ff7f7744feffff3ed7b35d3f0000000000000000000000000000803f"
+  },
+  {
+   "i": 42,
+   "type": 5,
+   "scene": 7,
+   "x": -4351.94140625,
+   "y": -6225.1796875,
+   "tail": "ff7f7744feffff3ed7b35d3f0000000000000000000000000000803f"
+  },
+  {
+   "i": 43,
+   "type": 5,
+   "scene": 7,
+   "x": -4436.34375,
+   "y": -6434.93359375,
+   "tail": "ff7f7744feffff3ed7b35d3f0000000000000000000000000000803f"
+  },
+  {
+   "i": 44,
+   "type": 5,
+   "scene": 7,
+   "x": -4552.921875,
+   "y": -6634.08984375,
+   "tail": "ff7f7744feffff3ed7b35d3f0000000000000000000000000000803f"
+  },
+  {
+   "i": 45,
+   "type": 5,
+   "scene": 7,
+   "x": -4665.61328125,
+   "y": -6768.4765625,
+   "tail": "ff7f7744feffff3ed7b35d3f0000000000000000000000000000803f"
+  },
+  {
+   "i": 46,
+   "type": 5,
+   "scene": 7,
+   "x": -5222.4453125,
+   "y": -6453.37109375,
+   "tail": "ff7f7744feffff3ed7b35d3f0000000000000000000000000000803f"
+  },
+  {
+   "i": 47,
+   "type": 5,
+   "scene": 7,
+   "x": -5146.517578125,
+   "y": -6261.0625,
+   "tail": "ff7f7744feffff3ed7b35d3f0000000000000000000000000000803f"
+  },
+  {
+   "i": 48,
+   "type": 5,
+   "scene": 7,
+   "x": -5053.109375,
+   "y": -6107.564453125,
+   "tail": "ff7f7744feffff3ed7b35d3f0000000000000000000000000000803f"
+  },
+  {
+   "i": 49,
+   "type": 5,
+   "scene": 7,
+   "x": -4909.328125,
+   "y": -5919.328125,
+   "tail": "ff7f7744feffff3ed7b35d3f0000000000000000000000000000803f"
+  },
+  {
+   "i": 50,
+   "type": 6,
+   "scene": 7,
+   "x": -4386.44921875,
+   "y": -6315.3515625,
+   "tail": "ff7f7744feffff3ed7b35d3f0000000000000000000000000000803f"
+  },
+  {
+   "i": 51,
+   "type": 6,
+   "scene": 7,
+   "x": -4614.080078125,
+   "y": -6704.08984375,
+   "tail": "ff7f7744feffff3ed7b35d3f0000000000000000000000000000803f"
+  },
+  {
+   "i": 52,
+   "type": 6,
+   "scene": 7,
+   "x": -5185.123046875,
+   "y": -6347.2734375,
+   "tail": "ff7f7744feffff3ed7b35d3f0000000000000000000000000000803f"
+  },
+  {
+   "i": 53,
+   "type": 6,
+   "scene": 7,
+   "x": -4976.517578125,
+   "y": -5997.013671875,
+   "tail": "ff7f7744feffff3ed7b35d3f0000000000000000000000000000803f"
+  },
+  {
+   "i": 54,
+   "type": 6,
+   "scene": 7,
+   "x": -5017.359375,
+   "y": -6739.31640625,
+   "tail": "ff7f7744feffff3ed7b35d3f0000000000000000000000000000803f"
+  },
+  {
+   "i": 55,
+   "type": 6,
+   "scene": 7,
+   "x": -5159.986328125,
+   "y": -6629.84375,
+   "tail": "ff7f7744feffff3ed7b35d3f0000000000000000000000000000803f"
+  },
+  {
+   "i": 56,
+   "type": 6,
+   "scene": 7,
+   "x": -4869.880859375,
+   "y": -6798.93359375,
+   "tail": "ff7f7744feffff3ed7b35d3f0000000000000000000000000000803f"
+  },
+  {
+   "i": 57,
+   "type": 39,
+   "scene": 8,
+   "x": 71.796875,
+   "y": 7802.75,
+   "tail": "02807744692122b4000080bf0000000000000000000000000000803f"
+  },
+  {
+   "i": 58,
+   "type": 6,
+   "scene": 8,
+   "x": -237.08984375,
+   "y": 7400.08984375,
+   "tail": "02807744e3d71db4feff7fbf0000000000000000000000000000803f"
+  },
+  {
+   "i": 59,
+   "type": 6,
+   "scene": 8,
+   "x": 376.43359375,
+   "y": 7399.86328125,
+   "tail": "02807744692122b4000080bf0000000000000000000000000000803f"
+  },
+  {
+   "i": 60,
+   "type": 6,
+   "scene": 8,
+   "x": -226.9609375,
+   "y": 8206.71484375,
+   "tail": "02807744692122b4000080bf0000000000000000000000000000803f"
+  },
+  {
+   "i": 61,
+   "type": 6,
+   "scene": 8,
+   "x": 369.984375,
+   "y": 8208.09765625,
+   "tail": "02807744692122b4000080bf0000000000000000000000000000803f"
+  },
+  {
+   "i": 62,
+   "type": 6,
+   "scene": 8,
+   "x": -296.052734375,
+   "y": 7821.1875,
+   "tail": "02807744692122b4000080bf0000000000000000000000000000803f"
+  },
+  {
+   "i": 63,
+   "type": 6,
+   "scene": 8,
+   "x": 428.01953125,
+   "y": 7818.42578125,
+   "tail": "02807744692122b4000080bf0000000000000000000000000000803f"
+  },
+  {
+   "i": 64,
+   "type": 5,
+   "scene": 8,
+   "x": -247.689453125,
+   "y": 7479.87890625,
+   "tail": "02807744692122b4000080bf0000000000000000000000000000803f"
+  },
+  {
+   "i": 65,
+   "type": 5,
+   "scene": 8,
+   "x": -279.470703125,
+   "y": 7703.734375,
+   "tail": "02807744692122b4000080bf0000000000000000000000000000803f"
+  },
+  {
+   "i": 66,
+   "type": 5,
+   "scene": 8,
+   "x": -278.08984375,
+   "y": 7934.49609375,
+   "tail": "02807744692122b4000080bf0000000000000000000000000000803f"
+  },
+  {
+   "i": 67,
+   "type": 5,
+   "scene": 8,
+   "x": -247.689453125,
+   "y": 8107.2265625,
+   "tail": "02807744692122b4000080bf0000000000000000000000000000803f"
+  },
+  {
+   "i": 68,
+   "type": 5,
+   "scene": 8,
+   "x": 392.09375,
+   "y": 8112.75,
+   "tail": "02807744692122b4000080bf0000000000000000000000000000803f"
+  },
+  {
+   "i": 69,
+   "type": 5,
+   "scene": 8,
+   "x": 422.4921875,
+   "y": 7908.2421875,
+   "tail": "02807744692122b4000080bf0000000000000000000000000000803f"
+  },
+  {
+   "i": 70,
+   "type": 5,
+   "scene": 8,
+   "x": 418.34765625,
+   "y": 7728.60546875,
+   "tail": "02807744692122b4000080bf0000000000000000000000000000803f"
+  },
+  {
+   "i": 71,
+   "type": 5,
+   "scene": 8,
+   "x": 387.94921875,
+   "y": 7493.6953125,
+   "tail": "02807744692122b4000080bf0000000000000000000000000000803f"
+  },
+  {
+   "i": 72,
+   "type": 6,
+   "scene": 8,
+   "x": -262.888671875,
+   "y": 7575.22265625,
+   "tail": "02807744692122b4000080bf0000000000000000000000000000803f"
+  },
+  {
+   "i": 73,
+   "type": 6,
+   "scene": 8,
+   "x": -260.125,
+   "y": 8025.6953125,
+   "tail": "02807744692122b4000080bf0000000000000000000000000000803f"
+  },
+  {
+   "i": 74,
+   "type": 6,
+   "scene": 8,
+   "x": 412.8203125,
+   "y": 8002.20703125,
+   "tail": "02807744692122b4000080bf0000000000000000000000000000803f"
+  },
+  {
+   "i": 75,
+   "type": 6,
+   "scene": 8,
+   "x": 407.29296875,
+   "y": 7594.5703125,
+   "tail": "02807744692122b4000080bf0000000000000000000000000000803f"
+  },
+  {
+   "i": 76,
+   "type": 6,
+   "scene": 8,
+   "x": 71.51171875,
+   "y": 8257.84375,
+   "tail": "02807744692122b4000080bf0000000000000000000000000000803f"
+  },
+  {
+   "i": 77,
+   "type": 6,
+   "scene": 8,
+   "x": 249.765625,
+   "y": 8234.3515625,
+   "tail": "02807744692122b4000080bf0000000000000000000000000000803f"
+  },
+  {
+   "i": 78,
+   "type": 6,
+   "scene": 8,
+   "x": -86.015625,
+   "y": 8235.734375,
+   "tail": "02807744692122b4000080bf0000000000000000000000000000803f"
+  },
+  {
+   "i": 79,
+   "type": 5,
+   "scene": 9,
+   "x": -902.60546875,
+   "y": 6399.94140625,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 80,
+   "type": 5,
+   "scene": 9,
+   "x": -916.07421875,
+   "y": 6387.875,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 81,
+   "type": 6,
+   "scene": 9,
+   "x": -908.86328125,
+   "y": 6394.0859375,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 82,
+   "type": 5,
+   "scene": 9,
+   "x": -902.921875,
+   "y": 6388.14453125,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 83,
+   "type": 5,
+   "scene": 9,
+   "x": -915.3828125,
+   "y": 6399.64453125,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 84,
+   "type": 5,
+   "scene": 10,
+   "x": 1162.19921875,
+   "y": 6649.0390625,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 85,
+   "type": 5,
+   "scene": 10,
+   "x": 1148.73046875,
+   "y": 6636.97265625,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 86,
+   "type": 6,
+   "scene": 10,
+   "x": 1155.94140625,
+   "y": 6643.18359375,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 87,
+   "type": 5,
+   "scene": 10,
+   "x": 1161.88671875,
+   "y": 6637.2421875,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 88,
+   "type": 5,
+   "scene": 10,
+   "x": 1149.42578125,
+   "y": 6648.7421875,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 89,
+   "type": 5,
+   "scene": 11,
+   "x": 1295.71875,
+   "y": 7816.53125,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 90,
+   "type": 5,
+   "scene": 11,
+   "x": 1282.25,
+   "y": 7804.46484375,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 91,
+   "type": 6,
+   "scene": 11,
+   "x": 1289.4609375,
+   "y": 7810.67578125,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 92,
+   "type": 5,
+   "scene": 11,
+   "x": 1295.40625,
+   "y": 7804.734375,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 93,
+   "type": 5,
+   "scene": 11,
+   "x": 1282.9453125,
+   "y": 7816.234375,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 94,
+   "type": 5,
+   "scene": 12,
+   "x": 1287.00390625,
+   "y": 8705.46484375,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 95,
+   "type": 5,
+   "scene": 12,
+   "x": 1273.53515625,
+   "y": 8693.3984375,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 96,
+   "type": 6,
+   "scene": 12,
+   "x": 1280.74609375,
+   "y": 8699.609375,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 97,
+   "type": 5,
+   "scene": 12,
+   "x": 1286.69140625,
+   "y": 8693.66796875,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 98,
+   "type": 5,
+   "scene": 12,
+   "x": 1274.23046875,
+   "y": 8705.171875,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 99,
+   "type": 5,
+   "scene": 13,
+   "x": 6.89453125,
+   "y": 9343.38671875,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 100,
+   "type": 5,
+   "scene": 13,
+   "x": -6.572265625,
+   "y": 9331.3203125,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 101,
+   "type": 6,
+   "scene": 13,
+   "x": 0.63671875,
+   "y": 9337.53125,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 102,
+   "type": 5,
+   "scene": 13,
+   "x": 6.58203125,
+   "y": 9331.58984375,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 103,
+   "type": 5,
+   "scene": 13,
+   "x": -5.880859375,
+   "y": 9343.09375,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 104,
+   "type": 5,
+   "scene": 14,
+   "x": -1660.841796875,
+   "y": 7812.71875,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 105,
+   "type": 5,
+   "scene": 14,
+   "x": -1674.310546875,
+   "y": 7800.65234375,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 106,
+   "type": 6,
+   "scene": 14,
+   "x": -1667.099609375,
+   "y": 7806.86328125,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 107,
+   "type": 5,
+   "scene": 14,
+   "x": -1661.158203125,
+   "y": 7800.921875,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 108,
+   "type": 5,
+   "scene": 14,
+   "x": -1673.619140625,
+   "y": 7812.421875,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 109,
+   "type": 5,
+   "scene": 15,
+   "x": -1149.921875,
+   "y": 9342.41015625,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 110,
+   "type": 5,
+   "scene": 15,
+   "x": -1163.390625,
+   "y": 9330.34375,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 111,
+   "type": 6,
+   "scene": 15,
+   "x": -1156.1796875,
+   "y": 9336.5546875,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 112,
+   "type": 5,
+   "scene": 15,
+   "x": -1150.23828125,
+   "y": 9330.61328125,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 113,
+   "type": 5,
+   "scene": 15,
+   "x": -1162.69921875,
+   "y": 9342.1171875,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 114,
+   "type": 89,
+   "scene": 16,
+   "x": -1.359375,
+   "y": -0.419921875,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 115,
+   "type": 39,
+   "scene": 17,
+   "x": 7333.34765625,
+   "y": 2425.359375,
+   "tail": "01807744b28f70bf431dafbe0000000000000000000000000000803f"
+  },
+  {
+   "i": 116,
+   "type": 6,
+   "scene": 17,
+   "x": 6849.32421875,
+   "y": 2577.8984375,
+   "tail": "01807744b08f70bf421dafbe0000000000000000000000000000803f"
+  },
+  {
+   "i": 117,
+   "type": 6,
+   "scene": 17,
+   "x": 7058.9453125,
+   "y": 2001.30078125,
+   "tail": "01807744b28f70bf431dafbe0000000000000000000000000000803f"
+  },
+  {
+   "i": 118,
+   "type": 6,
+   "scene": 17,
+   "x": 7610.76953125,
+   "y": 2844.265625,
+   "tail": "01807744b28f70bf431dafbe0000000000000000000000000000803f"
+  },
+  {
+   "i": 119,
+   "type": 6,
+   "scene": 17,
+   "x": 7816.234375,
+   "y": 2283.79296875,
+   "tail": "01807744b28f70bf431dafbe0000000000000000000000000000803f"
+  },
+  {
+   "i": 120,
+   "type": 6,
+   "scene": 17,
+   "x": 7224.859375,
+   "y": 2777.33203125,
+   "tail": "01807744b28f70bf431dafbe0000000000000000000000000000803f"
+  },
+  {
+   "i": 121,
+   "type": 6,
+   "scene": 17,
+   "x": 7469.91015625,
+   "y": 2095.98046875,
+   "tail": "01807744b28f70bf431dafbe0000000000000000000000000000803f"
+  },
+  {
+   "i": 122,
+   "type": 5,
+   "scene": 17,
+   "x": 6920.67578125,
+   "y": 2615.1484375,
+   "tail": "01807744b28f70bf431dafbe0000000000000000000000000000803f"
+  },
+  {
+   "i": 123,
+   "type": 5,
+   "scene": 17,
+   "x": 7120.16015625,
+   "y": 2721.578125,
+   "tail": "01807744b28f70bf431dafbe0000000000000000000000000000803f"
+  },
+  {
+   "i": 124,
+   "type": 5,
+   "scene": 17,
+   "x": 7337.48046875,
+   "y": 2799.20703125,
+   "tail": "01807744b28f70bf431dafbe0000000000000000000000000000803f"
+  },
+  {
+   "i": 125,
+   "type": 5,
+   "scene": 17,
+   "x": 7510.1875,
+   "y": 2829.71484375,
+   "tail": "01807744b28f70bf431dafbe0000000000000000000000000000803f"
+  },
+  {
+   "i": 126,
+   "type": 5,
+   "scene": 17,
+   "x": 7734.19921875,
+   "y": 2230.40625,
+   "tail": "01807744b28f70bf431dafbe0000000000000000000000000000803f"
+  },
+  {
+   "i": 127,
+   "type": 5,
+   "scene": 17,
+   "x": 7552.421875,
+   "y": 2131.89453125,
+   "tail": "01807744b28f70bf431dafbe0000000000000000000000000000803f"
+  },
+  {
+   "i": 128,
+   "type": 5,
+   "scene": 17,
+   "x": 7382.203125,
+   "y": 2074.3515625,
+   "tail": "01807744b28f70bf431dafbe0000000000000000000000000000803f"
+  },
+  {
+   "i": 129,
+   "type": 5,
+   "scene": 17,
+   "x": 7151.0625,
+   "y": 2022.57421875,
+   "tail": "01807744b28f70bf431dafbe0000000000000000000000000000803f"
+  },
+  {
+   "i": 130,
+   "type": 6,
+   "scene": 17,
+   "x": 7005.0703125,
+   "y": 2662.04296875,
+   "tail": "01807744b28f70bf431dafbe0000000000000000000000000000803f"
+  },
+  {
+   "i": 131,
+   "type": 6,
+   "scene": 17,
+   "x": 7429.32421875,
+   "y": 2813.515625,
+   "tail": "01807744b28f70bf431dafbe0000000000000000000000000000803f"
+  },
+  {
+   "i": 132,
+   "type": 6,
+   "scene": 17,
+   "x": 7637.41015625,
+   "y": 2173.12109375,
+   "tail": "01807744b28f70bf431dafbe0000000000000000000000000000803f"
+  },
+  {
+   "i": 133,
+   "type": 6,
+   "scene": 17,
+   "x": 7252.46875,
+   "y": 2038.89453125,
+   "tail": "01807744b28f70bf431dafbe0000000000000000000000000000803f"
+  },
+  {
+   "i": 134,
+   "type": 6,
+   "scene": 17,
+   "x": 7760.89453125,
+   "y": 2581.28125,
+   "tail": "01807744b28f70bf431dafbe0000000000000000000000000000803f"
+  },
+  {
+   "i": 135,
+   "type": 6,
+   "scene": 17,
+   "x": 7799.7890625,
+   "y": 2405.7421875,
+   "tail": "01807744b28f70bf431dafbe0000000000000000000000000000803f"
+  },
+  {
+   "i": 136,
+   "type": 6,
+   "scene": 17,
+   "x": 7686.2421875,
+   "y": 2721.74609375,
+   "tail": "01807744b28f70bf431dafbe0000000000000000000000000000803f"
+  },
+  {
+   "i": 137,
+   "type": 5,
+   "scene": 18,
+   "x": 5906.20703125,
+   "y": 2814.4609375,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 138,
+   "type": 5,
+   "scene": 18,
+   "x": 5892.73828125,
+   "y": 2802.39453125,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 139,
+   "type": 6,
+   "scene": 18,
+   "x": 5899.94921875,
+   "y": 2808.60546875,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 140,
+   "type": 5,
+   "scene": 18,
+   "x": 5905.89453125,
+   "y": 2802.6640625,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 141,
+   "type": 5,
+   "scene": 18,
+   "x": 5893.43359375,
+   "y": 2814.1640625,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 142,
+   "type": 5,
+   "scene": 19,
+   "x": 6916.09765625,
+   "y": 3721.04296875,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 143,
+   "type": 5,
+   "scene": 19,
+   "x": 6902.62890625,
+   "y": 3708.9765625,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 144,
+   "type": 6,
+   "scene": 19,
+   "x": 6909.83984375,
+   "y": 3715.1875,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 145,
+   "type": 5,
+   "scene": 19,
+   "x": 6915.78515625,
+   "y": 3709.24609375,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 146,
+   "type": 5,
+   "scene": 19,
+   "x": 6903.32421875,
+   "y": 3720.74609375,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 147,
+   "type": 5,
+   "scene": 20,
+   "x": 8201.484375,
+   "y": 4227.18359375,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 148,
+   "type": 5,
+   "scene": 20,
+   "x": 8188.015625,
+   "y": 4215.1171875,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 149,
+   "type": 6,
+   "scene": 20,
+   "x": 8195.2265625,
+   "y": 4221.328125,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 150,
+   "type": 5,
+   "scene": 20,
+   "x": 8201.171875,
+   "y": 4215.38671875,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 151,
+   "type": 5,
+   "scene": 20,
+   "x": 8188.7109375,
+   "y": 4226.88671875,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 152,
+   "type": 5,
+   "scene": 21,
+   "x": 8712.7265625,
+   "y": 3087.87109375,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 153,
+   "type": 5,
+   "scene": 21,
+   "x": 8699.2578125,
+   "y": 3075.8046875,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 154,
+   "type": 6,
+   "scene": 21,
+   "x": 8706.46484375,
+   "y": 3082.015625,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 155,
+   "type": 5,
+   "scene": 21,
+   "x": 8712.41015625,
+   "y": 3076.07421875,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 156,
+   "type": 5,
+   "scene": 21,
+   "x": 8699.94921875,
+   "y": 3087.57421875,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 157,
+   "type": 5,
+   "scene": 22,
+   "x": 8849.5390625,
+   "y": 1664.54296875,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 158,
+   "type": 5,
+   "scene": 22,
+   "x": 8836.0703125,
+   "y": 1652.4765625,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 159,
+   "type": 6,
+   "scene": 22,
+   "x": 8843.27734375,
+   "y": 1658.6875,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 160,
+   "type": 5,
+   "scene": 22,
+   "x": 8849.22265625,
+   "y": 1652.74609375,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 161,
+   "type": 5,
+   "scene": 22,
+   "x": 8836.76171875,
+   "y": 1664.24609375,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 162,
+   "type": 5,
+   "scene": 23,
+   "x": 7954.38671875,
+   "y": 1148.82421875,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 163,
+   "type": 5,
+   "scene": 23,
+   "x": 7940.91796875,
+   "y": 1136.7578125,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 164,
+   "type": 6,
+   "scene": 23,
+   "x": 7948.12890625,
+   "y": 1142.96875,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 165,
+   "type": 5,
+   "scene": 23,
+   "x": 7954.07421875,
+   "y": 1137.02734375,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 166,
+   "type": 5,
+   "scene": 23,
+   "x": 7941.61328125,
+   "y": 1148.52734375,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 167,
+   "type": 5,
+   "scene": 24,
+   "x": 6560.40625,
+   "y": 972.6796875,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 168,
+   "type": 5,
+   "scene": 24,
+   "x": 6546.9375,
+   "y": 960.61328125,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 169,
+   "type": 6,
+   "scene": 24,
+   "x": 6554.1484375,
+   "y": 966.82421875,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 170,
+   "type": 5,
+   "scene": 24,
+   "x": 6560.09375,
+   "y": 960.8828125,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 171,
+   "type": 5,
+   "scene": 24,
+   "x": 6547.6328125,
+   "y": 972.3828125,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 172,
+   "type": 39,
+   "scene": 25,
+   "x": 4467.859375,
+   "y": -6273.544921875,
+   "tail": "01807744b98d24bf7d1b443f0000000000000000000000000000803f"
+  },
+  {
+   "i": 173,
+   "type": 6,
+   "scene": 25,
+   "x": 4445.65234375,
+   "y": -5766.541015625,
+   "tail": "01807744b88d24bf7b1b443f0000000000000000000000000000803f"
+  },
+  {
+   "i": 174,
+   "type": 6,
+   "scene": 25,
+   "x": 3975.5234375,
+   "y": -6160.73046875,
+   "tail": "01807744b98d24bf7d1b443f0000000000000000000000000000803f"
+  },
+  {
+   "i": 175,
+   "type": 6,
+   "scene": 25,
+   "x": 4956.3828125,
+   "y": -6390.962890625,
+   "tail": "01807744b98d24bf7d1b443f0000000000000000000000000000803f"
+  },
+  {
+   "i": 176,
+   "type": 6,
+   "scene": 25,
+   "x": 4499.984375,
+   "y": -6775.73046875,
+   "tail": "01807744b98d24bf7d1b443f0000000000000000000000000000803f"
+  },
+  {
+   "i": 177,
+   "type": 6,
+   "scene": 25,
+   "x": 4761.49609375,
+   "y": -6051.220703125,
+   "tail": "01807744b98d24bf7d1b443f0000000000000000000000000000803f"
+  },
+  {
+   "i": 178,
+   "type": 6,
+   "scene": 25,
+   "x": 4205.046875,
+   "y": -6514.52734375,
+   "tail": "01807744b98d24bf7d1b443f0000000000000000000000000000803f"
+  },
+  {
+   "i": 179,
+   "type": 5,
+   "scene": 25,
+   "x": 4505.05859375,
+   "y": -5820.849609375,
+   "tail": "01807744b98d24bf7d1b443f0000000000000000000000000000803f"
+  },
+  {
+   "i": 180,
+   "type": 5,
+   "scene": 25,
+   "x": 4673.296875,
+   "y": -5971.90234375,
+   "tail": "01807744b98d24bf7d1b443f0000000000000000000000000000803f"
+  },
+  {
+   "i": 181,
+   "type": 5,
+   "scene": 25,
+   "x": 4820.5703125,
+   "y": -6149.56640625,
+   "tail": "01807744b98d24bf7d1b443f0000000000000000000000000000803f"
+  },
+  {
+   "i": 182,
+   "type": 5,
+   "scene": 25,
+   "x": 4908.30859375,
+   "y": -6301.423828125,
+   "tail": "01807744b98d24bf7d1b443f0000000000000000000000000000803f"
+  },
+  {
+   "i": 183,
+   "type": 5,
+   "scene": 25,
+   "x": 4421.76171875,
+   "y": -6716.90234375,
+   "tail": "01807744b98d24bf7d1b443f0000000000000000000000000000803f"
+  },
+  {
+   "i": 184,
+   "type": 5,
+   "scene": 25,
+   "x": 4267.015625,
+   "y": -6579.78125,
+   "tail": "01807744b98d24bf7d1b443f0000000000000000000000000000803f"
+  },
+  {
+   "i": 185,
+   "type": 5,
+   "scene": 25,
+   "x": 4154.72265625,
+   "y": -6439.505859375,
+   "tail": "01807744b98d24bf7d1b443f0000000000000000000000000000803f"
+  },
+  {
+   "i": 186,
+   "type": 5,
+   "scene": 25,
+   "x": 4027.015625,
+   "y": -6240.013671875,
+   "tail": "01807744b98d24bf7d1b443f0000000000000000000000000000803f"
+  },
+  {
+   "i": 187,
+   "type": 6,
+   "scene": 25,
+   "x": 4577.9921875,
+   "y": -5884.1171875,
+   "tail": "01807744b98d24bf7d1b443f0000000000000000000000000000803f"
+  },
+  {
+   "i": 188,
+   "type": 6,
+   "scene": 25,
+   "x": 4865.4296875,
+   "y": -6230.9765625,
+   "tail": "01807744b98d24bf7d1b443f0000000000000000000000000000803f"
+  },
+  {
+   "i": 189,
+   "type": 6,
+   "scene": 25,
+   "x": 4334.82421875,
+   "y": -6645.54296875,
+   "tail": "01807744b98d24bf7d1b443f0000000000000000000000000000803f"
+  },
+  {
+   "i": 190,
+   "type": 6,
+   "scene": 25,
+   "x": 4077.03515625,
+   "y": -6329.72265625,
+   "tail": "01807744b98d24bf7d1b443f0000000000000000000000000000803f"
+  },
+  {
+   "i": 191,
+   "type": 6,
+   "scene": 25,
+   "x": 4760.6015625,
+   "y": -6621.982421875,
+   "tail": "01807744b98d24bf7d1b443f0000000000000000000000000000803f"
+  },
+  {
+   "i": 192,
+   "type": 6,
+   "scene": 25,
+   "x": 4608.953125,
+   "y": -6718.56640625,
+   "tail": "01807744b98d24bf7d1b443f0000000000000000000000000000803f"
+  },
+  {
+   "i": 193,
+   "type": 6,
+   "scene": 25,
+   "x": 4867.06640625,
+   "y": -6503.7890625,
+   "tail": "01807744b98d24bf7d1b443f0000000000000000000000000000803f"
+  },
+  {
+   "i": 194,
+   "type": 5,
+   "scene": 26,
+   "x": 4227.4609375,
+   "y": -4587.48828125,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 195,
+   "type": 5,
+   "scene": 26,
+   "x": 4213.9921875,
+   "y": -4599.552734375,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 196,
+   "type": 6,
+   "scene": 26,
+   "x": 4221.203125,
+   "y": -4593.341796875,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 197,
+   "type": 5,
+   "scene": 26,
+   "x": 4227.1484375,
+   "y": -4599.28515625,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 198,
+   "type": 5,
+   "scene": 26,
+   "x": 4214.6875,
+   "y": -4587.78125,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 199,
+   "type": 5,
+   "scene": 27,
+   "x": 5523.45703125,
+   "y": -5357.15625,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 200,
+   "type": 5,
+   "scene": 27,
+   "x": 5509.98828125,
+   "y": -5369.220703125,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 201,
+   "type": 6,
+   "scene": 27,
+   "x": 5517.19921875,
+   "y": -5363.009765625,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 202,
+   "type": 5,
+   "scene": 27,
+   "x": 5523.14453125,
+   "y": -5368.953125,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 203,
+   "type": 5,
+   "scene": 27,
+   "x": 5510.68359375,
+   "y": -5357.44921875,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 204,
+   "type": 5,
+   "scene": 28,
+   "x": 6281.8984375,
+   "y": -6643.16015625,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 205,
+   "type": 5,
+   "scene": 28,
+   "x": 6268.4296875,
+   "y": -6655.2265625,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 206,
+   "type": 6,
+   "scene": 28,
+   "x": 6275.640625,
+   "y": -6649.015625,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 207,
+   "type": 5,
+   "scene": 28,
+   "x": 6281.5859375,
+   "y": -6654.95703125,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 208,
+   "type": 5,
+   "scene": 28,
+   "x": 6269.125,
+   "y": -6643.455078125,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 209,
+   "type": 5,
+   "scene": 29,
+   "x": 5391.0234375,
+   "y": -7545.46875,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 210,
+   "type": 5,
+   "scene": 29,
+   "x": 5377.5546875,
+   "y": -7557.533203125,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 211,
+   "type": 6,
+   "scene": 29,
+   "x": 5384.765625,
+   "y": -7551.322265625,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 212,
+   "type": 5,
+   "scene": 29,
+   "x": 5390.7109375,
+   "y": -7557.265625,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 213,
+   "type": 5,
+   "scene": 29,
+   "x": 5378.25,
+   "y": -7545.76171875,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 214,
+   "type": 5,
+   "scene": 30,
+   "x": 4232.55859375,
+   "y": -8091.875,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 215,
+   "type": 5,
+   "scene": 30,
+   "x": 4219.08984375,
+   "y": -8103.94140625,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 216,
+   "type": 6,
+   "scene": 30,
+   "x": 4226.30078125,
+   "y": -8097.73046875,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 217,
+   "type": 5,
+   "scene": 30,
+   "x": 4232.24609375,
+   "y": -8103.671875,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 218,
+   "type": 5,
+   "scene": 30,
+   "x": 4219.78515625,
+   "y": -8092.169921875,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 219,
+   "type": 5,
+   "scene": 31,
+   "x": 3280.6171875,
+   "y": -7368.5,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 220,
+   "type": 5,
+   "scene": 31,
+   "x": 3267.1484375,
+   "y": -7380.564453125,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 221,
+   "type": 6,
+   "scene": 31,
+   "x": 3274.359375,
+   "y": -7374.353515625,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 222,
+   "type": 5,
+   "scene": 31,
+   "x": 3280.3046875,
+   "y": -7380.296875,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 223,
+   "type": 5,
+   "scene": 31,
+   "x": 3267.84375,
+   "y": -7368.79296875,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 224,
+   "type": 5,
+   "scene": 32,
+   "x": 2819.734375,
+   "y": -6391.171875,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 225,
+   "type": 5,
+   "scene": 32,
+   "x": 2806.265625,
+   "y": -6403.23828125,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 226,
+   "type": 6,
+   "scene": 32,
+   "x": 2813.4765625,
+   "y": -6397.02734375,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 227,
+   "type": 5,
+   "scene": 32,
+   "x": 2819.421875,
+   "y": -6402.96875,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 228,
+   "type": 5,
+   "scene": 32,
+   "x": 2806.9609375,
+   "y": -6391.466796875,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 229,
+   "type": 39,
+   "scene": 33,
+   "x": -7570.93359375,
+   "y": 2465.671875,
+   "tail": "01807744b28f703f431dafbe0000000000000000000000000000803f"
+  },
+  {
+   "i": 230,
+   "type": 6,
+   "scene": 33,
+   "x": -7298.201171875,
+   "y": 2037.6953125,
+   "tail": "01807744b08f703f421dafbe0000000000000000000000000000803f"
+  },
+  {
+   "i": 231,
+   "type": 6,
+   "scene": 33,
+   "x": -7088.15234375,
+   "y": 2614.140625,
+   "tail": "01807744b28f703f431dafbe0000000000000000000000000000803f"
+  },
+  {
+   "i": 232,
+   "type": 6,
+   "scene": 33,
+   "x": -8052.71875,
+   "y": 2323.09375,
+   "tail": "01807744b28f703f431dafbe0000000000000000000000000000803f"
+  },
+  {
+   "i": 233,
+   "type": 6,
+   "scene": 33,
+   "x": -7849.849609375,
+   "y": 2884.515625,
+   "tail": "01807744b28f703f431dafbe0000000000000000000000000000803f"
+  },
+  {
+   "i": 234,
+   "type": 6,
+   "scene": 33,
+   "x": -7714.072265625,
+   "y": 2126.3125,
+   "tail": "01807744b28f703f431dafbe0000000000000000000000000000803f"
+  },
+  {
+   "i": 235,
+   "type": 6,
+   "scene": 33,
+   "x": -7463.826171875,
+   "y": 2805.7734375,
+   "tail": "01807744b28f703f431dafbe0000000000000000000000000000803f"
+  },
+  {
+   "i": 236,
+   "type": 5,
+   "scene": 33,
+   "x": -7376.8046875,
+   "y": 2055.0234375,
+   "tail": "01807744b28f703f431dafbe0000000000000000000000000000803f"
+  },
+  {
+   "i": 237,
+   "type": 5,
+   "scene": 33,
+   "x": -7598.029296875,
+   "y": 2101.72265625,
+   "tail": "01807744b28f703f431dafbe0000000000000000000000000000803f"
+  },
+  {
+   "i": 238,
+   "type": 5,
+   "scene": 33,
+   "x": -7814.40234375,
+   "y": 2181.9453125,
+   "tail": "01807744b28f703f431dafbe0000000000000000000000000000803f"
+  },
+  {
+   "i": 239,
+   "type": 5,
+   "scene": 33,
+   "x": -7966.31640625,
+   "y": 2269.58984375,
+   "tail": "01807744b28f703f431dafbe0000000000000000000000000000803f"
+  },
+  {
+   "i": 240,
+   "type": 5,
+   "scene": 33,
+   "x": -7752.69140625,
+   "y": 2872.6796875,
+   "tail": "01807744b28f703f431dafbe0000000000000000000000000000803f"
+  },
+  {
+   "i": 241,
+   "type": 5,
+   "scene": 33,
+   "x": -7550.119140625,
+   "y": 2831.30078125,
+   "tail": "01807744b28f703f431dafbe0000000000000000000000000000803f"
+  },
+  {
+   "i": 242,
+   "type": 5,
+   "scene": 33,
+   "x": -7382.734375,
+   "y": 2765.96484375,
+   "tail": "01807744b28f703f431dafbe0000000000000000000000000000803f"
+  },
+  {
+   "i": 243,
+   "type": 5,
+   "scene": 33,
+   "x": -7172.388671875,
+   "y": 2657.0546875,
+   "tail": "01807744b28f703f431dafbe0000000000000000000000000000803f"
+  },
+  {
+   "i": 244,
+   "type": 6,
+   "scene": 33,
+   "x": -7471.59765625,
+   "y": 2073.3515625,
+   "tail": "01807744b28f703f431dafbe0000000000000000000000000000803f"
+  },
+  {
+   "i": 245,
+   "type": 6,
+   "scene": 33,
+   "x": -7893.958984375,
+   "y": 2230.01953125,
+   "tail": "01807744b28f703f431dafbe0000000000000000000000000000803f"
+  },
+  {
+   "i": 246,
+   "type": 6,
+   "scene": 33,
+   "x": -7641.724609375,
+   "y": 2854.34765625,
+   "tail": "01807744b28f703f431dafbe0000000000000000000000000000803f"
+  },
+  {
+   "i": 247,
+   "type": 6,
+   "scene": 33,
+   "x": -7260.5625,
+   "y": 2709.734375,
+   "tail": "01807744b28f703f431dafbe0000000000000000000000000000803f"
+  },
+  {
+   "i": 248,
+   "type": 6,
+   "scene": 33,
+   "x": -7998.6796875,
+   "y": 2621.0546875,
+   "tail": "01807744b28f703f431dafbe0000000000000000000000000000803f"
+  },
+  {
+   "i": 249,
+   "type": 6,
+   "scene": 33,
+   "x": -7915.63671875,
+   "y": 2780.5234375,
+   "tail": "01807744b28f703f431dafbe0000000000000000000000000000803f"
+  },
+  {
+   "i": 250,
+   "type": 6,
+   "scene": 33,
+   "x": -8031.78125,
+   "y": 2465.46484375,
+   "tail": "01807744b28f703f431dafbe0000000000000000000000000000803f"
+  },
+  {
+   "i": 251,
+   "type": 5,
+   "scene": 34,
+   "x": -5889.072265625,
+   "y": 3083.80859375,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 252,
+   "type": 5,
+   "scene": 34,
+   "x": -5902.541015625,
+   "y": 3071.7421875,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 253,
+   "type": 6,
+   "scene": 34,
+   "x": -5895.33203125,
+   "y": 3077.953125,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 254,
+   "type": 5,
+   "scene": 34,
+   "x": -5889.388671875,
+   "y": 3072.01171875,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 255,
+   "type": 5,
+   "scene": 34,
+   "x": -5901.849609375,
+   "y": 3083.51171875,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 256,
+   "type": 5,
+   "scene": 35,
+   "x": -7165.48046875,
+   "y": 3725.25,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 257,
+   "type": 5,
+   "scene": 35,
+   "x": -7178.94921875,
+   "y": 3713.18359375,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 258,
+   "type": 6,
+   "scene": 35,
+   "x": -7171.73828125,
+   "y": 3719.39453125,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 259,
+   "type": 5,
+   "scene": 35,
+   "x": -7165.796875,
+   "y": 3713.453125,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 260,
+   "type": 5,
+   "scene": 35,
+   "x": -7178.2578125,
+   "y": 3724.953125,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 261,
+   "type": 5,
+   "scene": 36,
+   "x": -8186.291015625,
+   "y": 3989.83984375,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 262,
+   "type": 5,
+   "scene": 36,
+   "x": -8199.759765625,
+   "y": 3977.7734375,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 263,
+   "type": 6,
+   "scene": 36,
+   "x": -8192.55078125,
+   "y": 3983.984375,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 264,
+   "type": 5,
+   "scene": 36,
+   "x": -8186.607421875,
+   "y": 3978.04296875,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 265,
+   "type": 5,
+   "scene": 36,
+   "x": -8199.06640625,
+   "y": 3989.54296875,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 266,
+   "type": 5,
+   "scene": 37,
+   "x": -8855.197265625,
+   "y": 3223.5390625,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 267,
+   "type": 5,
+   "scene": 37,
+   "x": -8868.666015625,
+   "y": 3211.47265625,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 268,
+   "type": 6,
+   "scene": 37,
+   "x": -8861.45703125,
+   "y": 3217.68359375,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 269,
+   "type": 5,
+   "scene": 37,
+   "x": -8855.51171875,
+   "y": 3211.7421875,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 270,
+   "type": 5,
+   "scene": 37,
+   "x": -8867.97265625,
+   "y": 3223.2421875,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 271,
+   "type": 5,
+   "scene": 38,
+   "x": -9251.18359375,
+   "y": 1634.1484375,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 272,
+   "type": 5,
+   "scene": 38,
+   "x": -9264.65234375,
+   "y": 1622.08203125,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 273,
+   "type": 6,
+   "scene": 38,
+   "x": -9257.44140625,
+   "y": 1628.29296875,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 274,
+   "type": 5,
+   "scene": 38,
+   "x": -9251.5,
+   "y": 1622.3515625,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 275,
+   "type": 5,
+   "scene": 38,
+   "x": -9263.9609375,
+   "y": 1633.8515625,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 276,
+   "type": 5,
+   "scene": 39,
+   "x": -7930.037109375,
+   "y": 974.71484375,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 277,
+   "type": 5,
+   "scene": 39,
+   "x": -7943.505859375,
+   "y": 962.6484375,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 278,
+   "type": 6,
+   "scene": 39,
+   "x": -7936.296875,
+   "y": 968.859375,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 279,
+   "type": 5,
+   "scene": 39,
+   "x": -7930.353515625,
+   "y": 962.91796875,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 280,
+   "type": 5,
+   "scene": 39,
+   "x": -7942.814453125,
+   "y": 974.41796875,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 281,
+   "type": 5,
+   "scene": 40,
+   "x": -6521.45703125,
+   "y": 1168.23828125,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 282,
+   "type": 5,
+   "scene": 40,
+   "x": -6534.92578125,
+   "y": 1156.171875,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 283,
+   "type": 6,
+   "scene": 40,
+   "x": -6527.71484375,
+   "y": 1162.3828125,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 284,
+   "type": 5,
+   "scene": 40,
+   "x": -6521.7734375,
+   "y": 1156.44140625,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 285,
+   "type": 5,
+   "scene": 40,
+   "x": -6534.234375,
+   "y": 1167.94140625,
+   "tail": "f47fbb44000000000000803f0000000000000000000000000000803f"
+  }
+ ],
+ "obj_to_scene": {
+  "0": 0,
+  "1": 0,
+  "2": 0,
+  "3": 0,
+  "4": 0,
+  "5": 1,
+  "6": 1,
+  "7": 1,
+  "8": 1,
+  "9": 1,
+  "10": 2,
+  "11": 2,
+  "12": 2,
+  "13": 2,
+  "14": 2,
+  "15": 3,
+  "16": 3,
+  "17": 3,
+  "18": 3,
+  "19": 3,
+  "20": 4,
+  "21": 4,
+  "22": 4,
+  "23": 4,
+  "24": 4,
+  "25": 5,
+  "26": 5,
+  "27": 5,
+  "28": 5,
+  "29": 5,
+  "30": 6,
+  "31": 6,
+  "32": 6,
+  "33": 6,
+  "34": 6,
+  "35": 7,
+  "36": 7,
+  "37": 7,
+  "38": 7,
+  "39": 7,
+  "40": 7,
+  "41": 7,
+  "42": 7,
+  "43": 7,
+  "44": 7,
+  "45": 7,
+  "46": 7,
+  "47": 7,
+  "48": 7,
+  "49": 7,
+  "50": 7,
+  "51": 7,
+  "52": 7,
+  "53": 7,
+  "54": 7,
+  "55": 7,
+  "56": 7,
+  "57": 8,
+  "58": 8,
+  "59": 8,
+  "60": 8,
+  "61": 8,
+  "62": 8,
+  "63": 8,
+  "64": 8,
+  "65": 8,
+  "66": 8,
+  "67": 8,
+  "68": 8,
+  "69": 8,
+  "70": 8,
+  "71": 8,
+  "72": 8,
+  "73": 8,
+  "74": 8,
+  "75": 8,
+  "76": 8,
+  "77": 8,
+  "78": 8,
+  "79": 9,
+  "80": 9,
+  "81": 9,
+  "82": 9,
+  "83": 9,
+  "84": 10,
+  "85": 10,
+  "86": 10,
+  "87": 10,
+  "88": 10,
+  "89": 11,
+  "90": 11,
+  "91": 11,
+  "92": 11,
+  "93": 11,
+  "94": 12,
+  "95": 12,
+  "96": 12,
+  "97": 12,
+  "98": 12,
+  "99": 13,
+  "100": 13,
+  "101": 13,
+  "102": 13,
+  "103": 13,
+  "104": 14,
+  "105": 14,
+  "106": 14,
+  "107": 14,
+  "108": 14,
+  "109": 15,
+  "110": 15,
+  "111": 15,
+  "112": 15,
+  "113": 15,
+  "114": 16,
+  "115": 17,
+  "116": 17,
+  "117": 17,
+  "118": 17,
+  "119": 17,
+  "120": 17,
+  "121": 17,
+  "122": 17,
+  "123": 17,
+  "124": 17,
+  "125": 17,
+  "126": 17,
+  "127": 17,
+  "128": 17,
+  "129": 17,
+  "130": 17,
+  "131": 17,
+  "132": 17,
+  "133": 17,
+  "134": 17,
+  "135": 17,
+  "136": 17,
+  "137": 18,
+  "138": 18,
+  "139": 18,
+  "140": 18,
+  "141": 18,
+  "142": 19,
+  "143": 19,
+  "144": 19,
+  "145": 19,
+  "146": 19,
+  "147": 20,
+  "148": 20,
+  "149": 20,
+  "150": 20,
+  "151": 20,
+  "152": 21,
+  "153": 21,
+  "154": 21,
+  "155": 21,
+  "156": 21,
+  "157": 22,
+  "158": 22,
+  "159": 22,
+  "160": 22,
+  "161": 22,
+  "162": 23,
+  "163": 23,
+  "164": 23,
+  "165": 23,
+  "166": 23,
+  "167": 24,
+  "168": 24,
+  "169": 24,
+  "170": 24,
+  "171": 24,
+  "172": 25,
+  "173": 25,
+  "174": 25,
+  "175": 25,
+  "176": 25,
+  "177": 25,
+  "178": 25,
+  "179": 25,
+  "180": 25,
+  "181": 25,
+  "182": 25,
+  "183": 25,
+  "184": 25,
+  "185": 25,
+  "186": 25,
+  "187": 25,
+  "188": 25,
+  "189": 25,
+  "190": 25,
+  "191": 25,
+  "192": 25,
+  "193": 25,
+  "194": 26,
+  "195": 26,
+  "196": 26,
+  "197": 26,
+  "198": 26,
+  "199": 27,
+  "200": 27,
+  "201": 27,
+  "202": 27,
+  "203": 27,
+  "204": 28,
+  "205": 28,
+  "206": 28,
+  "207": 28,
+  "208": 28,
+  "209": 29,
+  "210": 29,
+  "211": 29,
+  "212": 29,
+  "213": 29,
+  "214": 30,
+  "215": 30,
+  "216": 30,
+  "217": 30,
+  "218": 30,
+  "219": 31,
+  "220": 31,
+  "221": 31,
+  "222": 31,
+  "223": 31,
+  "224": 32,
+  "225": 32,
+  "226": 32,
+  "227": 32,
+  "228": 32,
+  "229": 33,
+  "230": 33,
+  "231": 33,
+  "232": 33,
+  "233": 33,
+  "234": 33,
+  "235": 33,
+  "236": 33,
+  "237": 33,
+  "238": 33,
+  "239": 33,
+  "240": 33,
+  "241": 33,
+  "242": 33,
+  "243": 33,
+  "244": 33,
+  "245": 33,
+  "246": 33,
+  "247": 33,
+  "248": 33,
+  "249": 33,
+  "250": 33,
+  "251": 34,
+  "252": 34,
+  "253": 34,
+  "254": 34,
+  "255": 34,
+  "256": 35,
+  "257": 35,
+  "258": 35,
+  "259": 35,
+  "260": 35,
+  "261": 36,
+  "262": 36,
+  "263": 36,
+  "264": 36,
+  "265": 36,
+  "266": 37,
+  "267": 37,
+  "268": 37,
+  "269": 37,
+  "270": 37,
+  "271": 38,
+  "272": 38,
+  "273": 38,
+  "274": 38,
+  "275": 38,
+  "276": 39,
+  "277": 39,
+  "278": 39,
+  "279": 39,
+  "280": 39,
+  "281": 40,
+  "282": 40,
+  "283": 40,
+  "284": 40,
+  "285": 40
+ },
+ "scene_objects": {
+  "0": [
+   {
+    "obj": 0,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 1,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 2,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 3,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 4,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   }
+  ],
+  "1": [
+   {
+    "obj": 5,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 6,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 7,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 8,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 9,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   }
+  ],
+  "2": [
+   {
+    "obj": 10,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 11,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 12,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 13,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 14,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   }
+  ],
+  "3": [
+   {
+    "obj": 15,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 16,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 17,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 18,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 19,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   }
+  ],
+  "4": [
+   {
+    "obj": 20,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 21,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 22,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 23,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 24,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   }
+  ],
+  "5": [
+   {
+    "obj": 25,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 26,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 27,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 28,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 29,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   }
+  ],
+  "6": [
+   {
+    "obj": 30,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 31,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 32,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 33,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 34,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   }
+  ],
+  "7": [
+   {
+    "obj": 36,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 37,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 38,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 39,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 40,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 41,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 42,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 43,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 44,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 45,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 46,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 47,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 48,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 49,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 50,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 51,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 52,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 53,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 54,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 55,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 56,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   }
+  ],
+  "8": [
+   {
+    "obj": 58,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 59,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 60,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 61,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 62,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 63,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 64,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 65,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 66,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 67,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 68,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 69,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 70,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 71,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 72,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 73,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 74,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 75,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 76,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 77,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 78,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   }
+  ],
+  "9": [
+   {
+    "obj": 79,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 80,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 81,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 82,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 83,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   }
+  ],
+  "10": [
+   {
+    "obj": 84,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 85,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 86,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 87,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 88,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   }
+  ],
+  "11": [
+   {
+    "obj": 89,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 90,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 91,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 92,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 93,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   }
+  ],
+  "12": [
+   {
+    "obj": 94,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 95,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 96,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 97,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 98,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   }
+  ],
+  "13": [
+   {
+    "obj": 99,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 100,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 101,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 102,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 103,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   }
+  ],
+  "14": [
+   {
+    "obj": 104,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 105,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 106,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 107,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 108,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   }
+  ],
+  "15": [
+   {
+    "obj": 109,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 110,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 111,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 112,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 113,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   }
+  ],
+  "17": [
+   {
+    "obj": 116,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 117,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 118,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 119,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 120,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 121,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 122,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 123,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 124,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 125,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 126,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 127,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 128,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 129,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 130,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 131,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 132,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 133,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 134,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 135,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 136,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   }
+  ],
+  "18": [
+   {
+    "obj": 137,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 138,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 139,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 140,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 141,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   }
+  ],
+  "19": [
+   {
+    "obj": 142,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 143,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 144,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 145,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 146,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   }
+  ],
+  "20": [
+   {
+    "obj": 147,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 148,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 149,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 150,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 151,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   }
+  ],
+  "21": [
+   {
+    "obj": 152,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 153,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 154,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 155,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 156,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   }
+  ],
+  "22": [
+   {
+    "obj": 157,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 158,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 159,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 160,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 161,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   }
+  ],
+  "23": [
+   {
+    "obj": 162,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 163,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 164,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 165,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 166,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   }
+  ],
+  "24": [
+   {
+    "obj": 167,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 168,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 169,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 170,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 171,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   }
+  ],
+  "25": [
+   {
+    "obj": 173,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 174,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 175,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 176,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 177,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 178,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 179,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 180,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 181,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 182,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 183,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 184,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 185,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 186,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 187,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 188,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 189,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 190,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 191,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 192,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 193,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   }
+  ],
+  "26": [
+   {
+    "obj": 194,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 195,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 196,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 197,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 198,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   }
+  ],
+  "27": [
+   {
+    "obj": 199,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 200,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 201,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 202,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 203,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   }
+  ],
+  "28": [
+   {
+    "obj": 204,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 205,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 206,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 207,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 208,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   }
+  ],
+  "29": [
+   {
+    "obj": 209,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 210,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 211,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 212,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 213,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   }
+  ],
+  "30": [
+   {
+    "obj": 214,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 215,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 216,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 217,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 218,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   }
+  ],
+  "31": [
+   {
+    "obj": 219,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 220,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 221,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 222,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 223,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   }
+  ],
+  "32": [
+   {
+    "obj": 224,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 225,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 226,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 227,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 228,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   }
+  ],
+  "33": [
+   {
+    "obj": 230,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 231,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 232,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 233,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 234,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 235,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 236,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 237,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 238,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 239,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 240,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 241,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 242,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 243,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 244,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 245,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 246,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 247,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 248,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 249,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 250,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   }
+  ],
+  "34": [
+   {
+    "obj": 251,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 252,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 253,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 254,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 255,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   }
+  ],
+  "35": [
+   {
+    "obj": 256,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 257,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 258,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 259,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 260,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   }
+  ],
+  "36": [
+   {
+    "obj": 261,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 262,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 263,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 264,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 265,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   }
+  ],
+  "37": [
+   {
+    "obj": 266,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 267,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 268,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 269,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 270,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   }
+  ],
+  "38": [
+   {
+    "obj": 271,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 272,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 273,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 274,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 275,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   }
+  ],
+  "39": [
+   {
+    "obj": 276,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 277,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 278,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 279,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 280,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   }
+  ],
+  "40": [
+   {
+    "obj": 281,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 282,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 283,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 284,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 285,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   }
+  ]
+ },
+ "scene_info": {
+  "0": {
+   "camp": 3,
+   "type": 7,
+   "name": "AA Installation",
+   "x": -3199.31640625,
+   "y": -5508.607421875,
+   "total_value": 500,
+   "n_destructible": 5
+  },
+  "1": {
+   "camp": 3,
+   "type": 7,
+   "name": "AA Installation",
+   "x": -3578.19140625,
+   "y": -7299.54296875,
+   "total_value": 500,
+   "n_destructible": 5
+  },
+  "2": {
+   "camp": 3,
+   "type": 7,
+   "name": "AA Installation",
+   "x": -4612.3671875,
+   "y": -8193.11328125,
+   "total_value": 500,
+   "n_destructible": 5
+  },
+  "3": {
+   "camp": 3,
+   "type": 7,
+   "name": "AA Installation",
+   "x": -5782.552734375,
+   "y": -7434.3984375,
+   "total_value": 500,
+   "n_destructible": 5
+  },
+  "4": {
+   "camp": 3,
+   "type": 7,
+   "name": "AA Installation",
+   "x": -6557.76953125,
+   "y": -6386.603515625,
+   "total_value": 500,
+   "n_destructible": 5
+  },
+  "5": {
+   "camp": 3,
+   "type": 7,
+   "name": "AA Installation",
+   "x": -5767.9140625,
+   "y": -5235.3203125,
+   "total_value": 500,
+   "n_destructible": 5
+  },
+  "6": {
+   "camp": 3,
+   "type": 7,
+   "name": "AA Installation",
+   "x": -4863.056640625,
+   "y": -4470.201171875,
+   "total_value": 500,
+   "n_destructible": 5
+  },
+  "7": {
+   "camp": 3,
+   "type": 8,
+   "name": "Team Field",
+   "x": -4801.16796875,
+   "y": -6360.541015625,
+   "total_value": 2100,
+   "n_destructible": 21
+  },
+  "8": {
+   "camp": 0,
+   "type": 8,
+   "name": "Team Field",
+   "x": 73.671875,
+   "y": 7821.71875,
+   "total_value": 2100,
+   "n_destructible": 21
+  },
+  "9": {
+   "camp": 0,
+   "type": 7,
+   "name": "AA Installation",
+   "x": -909.470703125,
+   "y": 6394.37109375,
+   "total_value": 500,
+   "n_destructible": 5
+  },
+  "10": {
+   "camp": 0,
+   "type": 7,
+   "name": "AA Installation",
+   "x": 1155.3359375,
+   "y": 6643.46875,
+   "total_value": 500,
+   "n_destructible": 5
+  },
+  "11": {
+   "camp": 0,
+   "type": 7,
+   "name": "AA Installation",
+   "x": 1288.85546875,
+   "y": 7810.9609375,
+   "total_value": 500,
+   "n_destructible": 5
+  },
+  "12": {
+   "camp": 0,
+   "type": 7,
+   "name": "AA Installation",
+   "x": 1280.140625,
+   "y": 8699.89453125,
+   "total_value": 500,
+   "n_destructible": 5
+  },
+  "13": {
+   "camp": 0,
+   "type": 7,
+   "name": "AA Installation",
+   "x": 0.03125,
+   "y": 9337.81640625,
+   "total_value": 500,
+   "n_destructible": 5
+  },
+  "14": {
+   "camp": 0,
+   "type": 7,
+   "name": "AA Installation",
+   "x": -1667.70703125,
+   "y": 7807.1484375,
+   "total_value": 500,
+   "n_destructible": 5
+  },
+  "15": {
+   "camp": 0,
+   "type": 7,
+   "name": "AA Installation",
+   "x": -1156.787109375,
+   "y": 9336.83984375,
+   "total_value": 500,
+   "n_destructible": 5
+  },
+  "16": {
+   "camp": 4,
+   "type": 6,
+   "name": "HostField",
+   "x": -1.3515625,
+   "y": 0.33984375,
+   "total_value": 0,
+   "n_destructible": 0
+  },
+  "17": {
+   "camp": 1,
+   "type": 8,
+   "name": "Team Field",
+   "x": 7351.8125,
+   "y": 2430.0859375,
+   "total_value": 2100,
+   "n_destructible": 21
+  },
+  "18": {
+   "camp": 1,
+   "type": 7,
+   "name": "AA Installation",
+   "x": 5899.34375,
+   "y": 2808.890625,
+   "total_value": 500,
+   "n_destructible": 5
+  },
+  "19": {
+   "camp": 1,
+   "type": 7,
+   "name": "AA Installation",
+   "x": 6909.234375,
+   "y": 3715.47265625,
+   "total_value": 500,
+   "n_destructible": 5
+  },
+  "20": {
+   "camp": 1,
+   "type": 7,
+   "name": "AA Installation",
+   "x": 8194.62109375,
+   "y": 4221.61328125,
+   "total_value": 500,
+   "n_destructible": 5
+  },
+  "21": {
+   "camp": 1,
+   "type": 7,
+   "name": "AA Installation",
+   "x": 8705.859375,
+   "y": 3082.30078125,
+   "total_value": 500,
+   "n_destructible": 5
+  },
+  "22": {
+   "camp": 1,
+   "type": 7,
+   "name": "AA Installation",
+   "x": 8842.671875,
+   "y": 1658.97265625,
+   "total_value": 500,
+   "n_destructible": 5
+  },
+  "23": {
+   "camp": 1,
+   "type": 7,
+   "name": "AA Installation",
+   "x": 7947.5234375,
+   "y": 1143.25390625,
+   "total_value": 500,
+   "n_destructible": 5
+  },
+  "24": {
+   "camp": 1,
+   "type": 7,
+   "name": "AA Installation",
+   "x": 6553.54296875,
+   "y": 967.109375,
+   "total_value": 500,
+   "n_destructible": 5
+  },
+  "25": {
+   "camp": 2,
+   "type": 8,
+   "name": "Team Field",
+   "x": 4478.61328125,
+   "y": -6289.28125,
+   "total_value": 2100,
+   "n_destructible": 21
+  },
+  "26": {
+   "camp": 2,
+   "type": 7,
+   "name": "AA Installation",
+   "x": 4220.59765625,
+   "y": -4593.056640625,
+   "total_value": 500,
+   "n_destructible": 5
+  },
+  "27": {
+   "camp": 2,
+   "type": 7,
+   "name": "AA Installation",
+   "x": 5516.59375,
+   "y": -5362.724609375,
+   "total_value": 500,
+   "n_destructible": 5
+  },
+  "28": {
+   "camp": 2,
+   "type": 7,
+   "name": "AA Installation",
+   "x": 6275.03515625,
+   "y": -6648.73046875,
+   "total_value": 500,
+   "n_destructible": 5
+  },
+  "29": {
+   "camp": 2,
+   "type": 7,
+   "name": "AA Installation",
+   "x": 5384.16015625,
+   "y": -7551.037109375,
+   "total_value": 500,
+   "n_destructible": 5
+  },
+  "30": {
+   "camp": 2,
+   "type": 7,
+   "name": "AA Installation",
+   "x": 4225.6953125,
+   "y": -8097.4453125,
+   "total_value": 500,
+   "n_destructible": 5
+  },
+  "31": {
+   "camp": 2,
+   "type": 7,
+   "name": "AA Installation",
+   "x": 3273.75390625,
+   "y": -7374.068359375,
+   "total_value": 500,
+   "n_destructible": 5
+  },
+  "32": {
+   "camp": 2,
+   "type": 7,
+   "name": "AA Installation",
+   "x": 2812.87109375,
+   "y": -6396.7421875,
+   "total_value": 500,
+   "n_destructible": 5
+  },
+  "33": {
+   "camp": 4,
+   "type": 8,
+   "name": "Team Field",
+   "x": -7588.1171875,
+   "y": 2473.921875,
+   "total_value": 2100,
+   "n_destructible": 21
+  },
+  "34": {
+   "camp": 4,
+   "type": 7,
+   "name": "AA Installation",
+   "x": -5895.9375,
+   "y": 3078.23828125,
+   "total_value": 500,
+   "n_destructible": 5
+  },
+  "35": {
+   "camp": 4,
+   "type": 7,
+   "name": "AA Installation",
+   "x": -7172.345703125,
+   "y": 3719.6796875,
+   "total_value": 500,
+   "n_destructible": 5
+  },
+  "36": {
+   "camp": 4,
+   "type": 7,
+   "name": "AA Installation",
+   "x": -8193.15625,
+   "y": 3984.26953125,
+   "total_value": 500,
+   "n_destructible": 5
+  },
+  "37": {
+   "camp": 4,
+   "type": 7,
+   "name": "AA Installation",
+   "x": -8862.0625,
+   "y": 3217.96875,
+   "total_value": 500,
+   "n_destructible": 5
+  },
+  "38": {
+   "camp": 4,
+   "type": 7,
+   "name": "AA Installation",
+   "x": -9258.048828125,
+   "y": 1628.578125,
+   "total_value": 500,
+   "n_destructible": 5
+  },
+  "39": {
+   "camp": 4,
+   "type": 7,
+   "name": "AA Installation",
+   "x": -7936.90234375,
+   "y": 969.14453125,
+   "total_value": 500,
+   "n_destructible": 5
+  },
+  "40": {
+   "camp": 4,
+   "type": 7,
+   "name": "AA Installation",
+   "x": -6528.322265625,
+   "y": 1162.66796875,
+   "total_value": 500,
+   "n_destructible": 5
+  }
+ }
+}

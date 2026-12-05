@@ -17070,3 +17070,1106 @@ v968f10q  HOST WITHOUT A ROSTER PLAYER (FLASH MESSAGE)   (2026-11-30 06:38 local
     at that moment; consistent with the game window going to the background). Client-side either way.
   - also seen in today's client log: 'Translation=0->4,1->3,2->0,3->1,4->2' in the GAME_DEF printout = the rotated
     territory table of v968f10k as the client read it (room 49, rotated 3x) - the client does print the table.
+
+v968f10r  SHIPS CAN BE SUNK   (2026-11-30, Alon: "back to boats, open list of tasks regarding them" -> "agreed. 1 then 2";
+          item 1 of the list: "Ships cannot be sunk. Hits on a ship are only logged.")
+  NOT DEPLOYED, NOT BANKED. server.py only (web_server.py unchanged). Backups _scratch/server.py.bak_v968f10q,
+  MODERATION.md.bak_v968f10q, EVENTS.md.bak_v968f10q, change.log.bak_v968f10q. Patches _scratch/patch_10r.py, patch_10r2.py.
+  WHAT WAS WRONG
+  - The server waited for ship hits on msg 51 (the tank / lorry report). A client never sends one for a ship
+    (FA.exe FUN_00655870 is literally 'Wrong way to process Hit To Ship'); no SHIPHIT line exists in any of 763 logs.
+  - A ship hit is msg 75 / 0x4b 'HitToShip'. The server had no handler: the generic echo returned it to the shooter alone.
+  HOW THE GAME DOES IT (FA.exe, read from the disassembly; data from Data00.all)
+  - shooter: ship hit FUN_00655880 -> FUN_004fd0e0 (buffer 0xbfff48, flushed once a second by FUN_004fc880):
+    [0x4b] + groups [victim s16][hunter s16][n u8] + n x [kind u8][power u16][x s16][y s16][z s16] (hit point in the ship's
+    axes). power = weapon power x ship factor - class armour (.spd: 65 battleship / cruiser, 50 others). Net ships take no
+    damage on the shooter's own client - it waits for the hit to come back from the host.
+  - every client: handler FUN_004f3ef0 -> FUN_00656020 (group skipped when the ship or the hunter plane is not held):
+    power <= 100 nothing; ShipDamage: 4 boxes by the signs of x, y (FUN_00590310: (x>0) + 2*(y>=0)); Box::AddDamage
+    FUN_0058f900: damage = power - armour; crit % of hits x random factor; state = number of the steps 10/25/50/75/100 %
+    of max reached; RepairStep every 60 000 ms (FUN_005901d0 -> FUN_0058dae0). State 5 = 'Ship is damaged' (FUN_0058ffe0):
+    ship stops, Kill event 90 000 ms later = Ship::Kill FUN_0064c920 (sinking sequence).
+  - host only: at 'damaged' the kill is written by the exit writer FUN_0045d930(.., MEC 5, EEC 9) = msg 33
+    [0x21][1][ship][0x59][hunter tail 9 B] (+ hit shares >= GAME_DEF ShipDamagePercent, default 10; the receiving handler
+    FUN_004f9ae0 / unpacker FUN_004f8d10 reads the 12-byte entry only).
+  - NetShip update flags byte (+0xf): bit 0 <- ship+0x19c (not identified), bit 1 <- +0x330 damaged, bit 2 <- +0x334
+    killed (Pack 0x6566c8..0x6566ff; Unpack tail 0x656bdd: bit 1 once -> stop, bit 2 once -> Ship::Kill).
+  - carrier: msg 78 / 0x4e [0x4e][airfield u8][ship u16][available u8] when availability changes (Ship.cpp 0x64b7e4;
+    available = deck level and ShipDamage+0x10c clear, +0x10c is set at box state 4 and 5); client ChangeCarrierCB
+    FUN_004f51d0.
+  - per-class hull numbers, AIUNITS\<class>.sdd (11 dwords: crit %, factor min, factor max, max, armour, repair, 5 steps):
+      battle 2 % x1-2, 130000, 600, 500 | carrier 5 % x1-2, 90000, 500, 500 | cruiser 2 % x1-2, 60000, 400, 300
+      cargo 10 % x1-3, 30000, 300, 200  | uboat 10 % x1-3, 20000, 300, 200          steps 10/25/50/75/100 for all.
+    Kill values in the .spd: battle 5000, carrier 4000, cruiser 2000, cargo 1500, uboat 1500 (= AI_OBJECT_VALUES).
+    Weapon power for scale (PLANES\WPN\*.tb?): bombs 50 kg 2700-3000, 100 kg 5350-5700, 250 kg 10100-11800, 500 kg
+    17500-22000, 1000 kg 35000-39000, 1800-2000 kg 62000-68000; torpedoes 26000-44000; rockets 350-3000. The power field
+    is 16 bits; what the client puts on the wire for the three heaviest bombs has not been seen.
+  WHAT CHANGED (server.py)
+  - _handle_ship_hits_75: msg 75 parsed; a group is dropped (one SHIPHIT line per message and reason) when ship damage is
+    off, the object is not a ship of the sender's arena, she is already sinking, or she belongs to the sender's own side
+    (SHIP_FRIENDLY_FIRE False). Records with power <= 100 are counted in the statistics and dropped. The hunter number is
+    not required to be the sender's present plane (a bomb can land after a re-fly); the damage is booked for the sender.
+  - ship_apply_hit: the game's box model with the .sdd numbers; the server rolls the crit; SHIP_STRENGTH_PCT scales the
+    hit (not the box), capped at 65535 - armour per record. One SHIPHIT line per damaging hit (power, box, crit, box
+    damage / max, state before -> after, all four boxes in %).
+  - ship_relay_hits: the surviving records of a group are sent as one msg 75 to every client that holds the ship and is
+    in the game, the shooter included, with power = booked damage + armour (unchanged when there was no crit and
+    strength is 100). Records for a ship already destroyed go on unchanged (effects only).
+  - ship_damaged (a box at state 5, or `ship sink`): flags |= 0x02 and a state frame at once; route / patrol loop /
+    station dropped, so she coasts to a stop under the ship physics; kill credit to the pilot of the final hit
+    (SHIP_KILL_SCORE through db_apply_score_delta, ai_ships +1, stat block, event key 'ship'); pilots with >= 10 % of the
+    booked damage are logged as assists (no points); kill line = msg 33 type 0x59 to the clients holding her
+    (build_kill_banner_33 with mec 5 / eec 9), one AI line to every other pilot in the game of that arena.
+  - ship_sink, 90 s later (ship_damage_tick, 1 Hz off the 4 Hz ship clock): flags |= 0x06, 'dead', speed 0; removed with a
+    plain delete 180 s after that. The 2 s keep-alive of a stopped ship carries the flags to late / distant clients.
+  - ship_damage_tick: every 60 s each damaged box of a ship that is not destroyed loses 'repair'.
+  - carrier: ship_deck_update sends msg 78 available 0 when a box reaches state 4 or she is destroyed, 1 when repair
+    brings every box under state 4 again; a client that gets the carrier re-created is sent the closed state 1.5 s
+    later; a take-off request (msg 55) for a closed deck is not queued and the pilot gets one AI line;
+    carrier_queue_tick clears nobody while the deck is closed.
+  - reaching the handler: msg 75 is 1 + sum(5 + 9 x records) bytes, so its type byte follows its length - 3 records on
+    one ship = 33 B = T 0x12, 7 = 69 B = T 0x52 (blocks that end in a silent catch-all), 12 = T 0x22, 14 = T 0x42 (blocks
+    that echo). Handled before the size-shaped blocks (next to msg 73 / 89); 0x4b added to PREFIXED_INGAME_SUBS and
+    NO_ECHO_SUBS (late dispatch for a pilot who has just left the world).
+  - console: ship damage [on|off] | hit <onum> <power> [box 0-3] | sink <onum> [now] | repair <onum|all> |
+    strength <pct> | sinkdelay <s> | wreck <s> | relay|killline|deck|ff on|off; `ship list` shows the hull.
+  - not changed: the msg-51 SHIPHIT probe line (kept, never fires), ship creation, movement, fleets, the web pages.
+  TEST: _scratch/test_10r.py 72 checks (model, relay bytes, msg 33 / msg 78 bytes, tick, console) and
+    _scratch/test_10r_wire.py 12 checks (real handle_post_auth: 1/2/3/7/12/14/19 records, prefixed form, counter-wrapped
+    form). A run of the real drive code: destroyed at 12 m/s -> stopped after 60 s, sinking at 90 s, removed at 270 s, the
+    escort heaves to when the flagship sinks. test_9x, 9z, 10a..10q pass.
+  NOT CHECKED - no client has ever sent a msg 75 to this server and no ship has been shot at on any build:
+    what power a real bomb / torpedo / rocket / near miss arrives with; smoke and fire per box on the clients; the
+    msg 33 line for a ship (wording, cyan for the killer); what the sinking looks like and how long it takes (180 s to
+    the delete is a guess); msg 78 on a client; a client's own crit running ahead of the server.
+  KNOWN LIMITS: assists get no points; escorts stay hove to for good after the flagship sinks (as before for a deleted
+    flagship); a joiner is not shown a ship that is already sinking; hull damage is lost on a server restart with the ship.
+
+v968f10s  `ship spawn`: SAY WHAT IS MISSING   (2026-11-30 10:24 local, Alon on v968f10r: "ship spawn not working")
+  NOT DEPLOYED, NOT BANKED. server.py only. Backup _scratch/server.py.bak_v968f10r. Patch _scratch/patch_10s.py.
+  - local log run_20261130_101525 (v968f10r, room 63 'BOB test', terrain 6, Alon on side 1 = GB, in flight): the console
+    answered 'ship: unknown verb' eight times between 10:21:28 and 10:23:11, then 'Unknown command "spwn"' / '"spawn"'.
+    No SHIP line, no exception. The console does not log what was typed, so the exact lines are not known.
+  - cause in the code: the spawn branch runs only with room, class, x and y (`v == 'spawn' and len(args) >= 5`); with
+    fewer arguments nothing matched and the function ended in its catch-all 'ship: unknown verb'. Same for every verb.
+  - second trap, not hit yet: the camp defaults to 0 (US); room 63 plays GB and GE, so a complete line without a camp
+    would have been refused with only 'spawn refused (see SHIP log)'.
+  CHANGED: a known verb with arguments missing answers with that verb's usage and what it was given (spawn: with an
+    example and the ##pos hint); a spawn for a camp that does not play in the room names the room's camps; missing
+    position constants are named; a ship spawned with no pilot in range says so. Nothing else touched.
+  TEST: the console lines run through the harness (spawn with 0 / 2 / 3 / 4 / 5 arguments, hit, sink, an unknown
+    verb); test_10r, test_10r_wire, test_10q, test_10k pass. A real spawn on v968f10s: not run here.
+
+2026-11-30 10:38 local  FIRST SHIP SUNK (v968f10r, local, room 63) - WHAT IT SHOWED, AND fa_ship_watch.py   (no server change)
+  Alon: "ship take damage. got a cyan kill message. after 90 seconds from the kill the explosion/damage and smoke
+  animations displayed. and 180 seconds later the ship despawned. the smoke and damage animations should occur
+  immediately after the cyan kill message appears. the ship should sink nicely and not despawn as it did now."
+  - server log: three torpedoes on cargo-ge 0x0102, each 'power 25950' (= Mk.XII torpedo 26000 - class armour 50, so
+    the wire power is weapon power - armour, factor 1) at local (8,25) (8,-47) (8,33): boxes 3 / 1 / 3 -> 85 %, 85 %,
+    169 % -> DESTROYED 10:32:15, SINKING 10:33:45, deleted 10:36:45. Score not booked: room 63 is outside the scored modes.
+  - client log (messages77): 'out 75'15' / 'in 75'15' each time; 'in 33'14', 'ScoreEvent. Number=258. MEC=5, EEC=9.
+    (ship)', 'EVENT GBR Cpt <pilot> destroyed GER ship' = the kill line works. No 'Ship is damaged' line on the client.
+    A 4th torpedo that arrived 3.5 s after his plane was shot down printed 'You have hit GER ship by torpedo' but sent
+    no msg 75 - a hit landing after the shooter's death is not reported by the client.
+  - WRONG in the v968f10r notes: "every client runs the ship's damage model on the hits". Create NetShip (FUN_006503e0)
+    builds the ship without a ShipDamage object (the only constructor call is 0x650af7, the local / AI ship); on a
+    NetShip ship+0x308 is 0, so FUN_00656020 does nothing with a relayed hit. Handing the hits on is harmless and useless.
+  - what a client does show comes from the HOST: (a) msg 12 'State' (Network.cpp FUN_007e3e40: [0x0c][mode u8][object u16]
+    [data] -> object vfunc +0x14 = FUN_00426f10): mode 1 = smoke info, one entry per hull slot, [0x00] or [state u8]
+    [packed position 5 B] -> Ship OnBoxState FUN_0064a300 (smoke / fire per box); mode 0 = hole decals, 10 B each. Sent
+    by FUN_00427c90 -> FUN_007e3620 one second after a change. The number of slots is not known yet and the parser
+    asserts on a short message. (b) the update flags (bit 2 = Ship::Kill = the explosion and smoke seen at +90 s).
+    (c) the sinking itself is not an animation of the model: the host moves the ship (position, pitch, roll in the
+    update) - not confirmed, to be read from an offline run.
+  - fa_ship_watch.py (new, server folder; read-only): finds every Ship object in the running client (vtable 0xa5129c,
+    NET part 0xa51244 at +0xa8) and records at 5 Hz, on change: the 0x430-byte object, its Object3D, the ShipDamage
+    object (boxes, flags), the smoke-info array, the effect array, the section lists, the class records ->
+    mapdata\ship_watch_<time>.jsonl. Logic run against a fake memory image here; NOT run against the game yet.
+  - until the next build: `ship sinkdelay 0` puts the explosion / smoke at the kill line; `ship relay off`.
+
+v968f10t  SHIP SMOKE PER HULL BOX (msg 12), THE SERVER SINKS THE SHIP, BOX INDEX FIXED   (2026-11-30 10:59 local, Alon:
+          "both pitch and roll work. ran the script you can read the output")
+  NOT DEPLOYED, NOT BANKED. server.py only. Backup _scratch/server.py.bak_v968f10s. Patch _scratch/patch_10t.py.
+  SOURCE: mapdata\ship_watch_20261130_104815.jsonl (fa_ship_watch.py, offline mission, 25 628 lines, 8 cargo-jp ships in
+  two mission runs; one taken to box states 2 and 4, one destroyed at t=198.3 s and followed to +161.6 s) + FA.exe.
+  READ FROM THE RECORDING
+  - smoke-info array: 4 entries of 6 bytes on every ship ([state][position 5 B]); FA.exe Ship ctor 0x64d0ff 'push 4'.
+    box 3 -> state 4: '04 c63f008016', 2.0 s later '01 c63f008016'; state 5: '05 537f008016', 1.4 s later '01 ...';
+    a box at state 2 (31 %) stayed '02 000000000000' for the 8 s the mission still ran.
+  - position bytes = FUN_007ccba0: 1/40 m, bits 0-13 y, 14-27 z, 28-39 x -> (9.0, -1.45, 0), (9.0, -4.3, 0.03),
+    (9.0, -18.6, 0): x = half the beam (19 m hull), y negative on hits the model booked on box 3.
+  - so box = (x > 0) + 2 * (y < 0): +1 starboard, +2 AFT. FUN_00590310 'test ah,5 / jp' skips the +2 for y >= 0;
+    v968f10r read that branch the wrong way round (fore and aft boxes swapped; the 10:28 online hits (8,25) (8,-47)
+    (8,33) were box 1, 3, 1, not 3, 1, 3).
+  - destroyed (box 3 at 197 %): ShipDamage flags 1/1/1, ship +0x330 = 1 at once; +0x334 (killed) 89.8 s later.
+    Speed (+0x350) 7.3 -> 0 in 3 s, 12.5 m. Pitch (+0x3a0) to +8.3 deg and roll (+0x3a8) to +58 deg over 34 s, height
+    -0.5 .. -1.8 .. -0.7 m; held (roll easing to 54 deg) until the Kill; then height -2 m after 1 s, -11.7 m after 10 s,
+    0.78 m/s from there (-58.4 m at +70 s), roll 54 -> 27 deg, pitch -> -1.4 deg. The recording ends at Kill +72 s.
+  - the host's update is packed from exactly those fields (Pack 0x656590: position with height from the Object3D,
+    pitch word <- +0x3a0, heading <- +0x3a4, roll <- +0x3a8).
+  CHANGED (server.py)
+  - ship_apply_hit: box = (x > 0) + 2 * (y < 0); when the box changes state the smoke entry of that box is set to the new
+    state at the hit point and msg 12 [0x0c][0x01][ship u16] + 4 entries goes to every client holding her (ship_smoke_set /
+    ship_smoke_packet / ship_pos5). 2.0 s after a state 3-5 entry it becomes state 1 at the same point. A box repaired
+    to zero (minute repair or `ship repair`) clears its entry. A client that gets the ship re-created is sent the array.
+  - SHIP_HIT_RELAY default False (the relayed msg 75 does nothing on a client).
+  - ship_damaged: route / station dropped at once, the fatal box (most damaged) remembered. ship_tick_step: a destroyed
+    ship is moved by _ship_sink_step every 4 Hz tick - speed down at 2.2 m/s2, pitch / roll / height from
+    ship_sink_pose(t since the kill hit, t since the Kill), a state frame each tick. Roll goes to the side of the fatal
+    box, the bow rises when the fatal box is aft and dips when it is fore. SHIP_LIST_TABLE / SHIP_SINK_TABLE are the
+    recorded cargo-ship numbers; after the table she keeps going down at 0.78 m/s (144 m under when removed at
+    Kill + 180 s). All classes use the cargo curves - no other class has been recorded.
+  - console: `ship smoke <onum> <box 0-3> <state 0-5>`, `ship smokemsg on|off`, `ship z <onum> <m>`; `ship hit` box
+    numbers now 0 port fore, 1 starboard fore, 2 port aft, 3 starboard aft.
+  TEST: _scratch/test_10t.py 37 checks - ship_pos5 gives the three recorded byte strings; the 10:28 torpedoes replayed
+    (boxes 1, 3, 1; msg 12 bytes; settle to state 1); ship_sink_pose equals the recorded values at +10 / +34 / +88 s and
+    Kill +10 / +70 s; the 4 Hz step stops her in 3.25 s / 12 m, lists, sets the Kill flag at 90 s, has her 130 m under
+    before the delete. test_10r (72) and test_10r_wire (12) adapted to the box index and the relay default, pass.
+    pack_ship_state takes the whole curve (58 deg roll, -144 m). test_9x, 10a, 10h, 10i, 10k, 10m, 10n, 10q pass.
+  NOT CHECKED - needs a client: that a client accepts msg 12 from this server and shows the blast / smoke on the box;
+    that it applies the HEIGHT of a NetShip update (pitch and roll are confirmed by Alon on v968f10r, height is not);
+    how the list and the sinking look at 4 frames a second; the effect of state 2 over time (never seen settling).
+
+v968f10u  SHIP CREDIT BY DAMAGE SHARE; "SHIP ASSISTS"   (2026-11-30 11:35 local, Alon on v968f10t: "z works. smoke works.
+          animation and sinking work. ship didn't despawn after sinking. score didn't reflect in game. nor did a tally
+          of ships destroyed. there is also an assists field that needs to be taken into account with multiple players
+          attacking a ship")
+  NOT DEPLOYED, NOT BANKED. server.py only. Backup _scratch/server.py.bak_v968f10t. Patch _scratch/patch_10u.py.
+  CONFIRMED BY ALON ON v968f10t (local, room 63): height of a NetShip update is applied (`ship z`), msg 12 smoke shows,
+  the list and the sinking show. Log run_20261130_111834: four torpedoes (boxes 1, 0, 3, 1), smoke state 4 -> 1 each
+  time, DESTROYED 11:29:08, SINKING 11:30:38, deleted 11:33:39 (about 144 m under).
+  WHY NO SCORE: log line 'ship kill NOT booked (room outside the scored arena modes)' - room 63 'BOB test' has the
+  category 'Custom Arenas'; scoring_mode_for_room books only Dogfighting / Territorial Combat / Events arenas (or the
+  arena's own scoring-mode override). Same rule as for every other kill since v402f5; not a ship fault.
+  THE ASSISTS FIELD (read, not guessed):
+  - Scores.str (the in-flight score table and Country Scores): rows 'AI Fighters Destroyed', 'AI Bombers Destroyed',
+    'Planes Lost to AI', 'Ship Assists', 'Tanks Destroyed', 'Ground Units Destroyed', 'Buildings Destroyed' - there is
+    NO 'ships destroyed' row. DLGS\Score.txt (HQ Scores screen): 'AI Units Destroyed' has a 'Ships' row. msg-25 field
+    16 feeds the HQ 'Ships' row (probe v238/v239); Country Scores dword 15 is 'ship assists' (probe 09-12), one below
+    as for tanks / ground units / buildings - so the in-flight 'Ship Assists' row is taken to be the same field 16.
+    NOT SEEN ON A CLIENT.
+  - the host's exit writer for a ship (Msn_Exit FUN_0045d930, 0x45dbcd..0x45df0b): for each attacker in the ship's hit
+    list points = value (vfunc +0x68) x his damage / all damage; attackers under GAME_DEF ShipDamagePercent (10) are
+    skipped; the others are written into the kill message as [client u16][player u32][points u16].
+  CHANGED: ship_kill_credit - every pilot with 10 % or more of the booked damage gets round(value x share) points
+    (fighter or bomber score by the plane he is in; fighter if he has left the arena), ai_ships +1, Country Scores
+    'ship_assists' +1 and his stat block; the pilot of the final hit keeps the kill line; each OTHER credited pilot in
+    the arena gets one AI line 'Ship assist: N% of the damage on the <camp> <ship>, P points.' In an arena that does
+    not score nothing is booked and the SCORE log line names the category. `ship sink` by the console credits nobody.
+    v968f10r/t gave the whole value to the pilot of the final hit.
+  TEST: _scratch/test_10u.py 17 checks (55 / 27 / 14 / 5 % -> 818 / 409 / 205 / 0 of 1500; credits, stat blocks, lines;
+    unscored arena; console sink; battleship alone = 5000). test_10r, 10r_wire, 10t and the earlier ones pass.
+  NOT CHECKED - needs a client in a scored arena: that the in-flight 'Ship Assists' row and the HQ 'Ships' row move.
+
+v968f10v  THE 4000 lb BOMB THAT DID 114 DAMAGE (16-bit power overflow)   (2026-11-30 12:12 local, Alon on v968f10u:
+          "tested. scoring worked. kill registered as an assist instead of a kill. also, bombed ship with 4000 lb bombs
+          multiple times. didn't sink. reentered with a torpedo and sunk it. check if bombs registered any damage")
+  NOT DEPLOYED, NOT BANKED. server.py only. Backup _scratch/server.py.bak_v968f10u. Patch _scratch/patch_10v.py.
+  - log run_20261130_114727, cargo-ge 0x0116: eight bomb hits 12:04:43 .. 12:08:37, every one 'power 414' -> 114 damage
+    (two crits 235 / 336), hull 0/1/0/0 %; then one torpedo 'power 39950' -> box 3 132 % -> DESTROYED 12:10:57,
+    '+1500 = 100% ... BOMBER score ... ships=5'.
+  - cause: the client stores the power in msg 75 as a 16-bit word after subtracting the class armour (FUN_004fd0e0
+    'mov word ptr [esi+1], ax'). GB Cookie = 66000 (bombtbl.tbb), 66000 - 50 = 65950 = 0x1019E -> 0x019E = 414. Also
+    over the word: SC-1800 67000, FAB-2000 68000. Not over: US 4000 lb 62000, every torpedo.
+  - ship_power_unwrap: a wire power equal to (66000 | 67000 | 68000 - class armour) & 0xffff is taken as that bomb
+    (414 / 1414 / 2414 on a 50-armour class, 399 / 1399 / 2399 on battleship / cruiser). No other weapon gives those
+    values: rockets 350..3000 minus armour, lightest bomb 2650. The per-record cap of 65535 - armour now applies only
+    with the relay on. SHIPHIT lines carry the kind byte and, when unwrapped, the wire value.
+  - 'KILL REGISTERED AS AN ASSIST': no change. The client has no ship-kill row: Scores.str (in-flight table, Country
+    Scores) only has 'Ship Assists'; the HQ Scores screen has 'Ships'. Alon's observation after ai_ships +1 (msg-25
+    field 16) settles what v968f10u left open: the in-flight 'Ship Assists' row IS field 16.
+  - also read from this run: the torpedo was a 40000 one (39950) - 'weapon power - armour' holds for bombs and
+    torpedoes, factor 1.
+  TEST: _scratch/test_10v.py 9 checks; test_10r, 10r_wire, 10t, 10u, 10q, 10k pass.
+  NOT CHECKED - needs a client: a Cookie on a ship on v968f10v; SC-1800 and FAB-2000 (values from the table only).
+
+BANKED: v968f10v-stable   (user 11-30 12:23 local: "good, bank.")   previous bank: v968f10k-stable (11-29)
+  SNAPSHOT: _scratch/bank/server.py.v968f10v (2916278 B, sha1 2194562a85c9...) + web_server.py.v968f10v (358129 B, sha1 4faa01847263...)
+    + fa_logging.py.v968f10v (unchanged since the v968f10k bank) + MODERATION.md.v968f10v + EVENTS.md.v968f10v
+    + fa_ship_watch.py.v968f10v (new tool, read-only client memory recorder).
+    - byte-identical to the working files. VERSION string v968f10v -> v968f10v-stable is the only difference to the
+      server.py Alon ran locally from 12:17:23 (run_20261130_121723: one Cookie, wire power 414 -> 65950, cargo ship
+      destroyed at 12:22:40 - the overflow fix seen working).
+    - server.py AND web_server.py belong together (web_server.py is the v968f10n state: Team rotation section and the
+      'Bail-out counts as a death' box). An older web_server.py still starts, without those.
+    - arena_rotation.json and foxhunt_state.json are STATE, not part of the bank, not to be copied to the live server.
+  IN THIS BANK (entries above, since the v968f10k bank):
+    v968f10l/m  server-wide fox hunt (##foxhunt / console foxhunt), first-kill line and final tally   - 10l seen live
+    v968f10n    arena switch 'Bail-out counts as a death'                                            - tests only
+    v968f10o-q  server-made banners as the flash message signed HOST                                 - seen by Alon
+    v968f10r-v  ships can be sunk: msg 75 hits, the game's hull model, smoke per hull box (msg 12), the server stops /
+                lists / sinks a destroyed ship, kill line, value shared by damage with ship credits, carrier deck
+                closing (msg 78), heavy-bomb 16-bit overflow undone, clearer `ship` console answers    - seen by Alon
+                locally with one client (cargo ship, torpedoes; z, smoke, list, sinking, score)
+  NOT SEEN ON A CLIENT IN THIS BANK: SC-1800 / FAB-2000 on a ship; any ship class
+    other than cargo (all use the recorded cargo curves); two or more pilots sharing a ship; the carrier deck closing;
+    a bail-out in a 'bail = death' arena; ships on the live server at all.
+
+v968f10w  SEA TRANSPORT: TANK LIFT AND SUPPLY BY SHIP, PAID FOR IN SHIP UNITS   (2026-11-30 12:55 local, Alon: "good, bank.
+          lets move on to step 3" = "Transports + ship units"; his rulings: "Yes, two landmasses"; tank lift "3 options via
+          a setting on the website: nearest port even if enemy, friendly port only, shortest path to enemy scene land on
+          beach"; supply "On need + scheduled"; escort "also on the website as a tunable option: alone, custom escort number")
+  NOT DEPLOYED, NOT BANKED. server.py (2963003 B, sha1 c587d76bcb5c) + web_server.py (362097 B, sha1 6f922deafca7) + mapdata/sealanes_trn06.json.
+  Backups _scratch/server.py.bak_v968f10v, web_server.py.bak_v968f10v, sealanes_trn06.json.bak_v968f10v.
+  Patches _scratch/patch_10w.py, patch_10w2.py, patch_10w_web.py (+ four small in-place edits, listed below).
+  - LAND: the server has no water map. sealanes_trn06.json now carries "landmass_by_territory" {0, 1: england; 2, 3, 4:
+    continent} (territory = the scene's original owner in the terrain file, so a captured scene stays on its land) and
+    "beaches": []. landmass_of / sea_same_land. A terrain without the entry is one land: nothing below applies to it.
+  - before: a tank trigger used any factory within 60 km in a straight line - on the Channel map 8 factory/scene pairs
+    lie across the water inside that radius, and those columns drove through the sea. Road convoys picked depots across
+    the water the same way (120 km), and an idle column within 20 km was re-tasked across it.
+  - TANK LIFT (tc_raise_column + sea_factory_candidates / sea_lift_plan / sea_lift_start / sea_land_tanks): a factory on
+    the target's own land is used exactly as before. When none can answer, the best-stocked factory across the water sends
+    the column by ship: 8 tanks per cargo ship (SEA_TANKS_PER_SHIP), embarking at the camp's port on the factory's land
+    with the shortest way factory -> port -> landing (the column forms at the port, as the v740f5 staging rule forms it
+    at a forward base), landing by the arena setting sea_lift: 'port' (default) the port nearest the target whoever holds
+    it / 'friendly' the nearest port the camp holds / 'beach' the marked beach nearest the target (nearest port when no
+    beach is marked on that land) / 'off'. The landing must lie within the 60 km tank range of the target (the landing
+    takes the factory's place in the TankProducerLinkRadius rule). At the landing the column is created with the trigger's
+    purpose, target and pilot, joins TRIGGERS[..]['columns'], gets its AI line and mission lines and drives on.
+    tc_raise_column returns None for a lift (the column id exists only after the landing).
+    Defence columns still form at the threatened scene (unchanged). Forward staging and idle re-tasking stay on one land.
+  - SUPPLY SHIPS (sea_schedule from the room scheduler, sea_supply_run, sea_unload_supply): one cargo ship, up to 60 t,
+    30 t of one kind, between a camp's own ports. ON NEED: a port below 35 % of capacity in some kind (metal alone only
+    when something is broken - the convoys' rule) calls a ship from the camp's other port with the most to spare (a port
+    keeps half its capacity); one ship per port at a time, 15 min between calls, 2 per camp. A Port produces all three
+    resources, so the lorry scan never serves it - the sea is its relief when its factories or stores are bombed.
+    SCHEDULED (arena setting sea_supply_minutes, 0 = none): the camp's fullest port to its emptiest when they differ by
+    15 % of capacity or more. Unloading is the lorry rule: metal first, into repairs (storage first), then the stores;
+    what finds no room rides home into the source port's store; a port captured meanwhile gets nothing.
+  - SHIP UNITS: every ship of a run, transport or escort, takes one 'ship' unit - from the port she leaves, the camp's
+    other ports next - and gives it back when she is home (only if the port is still the camp's). A ship sunk takes her
+    unit, cargo and tanks with her; one AI line to her own side says what went down. Too few units: the transports come
+    first, then the escorts; tanks that cannot sail go back into the factory's stock.
+  - ESCORT (arena setting sea_escorts 0..6): cruisers of the camp on the transport's beams (350 m), on the fleets'
+    station-keeping code. Lead transport lost: the next takes the route. All transports lost: the escorts go home.
+  - SPEED: SEA_RUN_MPS 11 m/s (the tank columns' pace); the cargo class is given that top speed in SHIP_PHYS_BY_CLASS
+    when the first run sails (default was 5.7 m/s: Dover - Calais in an hour). `sea speed <mps>`.
+  - road convoys: convoy_pick_source skips depots on another land. ship_tick_step skips a ship taken off the map by an
+    arrival callback in the same pass.
+  - console `sea`: list | on|off | speed | landmass <room> | supply <room> <from> <to> | lift <room> <camp> <n> <scene> |
+    beach <room> list / add <mark|x y> [name] / sea <n> <mark|x y> / del <n>. Log tag SEA.
+  - web_server.py, arena editor (before the Naval task groups box): 'Tank columns across the sea land at' (4 choices),
+    'Escorts per sea convoy', 'Supply ships' (on / off), 'Scheduled supply ship every (minutes)'. Keys sea_lift,
+    sea_escorts, sea_supply, sea_supply_minutes in settings_json.
+  - in-place edits after patch_10w.py: landmass_of reads the territory table by base terrain (_tbase); sea_schedule returns
+    on a terrain without landmass data; SEA_SCHED_MIN_GAP; the ship_tick_step guard.
+  CHOSEN WITHOUT ASKING: 8 tanks per transport; 60 t / 30 t cargo; 11 m/s; 90 s at the landing; tanks board at the port
+    without a road march; the 60 km range counted from the landing; defence columns untouched; no sea supply to a land
+    where the camp holds no port.
+  TEST: _scratch/test_10w.py 105 checks (the ships sail on the server's own drive step with a simulated clock: Dover -
+    Calais 20.8 km at 11 m/s, escorts on station, unit and cargo accounting, losses through the real ship_damaged) +
+    test_10w_web.py 8 checks. Regression: test_10a-e, 10g-k, 10m, 10n, 10q, 10r, 10r_wire, 10t, 10u, 10v, 9v-9z pass;
+    test_10f / 10l / 10o / 10p fail exactly as they do on the banked v968f10v-stable (superseded behaviour).
+  NOT CHECKED - needs a client: everything visible. No client has seen a sea run: a transport under way at 11 m/s, the
+    escorts' station, the column appearing at a port or beach, the ships being taken off the map at home. The five port
+    anchors are still the scene centres (the file's own note: move them onto water) and there are no lanes: routes are
+    straight lines port to port - nobody has looked at any of them from a cockpit; 106 <-> 103 and 102 <-> 104 run along
+    a coast and may cut across land. Not persisted over a restart: runs at sea (their units, cargo and tanks are lost).
+
+v968f10x  `sea supply` BY HAND TO A FULL PORT; THE REFUSAL NAMES THE RIGHT PORT   (2026-11-30 13:40 local, Alon on v968f10w:
+          "1-2 worked as expected. 3 didn't it claimed: not sailed: port 102 has only 500 kg of it to spare")
+  NOT DEPLOYED, NOT BANKED. server.py only (2964340 B, sha1 2b2ee9f7d0be). Backup _scratch/server.py.bak_v968f10w. Patch _scratch/patch_10x.py.
+  - log run_20261130_130340: `sea landmass 63` 13:06:22 - all five ports at 99.6 % stock, 12 ship units each. `sea supply
+    63 102 104` 13:10:39 and 13:29:50 refused. Port 104 lacked 500 kg of metal (the metal trains draw 500-600 kg from
+    every port each round) and nothing else, so the load was 500 kg, under the 3 t minimum - and the message blamed the
+    SOURCE port, which was full. My verification step 3 could not work on a fresh arena; I had not tried it against
+    full ports.
+  - sea_supply_run: the refusal says which side stops her - 'port <dst> lacks only N kg - no ship for less than 3000 kg'
+    or 'port <src> can spare only N kg of what port <dst> lacks (M kg) - a port keeps 50% of its capacity for itself'.
+    New argument min_kg (the automatic runs keep the 3 t minimum).
+  - console `sea supply <room> <from> <to>`: when the destination lacks less than 3 t she sails anyway with a TEST LOAD
+    (what the source can spare, 60 t at most) and the answer says so; at a full port only what fits is unloaded, the rest
+    rides home into the source's store. Two ports of different camps are refused with the reason. The answer now lists
+    the load.
+  - also from this run (v968f10w, seen by Alon: 'worked as expected'): two hand-ordered lifts, 8 GB tanks each, factory
+    86 via port 103 to port 102, 21 km at 20 m/s - sailed 13:07:18 / 13:09:16, columns 1 and 2 landed 13:25:45 /
+    13:27:43 (18 min 27 s each). No exception in the log.
+  TEST: _scratch/test_10w.py 112 checks (7 new: his case with both ports full, the two refusal texts, two camps);
+    test_10w_web, 10r, 10r_wire, 10t, 10u, 10v, 10q, 10k, 10m, 10n, 9x, 9z pass.
+  NOT CHECKED - needs a client: a supply ship at sea and her unloading line; escorts; a transport sunk with her load;
+    an automatic (trigger) lift; the automatic supply runs (no port has been low yet).
+
+v968f10y  SHIPS WAIT OFF THE PIERS; A CONVOY IS CREATED AND ARRIVES IN FORMATION; SHIP UNITS SHOWN   (2026-11-30 14:20 local, Alon
+          on v968f10w, with ten screenshots FA/ScrShot '... BOB test 2026-11-30 13_08 0' .. '13_33 9': "ship units do not drain
+          from ports when ships spawn. also if a group of ships spawn, such as an escort etc, they should be grouped. have a
+          look at my latest screen shots .. you can see the spawning and landing of the ships at ports")
+  NOT DEPLOYED, NOT BANKED. server.py only (2975299 B, sha1 6be8323512ef). Backup _scratch/server.py.bak_v968f10x.
+  Patches _scratch/patch_10y.py, patch_10y2.py (+ two constants changed in place: SEA_HARBOUR_CLEAR_M 400 -> 600, cargo acc 0.3 -> 0.2).
+  SEEN IN THE SCREENSHOTS: 13_08 0/1 - the transport appears inside the dock of port 103 and steams out through the jetties;
+    13_26 7 - at port 102 she lies on the quay; 13_33 9 (4 escorts set on the web, run 3) - the transport in the dock, four
+    cruisers standing scattered around the harbour. 13_19 3/4, 13_20 5, 13_21 6 - the crossings themselves look right.
+  - cause 1: a port's anchor in sealanes_trn06.json is the scene centre (the file's own note says to move it), and the scene
+    centre is the quay. v968f10w spawned the lead there, further transports and the escorts 350-750 m 'ahead'.
+  - HARBOUR GEOMETRY (port_harbour): the terrain file lists every port's Pier objects (36 per port on the Channel map, all on
+    the water side: 26-550 m out from the centre, 300 m to either side). Out to sea = centre -> centroid of the piers (Dover
+    153 deg, port 106 176, Calais 8, port 104 346, port 105 345); the anchor = 600 m beyond the outermost pier (1150 m from
+    the centre); the way in and out = a point 900 m further out. An anchor moved by hand in the sea-lanes file wins.
+    `ship sail` between ports (ship_lane_route) uses the same anchors and approach points.
+  - FORMATION (sea_formation, sea_route, sea_run_start rewritten): every ship is created ON her station slot, all bows out
+    to sea - transports in line astern at 300 m, the escorts in a ring of 300 m about the middle of the column (1 = ahead,
+    2 = both beams, 4 = a box, 6 = a hexagon). The lead stands further out by the radius of the formation, so no ship of
+    the group is nearer the piers than the anchor; the convoy stops the same way off the landing (port or beach) and off
+    its home port. Routes: out through the home port's approach point, in through the landing port's.
+  - a lead that circles her last waypoint (found in the test: with a 600 m formation the approach point lay 300 m from the
+    stop point, inside her turning circle - she orbited it and the tanks never landed): the approach point is now measured
+    from the stop point (always 900 m), and sea_tick takes a lead as arrived after 240 s within 500 m of her last waypoint.
+  - SHIP UNITS: the server did take them (log 13:07:18 '1 ship unit(s) taken', 13:32:13 '5 ship unit(s) taken'). What hides
+    it: every port builds one ship unit a minute from 500 kg of its own metal, with no cap (UNIT_METAL_COST, UNITS_PER_TICK_MAX,
+    v657f5 'no cap on held units') - `sea landmass` at 13:06:22 showed 12 at every port two minutes after the arena opened
+    with 10. GB's two ports give +2 a minute; a one-ship lift is refilled before the production panel is sent again, and
+    the panel shows the camp's total, not the port's. Now: every take / return writes 'camp 1 ship units 24 -> 19 (-5),
+    port 103 12 -> 7 (...)' to the SEA log and the camp's msg 40 goes out at once. THE ECONOMY IS NOT CHANGED - asked.
+  - `sea landmass <room>` shows per port where the ships wait and how that was worked out.
+  TEST: _scratch/test_10w.py 137 checks (25 new: harbour from the piers, hand-set anchor, lone transport and a 4-escort group
+    created off the piers and never nearer than 1087 m to either port centre over the whole round trip - the piers end at
+    550 m -, the group never more than 401 m from the transport, 9-ship convoy lands, the watchdog, unit log and panel push,
+    the REAL map's five harbours). test_10w_web, 10a-e, 10g-k, 10m, 10n, 10q, 10r, 10r_wire, 10t, 10u, 10v, 9v-9z pass.
+  NOT CHECKED - needs a client: everything in this entry as it looks from a cockpit - the anchor 600 m beyond the piers, the
+    group formed up, the stop off Calais, the turn for home, the homecoming (the 13:03 log ends before any ship got home).
+
+v968f10z  A SHIP UNIT COSTS 5,400 kg; A PORT BUILDS UP TO 20   (2026-11-30 14:35 local, Alon to the two options 'make ships
+          dearer' and 'add a cap per port, for example 20': "both")
+  NOT DEPLOYED, NOT BANKED. server.py only (2978286 B, sha1 2332baf935af). Backup _scratch/server.py.bak_v968f10y. Patch _scratch/patch_10z.py.
+  - before: every unit kind cost UNIT_METAL_COST = 500 kg and nothing was capped (v657f5), so every port built a ship a
+    minute for as long as the arena ran: 60 an hour per port, a five-ship convoy paid back in five minutes.
+  - UNIT_METAL_COST_BY_KIND = {'ship': 5400} + unit_metal_cost(kind); _camp_build_units pays per kind. 5,400 = 500 x the
+    game's own ship / aircraft cost ratio (fa_memdump.json avg_unit_cost: aircraft 245-290, ship 2800-3125, about 11 to 1);
+    one flat figure for every camp. Aircraft and tanks: 500 kg, unchanged.
+  - UNIT_CAP['ship'] = 20: a port holding 20 or more builds none and spends no metal; ships that come home above 20 are
+    kept. Aircraft and tanks stay uncapped.
+  - what that does to a port (10,000 kg metal store, keeps 30 %, makes 2,000 kg/min, the metal trains take about 600
+    kg/min - counted in run_20261130_130340: 48 trains from port 103 in 40 min, 600 kg each): it builds at 8,400 kg, one
+    ship every 4 minutes; from the 10 it starts with it reaches 20 after 37 minutes and stops; five ships lost are
+    replaced in 17 minutes. After a build its metal is under 5,000 kg for about a minute, and the trains take no metal
+    from a port under half - so while a port is building ships its stations get a little less metal; at 20 that ends.
+    A port whose metal store is down to 5,000 kg (a metal factory destroyed) cannot reach the price and builds no ships.
+  - one UNITS log line per ship built ('Port 103 (camp 1) built 1 ship unit(s) for 5400 kg of metal - 11 held, 3600 kg
+    metal left'). Console: `sea shipcost <kg>` (0 = the common price), `sea shipcap <n>` (0 = none); `sea` shows both;
+    `sea landmass <room>` shows each port's metal and the level at which it builds the next ship, or why it cannot.
+  - unit stocks are not kept over a restart (seeded 10 per port when the arena is first touched), so the cap needs no
+    clean-up of old stock.
+  TEST: _scratch/test_10z.py 21 checks (price, cap, the hour of a port, console). test_10w 137, 10w_web, 10a-e, 10g-k,
+    10m, 10n, 10q, 10r, 10r_wire, 10t, 10u, 10v, 9v-9z pass.
+  NOT CHECKED - needs the server running: the real rate (the 4 minutes are computed from the store, the production and the
+    train draw read from the log); the Ships row in the client's production panel.
+
+v968f11a  TRANSPORTS AT THE PIER HEADS; WARTIME CONVOY AND SCREEN DISTANCES; CARRIER GROUPS; ONE MAP BOX PER SHIP GROUP
+          (2026-11-30 15:10 local, Alon on v968f10y/z, screenshots '13_56 0' and '13_59 1': "need to move the ships closer to the
+          quay. also, the formation is nice but i think you should look into real naval procedures on convoys and escorts
+          especially during the 2nd world war and implement correct distances for convoys. also think about carrier groups.
+          ship groups should group in the map as one group like tanks. (the box)"; v968f10z: "worked well")
+  NOT DEPLOYED, NOT BANKED. server.py only (2992497 B, sha1 9fe35465c795). Backup _scratch/server.py.bak_v968f10z.
+  Patches _scratch/patch_11a.py, patch_11a2.py .. patch_11a5.py (the escort handling was rebuilt three times against the test).
+  1 CLOSER TO THE QUAY. The berth is 150 m off the pier heads (700 m from the scene centre; was 1150) and the transport lies
+    there BROADSIDE to the harbour (sea_port_plan). Why not at the quay itself: the drive has no astern and a ship turns in
+    about 180 m; inside the basin, or bows-on that close, she would swing through the piers when she leaves. Lying along
+    the harbour front she leaves ahead and turns out to sea. In: a point 900 m along the front and 300 m out, then the
+    berth; out: 500 m along and 700 m out; from a landing port: the same on her far side, then 1,800 m straight off.
+    `ship sail` between ports uses the same points. Beach stand-off 300 -> 400 m (room for the turn for home).
+  2 WARTIME DISTANCES. Source: U.S. Fleet Anti-Submarine and Escort of Convoy Instructions (FTP 223A), Part IV
+    (ibiblio.org/hyperwar/USN/ref/ASW-Convoy/ASW-Convoy-4.html): interval 1,000 yd between columns, distance 500 yd between
+    ships in column; anti-aircraft screen (para 4351) escorts equally spaced 2,000-3,000 yd by day from the nearest ship;
+    anti-submarine screen of a single-column convoy by day (table 1, para 4371) per number of escorts, bearing / yards from
+    the leading ship: 1: 000/2000; 2: 060, 300 /2000; 3: 000/1500, 280, 080 /2500; 4: 030, 330 /2500, 080, 280 /4000;
+    5: 000/2500, 310, 050 /3000, 280, 080 /4500; 6: 020, 340 /3000, 060, 300 /4000, 090, 270 /5000.
+    (North Atlantic practice per USNI Proceedings March 1947: 10 columns, 800 yd apart, 600 yd between ships.)
+    Implemented: a sea run is a single column, 500 yd (457 m) between ships (was 300 m). Escorts: the AA screen by default
+    (every attacker in this game is an aircraft) - equally spaced on the circle 2,000 yd (1,829 m) from the nearest ship
+    (was a 300 m ring), never one dead astern (odd numbers have one ahead; 2 = both beams; 4 = bows and quarters);
+    `sea screen asw` uses the table. `sea spacing <percent>` scales all of it.
+  3 THE ESCORT MEETS THE CONVOY OFF THE PORT. A 2,000 yd screen cannot follow a transport to the pier heads (half of it would
+    stand on land), and in the war it did not: the escorts are created in their screen round a RENDEZVOUS POINT straight off
+    the berth (screen radius + 1,200 m: 3 km for one transport), bows out to sea, and wait. The convoy's route passes that
+    point: within 600 m of it they join (sea_escorts_update, 'with_out'); at the point off the landing they leave and wait
+    ('wait_dst'), turn their screen for the way out while she unloads, join again when she comes out ('with_home'), and
+    leave off the home port ('wait_home'); everything is taken off the map when the transports are home. The waiting
+    screen is turned so that the way to the port is a gap (_sea_wait_frame). Lead lost while the escorts wait: they stay.
+  4 CARRIER GROUPS. Source: USF 10A formation 4-V as described by D. Dickson (j-aircraft.com 'AA Doctrine'): a small task
+    group's ships evenly round a 2,000-yard circle about the carrier. fleet_spawn: a group led by a carrier whose script
+    names no formation takes formation 'taskgroup' (escorts evenly on 1,829 m; 'spacing' overrides); scripts that name
+    ring / column / line and a spacing keep them. No radii were found for the three-carrier 5-V - not implemented.
+  5 ONE BOX ON THE MAP. FUN_004f0e50 (the map's record binder): kind 4 and 6 walk the ship list, kind 0 - which every ship
+    record carried - binds nothing; a ship binds when class == uc, camp == camp and her group id == w6; her type id is
+    0xf (vtable 0xa5129c slot 1), group id = ship+0x338 = create-record word @+4 (FUN_006503e0), 0 until now. Every sea
+    run and task group gets an id (ship_group_new), its ships are created with it (spawn_ship group=, also on re-creation),
+    and room_group_records sends ONE kind-4 record per group: uc = the class most of the group belongs to (the escorts,
+    whose ring encloses the transports), count = the whole group, objective = the lead's destination. Ships outside a
+    group keep their kind-0 icon. A carrier is never the bound class. `sea mapbox off` = one icon per ship as before.
+  TEST: _scratch/test_10w.py 150 checks. In the simulated Dover - Calais round trips: a transport never nearer than 701 m to
+    a port centre (pier heads at 550); with 1 / 3 / 4 / 6 escorts no escort nearer than 1.9 km to a port centre nor nearer
+    than 377 m to the transport, phases wait_src -> with_out -> wait_dst -> with_home -> wait_home, tanks landed, units
+    back; crossing 31 min alone, 40 min with escorts (the detour through the two rendezvous points). 3 transports + 6
+    escorts land 20 tanks. test_10z, 10w_web and the ship / TC suites pass (10f, 10l, 10o, 10p fail as on the bank).
+  NOT CHECKED - needs a client: all of it. In particular the map box (static reading of the client only - never sent to
+    one), and whether a transport lying 150 m off the pier heads looks right. Known: in the 9-ship test an escort passed
+    125 m from the lead before the screen-turn was added; that case was not measured again for the transports astern.
+
+BANKED: v968f11a-stable   (user 11-30 14:30 local: "looks good! this can be banked.")   previous bank: v968f10v-stable (11-30 12:23)
+  SNAPSHOT: _scratch/bank/server.py.v968f11a (2992504 B, sha1 e6a71dd24633...) + web_server.py.v968f11a (362097 B, sha1 6f922deafca7...)
+    + sealanes_trn06.json.v968f11a (2115 B - the landmass entry that switches the sea transport on for the Channel map)
+    + fa_logging.py / MODERATION.md / EVENTS.md / fa_ship_watch.py .v968f11a. Byte-identical to the working files; the VERSION
+    string v968f11a -> v968f11a-stable is the only difference to the server.py Alon ran from 14:25:22 (run_20261130_142522).
+    - server.py, web_server.py AND mapdata/sealanes_trn06.json belong together. Without the landmass entry the server behaves
+      as the previous bank on that map (no sea traffic of its own); with an older web_server.py the four sea settings are
+      missing from the arena editor and the defaults apply (lift to the nearest port, no escort, supply on need).
+  IN THIS BANK (entries above, since the v968f10v bank):
+    v968f10w/x  sea transport: two lands, tank lift by ship (port / friendly port / beach / off), supply ships on need and
+                scheduled, ship units spent and returned, four arena settings on the web, console `sea`
+    v968f10y    harbours worked out from the piers, convoys created in formation, unit movements logged and pushed
+    v968f10z    a ship unit costs 5,400 kg of metal, a port builds up to 20
+    v968f11a    transports 150 m off the pier heads, wartime column and screen distances (FTP 223A), escorts meet the convoy
+                off the port, carrier groups on the 2,000 yd circle, one map box per ship group
+  SEEN BY ALON (local, one client): lifts landing their columns at Calais (10w); the group formed up and at sea (10y,
+    screenshots 13_56 / 13_59); the unit price and cap ("worked well", 10z); v968f11a with 4 escorts ("looks good", run
+    14:27:26 - 5 units taken, lead 150 m off the pier heads, map group 1).
+  NOT SEEN ON A CLIENT IN THIS BANK: a supply ship unloading; a transport sunk with her load; a lift from a real trigger;
+    automatic supply runs; beach landings (no beach marked); the anti-submarine screen; a carrier task group in the new
+    disposition; two or more clients; anything on the live server. Whether Alon looked at the map box is not recorded.
+
+v968f11b  MSG 65 - 'SEND ME THE SHIPS' IS ANSWERED   (2026-11-30 14:50 local, Alon after the v968f11a bank: "on to the next item"
+          -> chose 'Msg 65 ship list')
+  NOT DEPLOYED, NOT BANKED. server.py only (2998093 B, sha1 4281e2e3859b). Backup _scratch/server.py.bak_v968f11a-stable. Patch _scratch/patch_11b.py.
+  - before: the client's bare msg 65 (0x41, one byte: at the join, when the HQ opens, at every flight start) had no handler;
+    the generic path sent the byte back, which the client reads as a list of no ships.
+  - the answer (FA.exe FUN_004fad80 'SERVER_SHIPS_COORD_MESSAGE', read again 11-30): msg 65 + 10 bytes per ship -
+    [0] class id, [1] floating-airfield number (FF = none), [2] camp | 0x10 deck open, [3] heading in 256ths of a circle
+    (FUN_00564ee0), [4] object number u16, [6] x and [8] y as s16 in 16 m units.
+  - what the client does with it: a ship it HOLDS as an object - nothing unless her net updates are 25 s old. A ship it does
+    NOT hold (out of range, or the pilot is in the HQ): a carrier's floating airfield is created or moved and opened / closed
+    (FUN_00565b60 - its only caller is this handler), so she is a start field and on the map for a pilot nowhere near her;
+    the ship object arriving later adopts that airfield (FUN_00565950 looks the number up before creating). Every ship
+    whose class has a radar gets / moves a radar entry; entries not named in a list are dropped (FUN_004f88a0), so the
+    list is always the arena's complete set (sunk ships left out).
+  - build_ships_65 / handle_ships_request_65; early dispatch `sub == 0x41` next to msg 75 (answer to the asker, no echo);
+    an arena without ships: the request is swallowed. A destroyed carrier is listed with her deck closed until she sinks.
+  - periodic send: OFF by default (the client asks by itself at the three moments above; whether the 2009 host also sent
+    the list on a timer is not known - that session had no ships). `sea ships65 <seconds>` sends it to everyone in an arena
+    with ships at that interval, `sea ships65 on|off` is the master switch, `sea ships65` shows the counters.
+  TEST: _scratch/test_11b.py 15 checks (the bytes; the request through the real handle_post_auth; other arena; no ships; off;
+    periodic). test_10w 150, 10z, 10r, 10r_wire, 10t-v, 10q, 10k and the rest pass (10f, 10l, 10o, 10p as on the bank).
+  NOT CHECKED - needs a client: everything the list does on a client - the carrier in the HQ's start-field list from afar,
+    ships on the map / radar beyond object range, a far carrier's deck orientation (the heading byte is the plain compass
+    heading; the ship UPDATE has an offset constant, whether this field needs one is not known).
+
+v968f11c  CARRIERS FOR NAVY AIRCRAFT ONLY - THE CLIENT'S OWN RULE, SWITCHED ON IN THE ARENA'S GAME_DEF   (2026-11-30 15:40 local, Alon on
+          v968f11b: "spawned well. took off it well. need to work on allowing only navy aircraft to select the carrier as a spawn
+          point all other aircraft need to be greyed out or the carrier / or the fly button greyed out when an incompatible plane
+          is selected for the carrier")
+  NOT DEPLOYED, NOT BANKED. server.py (3002216 B, sha1 45972469e817) + web_server.py (363805 B, sha1 851d0fd63c50).
+  Backups _scratch/server.py.bak_v968f11b, web_server.py.bak_v968f11b. Patch _scratch/patch_11c.py. Tool _scratch/pli_carrier.py.
+  WHAT THE CLIENT ALREADY HAS (FA.exe, read 11-30)
+  - every plane's PLI (Data00 PLANES\LIST\*.PLI, the serialised PLN_INFO; first dword = the roster id) has byte +0x18
+    'CarrierBorne' and +0x19 'CanBeCarrierBorne' (PLN_INFO parser 0x4c6bea / 0x4c6c08). Read out of the 178 files:
+    CarrierBorne 22 types - F4F-3, F4F-4, Martlet I, F4U-1a, F4U-1c, F4U-4, F4U-4C, F6F-3, Seafire, A6M2, A6M5a, A6M7, J2M3,
+    N1K2-J, SBD-2, Dauntless, TBF-1c, Avenger II, D3A, B5N2, FH-1 Phantom, HA-200; CanBeCarrierBorne only: 90 types (P-51,
+    Spitfires, Bf 109s .. down to the C-47); neither: B-17G, Lancaster, G4M2, Ki-67, He-111, Pe-8, G5N1, B-29, Tu-4.
+  - which flag counts is GAME_DEF+0x1f4 = [PlaneSettings] CarrierLandingReal (parser 0x580db7; the value of each key is stored
+    after the NEXT key is pushed: +0x1ec CarrierTabbing, +0x1f0 SpawnOnAirfiledUnderAttack, +0x1f4 CarrierLandingReal, +0x1f8
+    CarrierArresterCableReal). Its five readers (0x441ecc, 0x46ad0d, 0x4b0454, 0x4b4f7d, 0x740dc9) all do one thing: yes -> the
+    plane needs CarrierBorne, no -> CanBeCarrierBorne is enough. With that the client itself: does not ask for a start place
+    when a carrier (airfield type 4) is chosen for a plane that does not qualify (0x467da6); skips carriers when stepping to
+    the next / previous field (0x46c030, 0x46c0f0); never picks a carrier automatically (field mask 3 instead of 7); appends
+    text 1506 to the plane's name in the hangar list (0x740dc7).
+  - the server cannot do this check itself at the Fly ask: msg 23 carries [airfield][ParkingUnits][place] - PLN_INFO+0x14 is
+    ParkingUnits, not the plane - and the plane id only arrives with the spawn (out-4).
+  WHAT WAS WRONG: every arena has CarrierLandingReal = no (the six stored arenas: flag bytes 91 / d0 / f1), so 112 of the 121
+    types could take a carrier.
+  WHAT CHANGED
+  - apply_carrier_planes(d, navy_only): the yes/no settings are bits in the serialised GAME_DEF, first one 0x80 (pack
+    FUN_00575be0: .. RunwayCollisions, CarrierTabbing, SpawnOnAirfiledUnderAttack, CarrierLandingReal,
+    CarrierArresterCableReal ..). RunwayCollisions is bit 0x20 of the byte at len-60 (v822, seen on clients), so
+    CarrierLandingReal is bit 0x04 of that byte. Same 3-byte anchor and tail test as the RunwayCollisions writer.
+  - arena setting carrier_planes = 'navy' (bit set) | 'any' (bit cleared) | absent (as stored); applied in build_lz_gamedef,
+    one GDPATCH log line. web_server.py: select 'Aircraft allowed on carriers' above the sea-transport settings.
+  - CARRIER_BORNE_PLANES in server.py = the 22 names (documentation; _scratch/pli_carrier.py checks it against the files).
+  TEST: _scratch/test_11c.py 15 checks - the bit on a made blob; all 6 stored arenas take it; the real build_lz_gamedef serves
+    navy -> set, any -> clear, no setting -> unchanged; the web select and its save. All other suites as before.
+  NOT CHECKED - needs a client: the whole effect - that a P-51 can no longer take the carrier, what the hangar list shows (text
+    1506 was not read out of Dlgs.str), whether the Fly button itself greys. The name 'CarrierLandingReal' suggests landing
+    realism; no reader of the setting was found that does anything but the plane test, but only the direct readers were searched.
+
+BANKED: v968f11c-stable   (user 11-30 15:38 local: "works well bank.")   previous bank: v968f11a-stable (11-30 14:30)
+  SNAPSHOT: _scratch/bank/server.py.v968f11c (3002223 B, sha1 9b8dae2f1093...) + web_server.py.v968f11c (363805 B, sha1 851d0fd63c50...)
+    + sealanes_trn06.json / fa_logging.py / MODERATION.md / EVENTS.md / fa_ship_watch.py .v968f11c. Byte-identical to the working
+    files; the VERSION string v968f11c -> v968f11c-stable is the only difference to the server.py Alon ran.
+    - server.py and web_server.py belong together (the 'Aircraft allowed on carriers' select is in web_server.py; with an
+      older web_server.py the setting cannot be chosen and every arena stays as its template has it).
+  IN THIS BANK (since the v968f11a bank):
+    v968f11b  msg 65 'send me the ships' answered: the arena's ship list on request (optional periodic send, off)
+    v968f11c  arena setting 'Aircraft allowed on carriers' = [PlaneSettings] CarrierLandingReal in the served GAME_DEF
+  SEEN BY ALON (local, one client): v968f11b "spawned well. took off it well." (carrier as start field); v968f11c "works well"
+    (navy aircraft only).
+  NOT SEEN ON A CLIENT IN THIS BANK: the periodic ship list; a far carrier's deck heading from the list; two or more clients;
+    anything on the live server. What exactly the hangar shows for a non-navy plane is not recorded.
+
+v968f11d  THE CARRIER TAKE-OFF QUEUE ON THE WEBSITE   (2026-11-30 16:00 local, Alon after the v968f11c bank: "on to the next step" ->
+          chose 'Carrier queue on the web')
+  NOT DEPLOYED, NOT BANKED. server.py (3002816 B, sha1 1d1bdc7b9cf1) + web_server.py (365360 B, sha1 d7d293e29b8f).
+  Backups _scratch/server.py.bak_v968f11c-stable, web_server.py.bak_v968f11c-stable. Patch _scratch/patch_11d.py.
+  - before: the queue (msg 55, v967f5e) read carrier_takeoff_requests / carrier_takeoff_interval from the arena's settings, but
+    nothing on the website could set them - every arena ran on 2 planes / 20 s.
+  - web_server.py, arena editor (above the sea-transport settings): 'Carrier take-off queue: planes cleared at the same time'
+    (1-20, empty = 2) and '... seconds between clearances' (0-600, empty = 20).
+  - carrier_queue_cfg: an interval of 0 is a real value (`or default` used to turn it back into 20 s); each value falls back
+    on its own; clamped to 1-20 planes and 0-600 s. The request's CARRIER log line names the arena's rule.
+  - not touched: the GAME_DEF's own [PlaneSettings] CarrierTakeoffRequests / CarrierTakeoffInterval. The server runs the queue
+    and tells each client its place; no use of the client's copy of the two numbers was looked for.
+  TEST: _scratch/test_11d.py 19 checks (the settings; three pilots through the real queue at 1 plane / 30 s, a change of the
+    interval while one waits, 3 planes / 0 s; the web fields and their save). All other suites as before.
+  NOT CHECKED - needs two or more clients: a pilot actually waiting behind another one on the deck with changed figures.
+
+v968f11e  U-BOATS: PUT TO SEA, DIVE FROM AIRCRAFT, HUNT SHIPS, GO HOME   (2026-11-30 16:11 local, Alon 15:53: "if you say there are
+          u-boats lets spawn them and work on them")
+  NOT DEPLOYED, NOT BANKED. server.py only (3026166 B, sha1 6ed30cb5c36b). Backup _scratch/server.py.bak_v968f11d. Patch
+  _scratch/patch_11e.py. FIRST CUT - nothing of it has been seen on a client.
+  - what the game has: ship class 190 'uboat' (hull 20,000 per box / armour 300, kill value 1,500, the submarine glyph on the
+    map, kill-line type PPT_TYPE_UBOAT). What it has not: any client code that makes a NetShip dive, hunt or fire. So, as with
+    the sinking, the server moves her; every behaviour below is my design, the numbers are tunable.
+  - `sea uboat <room> <camp> [x y | mark]`: one U-boat for the camp, one ship unit from its nearest port (returned when she is
+    home). No point given: she appears 2.5 km straight off the camp's first port, station 6 km off it. A point: she appears
+    there, that is her station. On patrol she moves between random points within 2 km of the station at 8.3 m/s.
+  - aircraft: an enemy plane IN FLIGHT within 3,000 m (horizontal) -> crash dive, 18 m in 30 s, 8 degrees bows down
+    (uboat_depth_step in the 4 Hz ship tick; the ordinary ship state frame carries height and pitch). 3.9 m/s submerged. Up
+    again 180 s after the last plane left (45 s, 5 degrees bows up).
+  - hidden: below 12 m (20 s into the dive) the enemy clients that hold her stop getting her state frames and, 1 s later, get
+    the ordinary object delete (0x03); she is left out of the enemy's map records (msg 26) and ship list (msg 65). Her own
+    side keeps her. Above 12 m again, the existing 1 Hz back-in-range re-create gives her back (ship_recreate_for now skips a
+    hidden boat). `sea uboat hide off` = no delete, she only goes under.
+  - hunt: every 10 s the best enemy ship within 20 km - a loaded transport, then carrier / cargo, then warships, nearest
+    first. She steers for the intercept at her own speed; a ship too fast to catch -> the nearest point of its track ahead of
+    it; a faster ship going away is left alone. Inside 1,500 m: a salvo of 2, surfaced or submerged. A torpedo is a booking
+    (no ship can launch a torpedo object): after range / 15.4 m/s it hits with 50 % and goes through ship_apply_hit with the
+    power of a pilot's torpedo (40,000 - .spd armour) on a random hull box - smoke, kill, sinking, sea-run loss as for a
+    pilot's hit, without a pilot's credit. 14 torpedoes, 600 s between salvoes. One AI line to the ATTACKED side per salvo,
+    at most every 10 min per side ('GBR ships under U-boat attack at <grid>'); `sea uboat warn off` = none.
+  - home: torpedoes gone (and the last one run) or 60 min at sea or `sea uboat home <onum|all>` -> to the point 2.5 km off her
+    port, deleted, unit returned (not if the port changed hands).
+  - console: `sea uboat` (state + every number), `list`, `dive|surface|auto <onum|all>`, `home`, `del`, `on|off`,
+    `hide on|off`, `warn on|off`, `set <name> <value>` (depth dive rise hidedepth sight clear surfspeed subspeed detect range
+    hit torpedoes salvo reload patrol radius).
+  - ships that are not U-boats: three one-line conditions that are false for them (re-create, map record, ship list), the ship
+    list is now built per asker (same bytes when no boat is under), one extra `on in UBOATS` test per ship per tick.
+  TEST: _scratch/test_11e.py 79 checks on the server's own ship_tick_step with a simulated clock (spawn and its refusals; no
+    dive for own / grounded / distant planes; the dive curve, the delayed delete to the enemy only, list / re-create per side;
+    the all-clear; the intercept sums; transport before warship; salvo, run time, one hit sinks a cargo ship, reload, misses,
+    the attack line once; home three ways; orders; a destroyed boat; ordinary ships untouched). All earlier suites as before
+    (10w 150, 10z 21, 11b 15, 11c 15, 11d 19, ...; 10f / 10l / 10o / 10p fail as on the banked base).
+  NOT CHECKED - needs a client: what a ship lowered 18 m looks like from her own side and from above (hull gone? wake? name
+    tag?); whether the pitch reads the right way; whether a client that had her deleted takes the re-create cleanly when she
+    surfaces; whether a plane can still hit her in the first 20 s of the dive; the map glyph.
+  KNOWN LIMITS: nothing hunts her (escorts do not react, a submerged boat cannot be hit); she knows no coastline (patrol
+    points and intercept lines are straight); boats at sea are not kept over a restart (the unit is lost); a boat sunk with
+    torpedoes in the water: those torpedoes are dropped.
+
+v968f11f  SHIP GUNS COUNT + THE U-BOAT DIVES FROM A WARSHIP   (2026-11-30 16:56 local, Alon 16:47 after the first U-boats: "trail
+          still visible while submerged good! auto works. 4 worked it didn't hit. still on the hunt. ships attack each other but
+          don't score any hits or damage.")
+  NOT DEPLOYED, NOT BANKED. server.py only (3036613 B, sha1 1f72d1670d61). Backup _scratch/server.py.bak_v968f11e. Patch
+  _scratch/patch_11f.py.
+  SEEN ON HIS CLIENT (v968f11e, run_20261130_161304): the U-boat at sea; dive / surface by order and `auto`; the wake stays on
+    the water over a submerged boat (he likes it); a German boat closed a GB cargo ship over 18 min and fired 2 from 1,464 m,
+    both missed (50 % each); a boat that dived from his plane was taken off his client (no complaint). NOT seen yet: a hit,
+    the boat given back to an enemy client after surfacing (she never rose above 12 m while he was near), the way home.
+  - why the guns did nothing: every client lets its NetShips fire at what they see - a picture. A hit on a ship reaches the
+    server only as msg 75 from a pilot's client; in 20 min of ships inside gun range no msg 75 came from any of it. In the
+    2009 game the host's own ships did the damage. So ship_guns_tick (1 Hz) books it.
+  - the guns are the game's: AIUNITS\<class>.spi (Data00.all, _scratch/shipdef). After the AA and flak groups a class may have
+    cannon groups (bullet kind 14, flags 5): min / max range, shell record, barrels per turret, turrets:
+      battleship  main 20-1,000 m, shell 900, 3 x 3;  secondary 20-1,000 m, shell 250, 2 x 4
+      cruiser     200-2,300 m, shell 850, 3 x 3          carrier 200-2,400 m, shell 300, 2 x 4
+      cargo       100-2,000 m, shell 250, 1 x 2          U-boat: no cannon group (deck gun = flak gun 70 / 75)
+    min / max are range limits (gunbase FUN_005ba5b0 tests a value against info+0x2c / +0x30). 'shell 850' is the third value of
+    the shell record, the slot that holds the calibre in the AA groups; the header's 0.9 x copy follows it in every group
+    (25 -> 22.5, 850 -> 765). READ AS the shell's power - not proven from code.
+  - the sum is the pilot's: power - target .spd armour (65 / 50), nothing at or under 100, then ship_apply_hit (hull armour,
+    crit, box, smoke, kill, sea-run loss). Cruiser on cargo 500 a hit (box 30,000), on cruiser 385, carrier 300, battleship
+    185, U-boat 500. A cargo ship's or a carrier's shell cannot hurt ANY hull at these numbers (200 / 250 against armour
+    300+), a U-boat has no cannon: at 100 % only cruisers and battleships hurt ships. `sea guns power <percent>` scales it.
+  - MINE, not the game's (not found): a salvo of all barrels every 6 s; hit chance per shell 20 % at the minimum range falling
+    to 5 % at the maximum; target = nearest enemy ship inside the longest range; hits land on the side facing the shooter;
+    turret arcs ignored. No pilot credit; the arena gets the ordinary 'The GBR cargo ship has been destroyed.' line.
+  - log tag SHIPGUN: one 'opens fire on .. at .. m - <battery>: n shells of power p, x% each' per new target (or 'cannot hurt
+    this hull'), one 'ceases fire'; every hit is a SHIPHIT line as for a pilot.
+  - console: `sea guns` (state, counters, the table), `sea guns on|off`, `power <percent>`, `salvo <seconds>`,
+    `hit <percent near> [percent far]`.
+  - U-boat: dives when an enemy ship whose shells can hurt her is within its gun range + 500 m, stays down 60 s after it; she
+    is shot at until she is 5 m under (8 s into the dive). Another U-boat is now her last choice of target (the GB boat spent
+    the test chasing the German one).
+  - DEFAULT ON, and it reaches beyond U-boats: escorts (cruisers) of a sea run and the cruisers of a carrier group now shell
+    enemy ships that come inside 2,300 m. With no enemy ship in range the tick does nothing.
+  TEST: _scratch/test_11f.py 39 checks (what can hurt what; cruiser on cargo: salvo timing, side of the hits, sunk, cease fire;
+    range limits; chance near / far; own side; off; cargo on cargo harmless, 200 % not; console; U-boat and warship; U-boat
+    last). test_11e 79 (guns off there), all earlier suites as before.
+  NOT CHECKED - needs a client: whether the hits the server books look like the fire the client draws (the client picks its
+    own targets and timing); smoke on a shelled ship; a cruiser against a surfaced U-boat.
+
+v968f11g  `sea battle`: A STAGED SHIP / U-BOAT FIGHT FOR TESTING   (2026-11-30 17:10 local, Alon 17:03: "please write up a short
+          test command for this ship to ship to uboat battle so that I don't need to wait for them to sail for hours")
+  NOT DEPLOYED, NOT BANKED. server.py only (3042783 B, sha1 519406754e2c). Backup _scratch/server.py.bak_v968f11f. Patch
+  _scratch/patch_11g.py.
+  - `sea battle <room> [x y | mark | @pilot]`: per side a cargo ship, a cruiser 500 m from her and a U-boat, all lying stopped
+    inside each other's range (cargo ships 800 m apart; cruiser to enemy cargo 943 m, to enemy cruiser 1,281 m; U-boat to
+    enemy cargo 1,221 m, to enemy cruiser 1,020 m). No point = 6 km straight off the first port of the lower camp; `@name` =
+    at that pilot's position (part of the name is enough, he must be in flight). The two sides are the arena's first two
+    camps that hold a port. No ship unit is taken; the U-boats have no home port. One battle per arena at a time.
+  - what then happens by itself: the cruisers open fire on the enemy cargo ship at once (about 15 % a shell at that range =
+    1.3 hits a salvo, first smoke after ~30 s, sunk by guns alone in ~7 min); both U-boats dive from the cruiser and fire
+    2 torpedoes within 3 s (79 s to run, 50 % each); cargo ships gone, the cruisers shell each other (385 a hit - slow).
+  - `sea battle clear` removes every staged ship, wrecks included. `sea battle` alone = what is staged.
+  - U-boat: inside 60 % of her firing range of a ship that lies STOPPED she stops closing (she used to run on to the ship's
+    own position and lie under it). A moving target is met as before.
+  - uboat_spawn(free=True): no unit, no home port (used by the battle only).
+  TEST: _scratch/test_11g.py 22 checks (the six ships, classes, distances, no units, map groups, refusal of a second one;
+    both cruisers firing and both U-boats dived with torpedoes away inside 4 s; both cargo ships sunk inside 95 s at 100 %
+    torpedo hits; cruisers then on each other; clear; @pilot / mark / default placement; the hold-off). 11f 39, 11e 79,
+    10w 150 and the others as before.
+  NOT CHECKED: on a client. The default spot is 'straight off the piers' - on a map where that line meets land within
+    7.5 km some of it would stand ashore; give a point then.
+
+BANKED: v968f11g-stable   (user 11-30 17:18 local: "ship combat works! bank.")   previous bank: v968f11c-stable (11-30 15:38)
+  SNAPSHOT: _scratch/bank/server.py.v968f11g (3042790 B, sha1 db1d2575e602...) + web_server.py.v968f11g (365360 B, sha1 d7d293e29b8f...)
+    + sealanes_trn06.json / fa_logging.py / MODERATION.md / EVENTS.md / fa_ship_watch.py .v968f11g. Byte-identical to the working
+    files; the VERSION string v968f11g -> v968f11g-stable is the only difference to the server.py Alon ran.
+    Also _scratch/server.py.bak_v968f11g-stable, _scratch/web_server.py.bak_v968f11g-stable.
+    - server.py and web_server.py belong together (the carrier take-off queue fields of v968f11d are in web_server.py).
+  IN THIS BANK (since the v968f11c bank):
+    v968f11d  carrier take-off queue on the website (planes at a time, seconds between clearances)
+    v968f11e  U-boats: `sea uboat ..` - to sea, crash dive from aircraft, hidden from the enemy when under, hunt, torpedoes, home
+    v968f11f  ship guns count (server-booked gunfire, the game's own cannon ranges and shell powers); U-boat dives from a warship
+    v968f11g  `sea battle <room> [x y | mark | @pilot]` / `sea battle clear` - the staged fight; U-boat holds off a stopped ship
+  SEEN BY ALON (local, one client): v968f11e "trail still visible while submerged good! auto works. 4 worked" (dive, auto,
+    the hunt, a salvo that missed); v968f11g "ship combat works!" - run_20261130_170750: `sea battle` staged, both cruisers
+    firing (SHIPHIT lines, hulls at 14-23 % after 7 min), both U-boats dived and fired from 1,221 m submerged, BOTH cargo
+    ships destroyed by one torpedo each at 17:12:27, the boats then turned on the cruisers; one boat taken off his client.
+  NOT SEEN ON A CLIENT IN THIS BANK: v968f11d (the queue with changed figures - nobody has said anything about it); a U-boat
+    given back to an enemy client after surfacing; the way home; a cruiser shelling a surfaced U-boat; `sea guns` tunables;
+    two or more clients; anything on the live server.
+  KNOWN AT THE BANK: a U-boat fires 2 torpedoes and then waits 10 minutes (Alon: 'they only fire 2 torpedoes and stop'); a
+    torpedo hit shows nothing but the smoke / kill of the hit ship (Alon: 'we don't have any animation for that').
+
+v968f11h  U-BOATS KEEP FIGHTING + AN AI LINE FOR EVERY TORPEDO HIT   (2026-11-30 17:35 local, Alon 17:18 with the bank: "we need
+          uboats to continue battle they only fire 2 torpeados and stop. also we don't have any animation for that. since we don't
+          have that we should have an AI line saying that GE submarine has torpedoed GB ship at XX,XX")
+  NOT DEPLOYED, NOT BANKED. server.py only (3044047 B, sha1 2c57f33edb96). Base v968f11g-stable (_scratch/server.py.bak_v968f11g-stable).
+  Patch _scratch/patch_11h.py.
+  - why they stopped: UBOAT_RELOAD_S was 600 - in run_20261130_170750 both boats sank a cargo ship at 17:12:27, had the enemy
+    cruiser as contact at 780 m one second later and then waited out the ten minutes. Now 60 s (`sea uboat set reload <s>`):
+    14 torpedoes = 7 salvoes in about 6 minutes, then she goes home.
+  - the line: every torpedo HIT -> one AI line to the whole arena, '<side> submarine has torpedoed the <side> <ship> at <grid>.'
+    (sides as tc_camp_tag gives them, the ship as the kill lines name it: cargo ship / cruiser / aircraft carrier / battleship /
+    U-boat). A hit that destroys her -> '<side> submarine has torpedoed and sunk the <side> <ship> at <grid>.' IN PLACE of the
+    ordinary 'The <side> <ship> has been destroyed.' (ship_kill_line takes the text from the ship) - one line, not two. Two
+    hits of one salvo on one ship inside 10 s = one line. A miss says nothing.
+  - gone: the line at firing ('<side> ships under U-boat attack at ..', to the attacked side). `sea uboat warn off` now means:
+    the submarine is not named - the ordinary destroyed line only.
+  - NOT done: a torpedo to look at. A ship cannot launch one in this client, and how a plane's dropped torpedo is shown to the
+    other clients has not been looked into - that is where a visible one would have to come from.
+  TEST: _scratch/test_11e.py now 82 checks (nothing said at firing; the sunk line once, in place of the destroyed line; a
+    cruiser hit once -> 'has torpedoed the GBR cruiser at ..'; warn off; a salvo every 60 s, 4 in 200 s; misses silent);
+    test_11g 22 (its steering check now runs with one salvo), 11f 39, 10w 150 and the others as before.
+  NOT CHECKED - needs a client: the line on the screen.
+
+RESEARCH (no code change)  A VISIBLE U-BOAT TORPEDO - IS IT POSSIBLE?   (2026-11-30 17:45 local, Alon 17:25 on 'a ship cannot launch a
+          torpedo object ... I have not looked into that yet': "please see if this is possible")
+  FOUND IN FA.exe:
+  - a torpedo is NOT a network object (create types: client, plane, parachuter, tank, train, car, ship, soldier - no torpedo).
+    class TORPEDO (vtable 0xa2ba14, ctor FUN_0047ef60) is made in two places only, both PLANES\Payl*.cpp: FUN_004ab900 (the
+    local plane's release) and FUN_004adc80 (the NET plane's payload sync, log text 'IPC net PlnID:%i; %i, %s Cur:%lx,
+    New:%lx, Net:%lx, Cuts:%hx').
+  - FUN_004adc80 is called from the plane's 'Receive coordinates' (FUN_004c87d0 @0x4c9f0a) with the dword at offset 0x22 of the
+    79-byte plane update = the ordnance mask. A bit that goes away = that pylon released: every client builds the bomb /
+    rocket / torpedo itself, at the NetPlane, and flies it locally. So a torpedo appears on a client only when a NetPlane that
+    carries one reports it gone.
+  - the create handler (FUN_004f26b0) makes a plane WITHOUT a pilot when bit 7 of the record tag is clear (the 'drone' branch:
+    no station lookup, no name tag, no score). The server made every peer plane that way before v202 and they flew.
+    build_object_record already writes the 24-byte payload block (v948f5) and the AI station already owns tanks / ships.
+  SO: possible in principle only as a pilotless torpedo plane created at the U-boat, pointed at the target, reported with the
+    torpedo aboard and then without it, and deleted. NOT KNOWN (needs a client): whether the plane shows (model, engine sound,
+    enemy-plane icon, ships' AA and other clients' gunners reacting to it); whether it can sit under water and still release;
+    whether a torpedo released at 0 m / under water runs; whether it explodes on the ship for every client; what a 79-byte
+    update of a plane lying in the water must contain (the server relays these frames, it has never built one - the first
+    test would replay recorded frames of a real torpedo bomber with position and heading changed).
+  NOTHING BUILT. Proposed order: (1) recorder for a real torpedo drop (his own flight), (2) `sea torptest` - one drone, one
+    release, in front of his plane, off by default, local server only, (3) only then the U-boat.
+
+v968f11i  WATER AWARENESS: THE SEA FROM THE GAME'S OWN MAP, ROUTES THAT GO ROUND THE LAND   (2026-11-30 18:20 local, Alon 17:31 on the
+          visible torpedo: "lets keep this as an option and not waste time now. next item on the list for ships - water awareness")
+  NOT DEPLOYED, NOT BANKED. server.py + NEW fa_watermap.py + NEW mapdata\water_trn02.bin / water_trn05.bin / water_trn06.bin (the
+  server needs the .bin of a terrain; without it that terrain sails straight lines as before). Base v968f11h
+  (_scratch/server.py.bak_v968f11h). Patches _scratch/patch_11i.py, patch_11i2.py, patch_11i3.py (+ two small edits).
+  - where the sea is: TrnNN\TypeMap.sft in the client's Data0N.all = the game's 'LandTypesMapFile' (GRND\Trn.cpp, ctor
+    FUN_00695110). 512 m cells (1024 m on the small maps), one byte each: a surface type, or 'mixed' = the cell is cut by a BSP
+    of straight lines whose points are fractions of the WHOLE map. Type 1 = water, 2 = land (4, 5 small land features). The
+    layout is in fa_watermap.py's header. Proof of the reading: just inside every edge of a mixed cell that borders a one-type
+    cell the tree gives that cell's type in 55,635 of 55,653 samples; the English Channel map comes out as the English
+    Channel (Thames, Solent, Isle of Wight, Cotentin, the rivers), all 5 ports on a coast, 1 of 102 land scenes on water.
+  - fa_watermap.py "<game folder>" [terrains] [--png]: writes mapdata\water_trnNN.bin (one bit per 128 m cell + one byte per
+    512 m cell 'all of it is water'; about 20 kB) for every terrain that has a trn_tables_trnNN.json, and checks it against
+    the scene table. --png also writes a picture (mapdata\water_trnNN.png, ports ringed).
+  - server: water_at / water_los / water_path / water_way / water_route / water_fix / water_room / water_wet (block
+    'v968f11i WATER AWARENESS'). The way round = A* over the open-water 512 m cells (no cutting of corners), then the corners
+    that are not needed are taken out by sight. Sea room: everything that sails asks for 600 m off the land first (a
+    transport swings about 370 m wide in a turn), then 300 m, then the plain 250 m margin; a run with escorts asks for the
+    radius of its screen (cells with open water that far all round). The last 2 km at each end only have to be wet (harbour
+    mouths - berths and the ways in and out still come from the piers).
+  - who sails by it now: sea runs (supply ships and tank lifts: the open-sea part, out and home; a new lead after a loss);
+    `ship sail` / port-to-port without a hand-mapped lane; `ship goto`; U-boats (where she is put to sea and her station,
+    patrol points with 600 m of water all round, the hunt, the way home; a point on land is refused); `sea battle` (default
+    spot = the first of 6/5/7/4/8/10/3/12 km off the port where all six float; a spot that puts ships on land is refused
+    unless the word force is added); escorts (a station that falls on land: she closes in on her leader; waiting slots off
+    a port likewise). A lane mapped by hand in sealanes_trnNN.json still wins; fleet patrol points written by hand are not
+    changed - a leg over land is named in the WATER log when the fleet is raised.
+  - console: `sea water` (switch, maps, counters), `sea water <room> <x> <y> | <mark> | @pilot` (WATER / LAND and how far to
+    the other), `sea water <room> path <from> <to>` (ends: port scene number, mark, @pilot or x,y) lists the legs,
+    `sea water on|off`, `sea water margin <m>`.
+  - what it costs: the map is read on first use (about 20 ms); a search took 15 ms at worst on the English Channel (ten port
+    pairs, the U-boat and escort cases), answers are cached; the clearance layers are built in a few ms (rows as integers).
+  - on the English Channel the old straight lines crossed land on 106 <-> 103 / 102 / 104 (Portsmouth lies in the Solent
+    behind the Isle of Wight) and grazed it on 105 <-> 103 / 104 / 106; Dover - Calais, Calais - Dunkirk, Dover - Dunkirk and
+    Calais - Cherbourg are open water and stay exactly as they were.
+  TEST: _scratch/test_11i.py 54 checks - a hand-made sea (island, closed lake, end on land, cache, off, no map) and the real
+    map: a supply ship 106 -> 103 sailed on the server's own drive (8 waypoints instead of 3, 418 position fixes, none on
+    land), the same with 4 escorts (waypoints 3.4 km off the land away from the ports; 3 of 1,828 escort fixes on a land
+    cell), Dover - Calais unchanged, `ship sail`, a hand-mapped lane wins, a U-boat 30 min on patrol in the Solent / round
+    the Isle of Wight to a target / home (never on land), `sea battle`, the console. The older suites run with the water
+    ways switched off (one line in the head of test_10w.py: they were written for straight lines) and pass as before
+    (10w 150, 11e 82, 11f 39, 11g 22, ...).
+  NOT CHECKED - needs a client: that the client's coast is where this map says (it is the client's own file, so it should
+    be); ships in the Solent; escorts closing in at a headland. NOT DONE: lift planning still measures straight distances
+    (which port is nearest, the 250 km limit); trn02 / trn05 maps are written and pass the scene check but nothing has
+    sailed on them.
+
+v968f11j  EVERY MAP OF THE GAME FROM THE ARCHIVES: fa_mapdata.py   (2026-12-04 23:55 local, Alon 23:31: "can you use the same method to
+          run on all the maps in the original database? also extract all the required scene data so that I don't need to manually
+          load a map, and run all the scripts for the TC data extraction?")
+  NOT DEPLOYED, NOT BANKED. NEW fa_mapdata.py; fa_watermap.py changed; server.py small change (3073557 B, sha1 89f8a71f7453; base
+  v968f11i = _scratch/server.py.bak_v968f11i, patch _scratch/patch_11j.py + one edit); mapdata\ now holds 31 trn_tables, 31
+  fa_scene_profiles, 14 rails, 32 water maps and terrains.json. The mapdata\ of before is in _scratch/mapdata_before.
+  - fa_mapdata.py "<game folder>" [terrains] [--overwrite] [--png] [--list]: per terrain, with no game running,
+      trn_tables_trnNN.json        from TrnNN\TABLE.GST / GOT / GSI / GOI      (was: load the map, fa_dump_trn_tables.py)
+      fa_scene_profiles_trnNN.json + TrnNN\TABLE.PRS / PRP / PUP               (was: fa_memdump.py, fa_build_scene_profiles.py)
+      rails_trnNN.json             from TrnNN\terramap.ai0                     (was: fa_dump_tank_tables.py, fa_make_rails.py)
+      water_trnNN.bin              from TrnNN\TypeMap.sft                      (fa_watermap.py)
+    and mapdata\terrains.json (name from TrnDescr.dat, size, counts, what was written). A file that is already there is kept
+    and compared unless --overwrite; a rails file keeps its hand-set station_radius. 27 s for everything.
+  - proof that the archives are enough: for terrains 2 and 6 the tables from the archives are the SAME documents as the dumps
+    of the running game (60 / 107 scenes, 1565 / 3396 objects), the scene profiles are the same, the railways the same to the
+    centimetre (10 / 13 roads). trn05's old tables file came from the first dumper (no production numbers) and was replaced.
+  - found on the way: (1) an archive entry of size 0xFFFFFFFF is a deletion mark - the TrnNN\ROADS\*.RDD road files are all
+    deleted in Data03.all; the client builds its ROADMAP from terramap.ai0 (FA3ROADMAPCREATORBYTERRAINNUMBER FUN_00681350,
+    reader FUN_005be600; layout in fa_mapdata.py's header: nodes of [x, y, x2, y2, z, cumulative], road index with loop bit,
+    station node numbers). (2) the float at +40 of TypeMap.sft is not the cell size (cell = (x1 - x0) / W: 512, 1024 or
+    2048 m). (3) TrnDescr.dat starts with the terrain's name.
+  - the archives hold 47 terrain folders; 32 have map data: 1 Ocean (no scenes), 2 Mediterrain, 3 Two Islands, 4 Germany,
+    5 Circle, 6 English Channel, 7 Bowl, 8 Kursk, 9 Canyon, 10 Guadalcanal, 11 North Africa, 12 Midway, 13 Big Circle,
+    14 Mountains, 15 Volcano, 16 North Cape, 17 Western Desert, 19 Solomon Islands, 22 Two Islands II, 23 Western Desert II,
+    24 Pacific Island, 29 NAW, 30 Desert NAW, 38 Classic_II, 39 KOTS Arena, 45 Five Towers, 48 MKOTS Arena, 49 Terra Nova,
+    50 Classic_III, 51 Classic_III_Snow, 60 Korea, 61 Korea Snow. The other 15 folders hold a vv.cfg only.
+    Railways on 14: 2, 3, 4, 6, 8, 11, 17, 23, 38, 49, 50, 51, 60, 61. Ports (scene type 'Port') on 3, 6, 15, 16.
+  - water maps: always 128 m fine cells and 512 m open-water cells now, whatever the map's own cell (Korea: 4096 x 4096);
+    the open-water byte is the number of the connected WATER the cell lies in (1 = the biggest, the sea). Surface type 1 is
+    water on all 32 (contact sheet _scratch/trn06x/water_sheet.png looked at: every map is recognisable; land scenes on water:
+    0 - 2 per map; every port of every map has water within 700 m).
+  - server.py: both ends of a way are tied to the same water; an end in a pocket (a fjord under 512 m wide, a lake) is brought
+    over to the sea when that is within 32 cells; an end is tied to the nearest open cell it can SEE over water; a search that
+    cannot succeed because one end sits in a small closed water is given up after a few hundred steps (was: the whole sea,
+    up to 0.3 s). Nothing else changed.
+  - what deploying the new mapdata files does: at start the server seeds scene ownership for every terrain that has a
+    trn_tables file (31 instead of the hand tables + 3; 0.3 - 0.6 s more start-up), and an arena WITH the economy on one of
+    the new terrains gets that map's own storage / production / unit producers and its trains instead of the generic
+    fallback. Arenas without the economy are not touched.
+  TEST: _scratch/test_11j.py 15 checks (archives = memory dumps for terrains 2 and 6; the server's own loaders take all 31
+    terrains; every pair of ports of terrains 3, 6, 15, 16 has a way by water with no leg over land at sea - 127 pairs; the
+    pocket cases). test_11i 54 on the re-made English Channel map, 11e / 11f / 11g / 10w as before.
+  NOT CHECKED: no arena has been run on any of the 28 new terrains; station radius for the new rails files is the server's
+    default (trn06 needed 2000 by hand). KNOWN LIMIT: North Cape ports 13, 17, 18, 21 lie in fjords narrower than 512 m - the
+    leg between such a port and the open sea is a straight line (port 17: 13 km) and may cross land.
+
+BANKED: v968f11j-stable   (user 12-05 00:12 local: "ok maps look good. that can be banked. they will all be tested slowly.")   previous
+        bank: v968f11g-stable (11-30 17:18)
+  SNAPSHOT: _scratch/bank/server.py.v968f11j (3073564 B, sha1 3d6af26a6397...) + web_server.py.v968f11j (365360 B, sha1 d7d293e29b8f...,
+    unchanged since the v968f11g bank) + fa_mapdata.py / fa_watermap.py / fa_logging.py / MODERATION.md / EVENTS.md /
+    fa_ship_watch.py / sealanes_trn06.json .v968f11j + the generated map data in _scratch/bank/mapdata.v968f11j\ (109 files, 24 MB:
+    31 trn_tables, 31 fa_scene_profiles, 14 rails, 32 water maps, terrains.json). Byte-identical to the working files; the
+    VERSION string v968f11j -> v968f11j-stable is the only difference. Also _scratch/server.py.bak_v968f11j-stable.
+  IN THIS BANK (since the v968f11g bank):
+    v968f11h  U-boats keep fighting (60 s between salvoes); one AI line per torpedo hit ('GE submarine has torpedoed ..')
+    v968f11i  water awareness: the sea from the game's own TypeMap.sft, routes go round the land (sea runs, ship sail / goto,
+              U-boats, the staged battle, escorts)
+    v968f11j  fa_mapdata.py: scene tables, scene profiles, railways and water maps of all 32 maps from the archives; separate
+              waters told apart, a pocket end brought over to the sea
+  SEEN BY ALON: the contact sheet of the 32 water maps ("maps look good"). NOTHING of v968f11h / 11i / 11j has been seen on a
+    client; the live server still runs the build started 11-29 15:38 (before the whole naval chapter of 11-30).
+  KNOWN AT THE BANK: North Cape ports 13, 17, 18, 21 (fjords under 512 m): the leg to the open sea is a straight line; lift
+    planning measures straight distances; no arena has run on the 28 new terrains.
+
+v968f11k  PILOT BUG ROUND OF THE WEEK: KILL-LINE SCORES, THE INVISIBLE COLUMN, AND WHAT THE CTD LOGS SAY   (2026-12-05 00:45 local,
+          Alon 00:12: "before we work on ships again there are some pilot bugs and CTDs from this week before this update" - ten
+          client logs (SpUn 17/18/19/20/23, Flakmagic 05, Taurus 13 + 17(1), Meno 64/68), Taurus's event-list screenshot. All of it
+          happened on the live build v968f10n (started 11-29 15:38 UTC); the live log of that run was read beside every client log.)
+  CHANGED (server.py only; three fixes, each with its own reproduction in _scratch/test_11k.py):
+  1. THE SCORE ON A KILL LINE BELONGED TO THE NEXT KILL  (Taurus 12-02 18:56 UTC, messages13 + screenshot: eight tanks with one
+     bomb run, 'destroyed USA tank. Score:250' seven times, the eighth 'Score:-920', then 'Your exiting has been counted as a
+     crash .. Score:-920').
+       SERVER BOOKED IT RIGHT: eight x +250 (223075 -> 224825), then -920 once for the crash 8 s later. Nothing was taken twice.
+       CLIENT (FA.exe, read in the disassembly): a kill line is a QUEUED event. FUN_00416600 stores the text together with the
+       pilot's fighter and bomber score AS THEY ARE when the kill-entry delete arrives; the msg-25 handler FUN_004f65a0 ends in
+       FUN_00416670, which takes the HEAD of the queue and prints it with 'Score:' = score now - score stored (no number when 0).
+       Only the hunter's own client queues (FUN_00478640 compares the hunter name with its own).
+       THE SERVER SENT THE STAT BLOCK BEFORE THE DELETE. So block 1 found nothing queued; line 1 was stored with the 250 already
+       in and was paid by block 2 (250 by luck) .. line 8 waited for the next block of any kind: the crash. Same cause for
+       'destroyed GER car .. Score:0' and 'destroyed GER train .. Score:2000' six minutes late (a capture bonus) in his log of
+       12-03.
+       NOW: the killer's stat block rides BEHIND the kill entry in the same msg-13 container - [delete + kill entry][msg 25] -
+       for the killer only (kill_entry_pkt); everybody else gets the delete as before. Tanks and soldiers (delete at the kill),
+       lorries (the decoy's kill-entry delete, or the delayed one; a 2 s net sends the block alone when no entry of the kill
+       goes to him), trains (with the wreck's removal, TRAIN_WRECK_S later). A killer who does not hold the object, a kill with
+       no entry, soldier entries switched off: the block alone, as before. `killscore on|off` (default on; off = the old wire).
+       NOT CHANGED: plane kills, building kills, ships, the points themselves.
+  2. A GROUND KILL IN AN ARENA THAT DOES NOT SCORE WROTE THE OBJECT'S VALUE OVER THE PILOT'S SCORE  (Taurus 12-03 21:48 UTC, room
+     240: 'You have destroyed GBR Fuel Tank. Score:-164338', the next one 'Score:0'). A msg-36 f32 above zero is STORED by the
+     client as the pilot's category total and printed at once; the not-booked path still sent the object's value (40) - his
+     client held 40 for his fighter score until the next stat block. Such a kill now carries 0.0 (recs36_no_score): score left
+     alone, line reads 'Score:0'.
+     FOUND BESIDE IT, NOT CHANGED: a BOOKED building kill by a FIGHTER also reads 'Score:0' (Meno 12-02 22:05: five buildings,
+     1,050 points booked, five 'Score:0'; 41 such lines in Taurus's log of 12-03). v783f5 meant the 36 to carry the new category
+     total; the lookup asks db_get_pilot_stat25 for 'score', the key is 'fighter_score', so a fighter's 36 has carried 0.0 since
+     then (a bomber's carries its total and reads right). The points ARE booked and reach him with the stat block that follows.
+     `killscore buildings on` sends the fighter total (GK36_FIGHTER_TOTAL, default OFF): whether the client files a fighter-
+     bomber under the same category as the server's BOMBER_PLANE_IDS is not established, and a mismatch prints a wild number -
+     to be tried on one building before it is left on.
+  3. THE COLUMN NOBODY TOLD THE SERVER HE HAD DROPPED  (Meno 12-03 23:39-23:49 UTC, messages68: German tanks attacking 68,AX on
+     the map, none on the ground; Taurus saw them and was shot down by them at 23:51).
+       Meno spawned at 68,AX at 23:39:35.5 (column 17 = tanks 0x03c4-0x03cb re-created for him, in range) and TABbed to 63,BJ
+       half a second later. His client's delete notify: [own plane 0x03da][exit 0x90] + [0x03c0][0x03cb .. 0x03c4][0x0105] .. =
+       Skyyr's plane, the eight tanks, lorries. The tail behind the own-plane entry went to _tank_note_client_delete, a walker
+       for delete NOTIFIES: an id that is not an AI object is taken for a plane entry with exit data and stepped by 3+ bytes.
+       The first tail id was a peer's plane -> every id behind it read one byte off (the live CULLRX line shows them: 0xcb03,
+       0xca03 ..), no tank matched, the column kept him in its peer sets, and nothing re-creates an object the server believes
+       the client holds. For 9.5 minutes he had the map box and no tanks (and took no fire: their guns run on the client).
+       NOW: the tail is a run of bare 2-byte ids whatever they name (cull_tail_apply -> _ai_cull_list; v712f5 had done this for
+       the cull list that comes as its own message). A cull while the plane is gone (tail, or _left_world) starts no re-create
+       cooldown either: that rule ('not until he is 4 km closer than where it was culled') is for range culls in flight, and
+       measured from where a life ended it may never be met. This is the 'invisible column after TAB' left open on 10-24.
+       HOW OFTEN: about 200 of the 1,992 cull notifies of the week carry a tail behind an exit entry; it bites when an id that is not
+       a live AI object (a peer's plane, an object already gone) stands before AI ids in that tail.
+  READ, NOTHING CHANGED:
+  SpUn, four CTDs (11-30 15:52, 15:54, 16:00, 16:52 UTC; logs 18, 19, 20, 23; log 17 ends normally): all four are
+     'Access violation at game, address:0x7E2928, type:1' = a WRITE, and in all four the faulting address minus the logged
+     screen-surface start is 0x774CC0 = column 48, row 1018 of a surface logged as 1920x1017 - two rows below its last row.
+     Each on the FIRST frame after he spawned, straight after his own 'out 4' (nothing from the server in between). In the
+     Oct-29 FA.exe the 2D draw list is replayed at 'Put to Scr': the horizontal line (FUN_007d4010, the 'dlx32' trace) refuses
+     a line past the end of the surface with 'ERROR: Out of screen'; the vertical line (FUN_007d40c0) has NO such check. The
+     pilots run the Dec-8-2009 Developer build, which this machine does not have, so 0x7E2928 itself was not disassembled.
+     WHAT THE FOUR HAVE IN COMMON on the server side: the pylon words of his spawn (4th word of the out-4 payload). B-17G with
+     0x18 (15:52, and again as the first spawn of the next session, 15:54), B-25J with 0x80000600 (16:00), B-17G with 0x800
+     (16:52): four spawns with these loads, four crashes. Every other spawn of his that day lived: B-17G with 0x01000000 seven
+     times, B-25D 0x80000010 four times, P-38G, F4U-4C, C-47A, Yak-3. Three of the four came straight from the hangar (plane
+     browsing, 'out 77'). The four loads are his heaviest of the day: five, five, five and four ordnance entries; his
+     spawns that lived had two or three. BUT a count alone does not do it: Kiwi941 flew the B-17G with the 0x800 entry (and
+     one other) twice on 12-01 and stayed in, and SpUn himself flew two other planes with four and five entries on 12-01
+     without a crash. What his client had on 11-30 besides is the surface: 1920x1017 is not a full-screen mode (a 1080
+     desktop less task bar and title bar).
+     Flakmagic's log has the harmless twin: 27 x 'ERROR: Out of screen 412' = a 5-pixel line at row 991 of a 991-row surface.
+     READING: a client-side drawing overrun that needs (a) a screen surface shorter than the mode and (b) certain ordnance
+     loads. Not established: which screen element draws it (the Developer build was not read), Kiwi941's screen size.
+  Flakmagic, 'empty menu after seeing an aircraft lag' (11-30 23:15 UTC, log 05): the one LAGGING episode of the whole week in
+     the lag watch. His client stopped taking in what it was sent at about 23:14:57 UTC: a time check sent then was handled 34.5 s
+     late; 14.5 s late at 23:15:47 (lagperf: 257 datagrams behind, transport rtt 26 ms, his own frames on time, his clock where it
+     was); it caught up to 12.5 s and slipped again to 16.9 s. He left the flight at 23:16:05; the HQ screen's content was sent
+     at once and sat behind that queue; he pressed back to the lobby 8.6 s later - before it could have arrived. Server healthy
+     (rx thread 1.3 % busy, 19 datagrams/s to him). The padding declined ('no room for more datagrams a second'). What stopped
+     his intake is not in either log.
+  Bombs (Meno log 64 'my bomb disappeared'; Taurus 12-03): a bomb is the dropper's own client object; the server hears of it
+     only when it explodes (msg 31 / 51 damage, msg 52 crater). Meno 12-02: no report of any kind in the 40 s before his chat
+     line; his next drop at 22:07:08 destroyed an AA battery and left a crater. Taurus 23:46 UTC: his Tempest was spawned at
+     68,AX with 'ammo LIMITED 0kg' - the field's store was empty, his client said 'Ammunition limited to 0lb / No Bombs and
+     Rockets Available'; re-armed on the ground at 23:50:10 and :15 (500 kg each, flags 0x06); not one hit, crater or damage
+     report from that flight until a tank shot him down at 23:51:28. Whether a plane spawned without ordnance gets live bombs
+     from a ground re-arm is not established. His '12:30-1PM Eastern' drops fall before his log starts (first flight in it
+     18:53 UTC); in that flight every explosion he reported was booked.
+  FILES: server.py (VERSION v968f11k, 3085027 B, sha1 9fa1f4c41bd2...). web_server.py, fa_logging.py unchanged. MODERATION.md:
+     `killscore`. Backup of the base: _scratch/server.py.bak_v968f11j-stable (= the bank). Patch _scratch/patch_11k.py.
+  TESTS: _scratch/test_11k.py 46 pass - a model of the client's queued kill line replays Taurus's eight tanks and the crash on
+     both wires (old: 250 x 7, -920, -920 = his event list; new: 250 x 8, then -920 on the exit line only); soldier, train,
+     lorry (decoy, not held, plain delete) with fake timers; Meno's TAB message byte for byte (the old walker drops nothing, the
+     new one drops all eight tanks and both lorries, re-arms the peer plane, starts no cooldown; a range cull in flight still
+     does). Regression: test_11e 82, 11f 39, 11g 22, 11i 54, 11j 17, 10w 150, 10w_web 8, 10z 21, 11b 15, 11c 15, 11d 19, 10r 72,
+     10t 37, 10u 17, 10v 9, 10a 11, 10n 36, 10e 9, 10k 72, 10q 35, 9w 26, 9x 18, 9y 22 - all pass.
+  NOT SEEN ON A CLIENT: all three fixes. To see them: (1) kill two or more tanks in one pass, each cyan line must carry 250 and a
+     crash afterwards must not put its number on a tank line; a lorry and a train line must carry 100 / the train score.
+     (2) in an arena that does not score, destroy a building: 'Score:0', and the HQ score unchanged. (3) spawn at a field with
+     an enemy column in range, TAB to another field at once, fly back: the tanks must be there (server log: 'TANKCULL <pilot>
+     dropped tank ..' at the TAB, 're-created N tank(s) .. (back in range)' on the way back).
+  NOT DEPLOYED. NOT BANKED.
+
+v968f11l  A BUILDING KILL LINE CARRIES ITS POINTS (EVERY PLANE) + ORDNANCE RELEASE LOG   (2026-12-05 01:05 local, Alon 00:53 on the
+          two open points of v968f11k: "fighters should score on buildings in the fighter score" and, on the bomb-release log,
+          "good idea")
+  1. BUILDING KILLS. Fighters DID score on buildings in the fighter score - the server booked every one (Meno 12-02: +150 +300
+     +50 +450 +100 'ground kill -> FIGHTER score'). What was wrong is the LINE on the pilot's screen: 'Score:0'.
+       WHY: v783f5 put the killer's new category total into the msg 36; the lookup asked db_get_pilot_stat25 for 'score', the key
+       is 'fighter_score', so a fighter's 36 has carried 0.0 since then. Client, FUN_004f9d90, per 7-byte record [obj][camp][f32]:
+       queue the line with his scores as they are; if f32 > 0.0 store it as his FIGHTER score when bit 0 of the plane's class
+       byte is set, else as his BOMBER score; print the head of the queue with 'Score:' = new - stored. With 0.0 nothing is
+       stored and the line prints 0; the points arrive with the stat block behind it, silently.
+       THE CLASS BYTE (the question left open in v968f11k) is byte +0xa of PLANES\LIST\<plane>.pli (plane +0x1a78 -> info +0x50,
+       loader 0x4c7540; file dword 0 = the roster id). Read from the archives for all 121 roster ids: 1 fighter (80 planes),
+       2 attack, 4 dive / torpedo / light bomber, 8 medium, 16 heavy, 32 transport. The game's 41 non-fighters are the server's
+       BOMBER_PLANE_NAMES with TWO exceptions: FW-190F-8 is class 1 (fighter; the server books it as a bomber) and J9Y is
+       class 2 (attack; the server books it as a fighter). Table: _scratch/pli_class_by_id.json.
+       NOW (recs36_with_totals, GK36_FIGHTER_TOTAL on): every record of a booked kill carries a RUNNING total of the score the
+       client files the plane under - old total + the points of the objects so far. Each line reads its own points; several
+       objects in one pass no longer give one number and blanks (that was so on bombers too). `killscore buildings off` = the
+       wire of v968f11k.
+       FOUND WITH IT: an FW-190F-8 pilot was being sent his BOMBER total, which his client filed as his FIGHTER score - his
+       building lines showed the difference of his two scores until the stat block put it right (Meno flew it on 11-30 and
+       12-01). For these two planes the 36 now carries the client-side total plus the points; the line is right and the stat
+       block behind it leaves both scores as booked.
+       NOT CHANGED: which score the server books to (is_bomber_plane) - FW-190F-8 building and air points still go to the
+       BOMBER score, J9Y's to the FIGHTER score, against the game's own classes. That is a scoring rule (it also decides
+       Kills>Fighters / Kills>Bombers for a victim in these planes and the spawn fuel draw by class): ALON TO DECIDE.
+       Kills that are not booked still carry 0.0 (v968f11k). The paratroop / tank-fire credit path is as it was.
+  2. ORDNANCE RELEASE LOG (tag ORDN, log only - nothing sent, nothing changed on the wire).
+       Every plane update carries the plane's ordnance word: FUN_004c8930 unpacks the position from update +0 (FUN_007cca00) and
+       hands the dword at update +0x22 to FUN_004adc80, which compares it with what the plane still carries and, when the new
+       word is smaller, makes the dropped bomb / rocket / torpedo on the peers. One bit per loaded store, a release clears
+       bits. In relay_telemetry's frame that is pl[43:47] (4 head + [7][tick][onum]); update 79 B, 81 / 83 with gunner bytes.
+       This corrects the base I was unsure of in v968f11k (record +0x22 would have been pl[41]).
+         ORDN  Taurus@HQ (Tempest): released store bit(s) [3] - ordnance word 0x0000008c -> 0x00000084 at 68,AX, 152 m / 500 ft
+               above sea level, 61 s after spawn [pylon words of the spawn ..]          (the words once per life)
+         ORDN  Taurus@HQ: 20 s after the release of 23:50:41 (store bit(s) [3]): 1 x damage on ground objects (msg 31),
+               1 x crater (msg 52)        |   .. : NOTHING reported by his client - no damage (31 / 51 / 75), no crater (52)
+       Also: bits coming back = a re-arm; a life that ends inside the 20 s gets its outcome then. Hooks: one call in
+       relay_telemetry for the pilot's own frames (frames of 84 / 86 / 88 bytes only), one each where msg 31, 51, 52, 75 arrive.
+       SAFETY: a word that changes more than 40 times in a life is not an ordnance word - that life goes quiet; three such
+       lives and the log switches itself off. `ordn`, `ordn on|off`, `ordn offset <9..84>`, `ordn wait <s>`.
+       NOT KNOWN YET: which bit is which store (the spawn's pylon words are logged beside the first release to work it out);
+       whether guns or drop tanks touch the word; heights are above sea level, not above ground. The 20 s outcome counts ALL
+       his reports in that time, gunfire included - 'NOTHING reported' is the line that settles a dud.
+  FILES: server.py (VERSION v968f11l, 3095656 B, sha1 a045671b8cf3...). MODERATION.md: `ordn`, `killscore buildings`.
+     Backups: _scratch/server.py.bak_v968f11k, .bak_v968f11j-stable. Patch _scratch/patch_11l.py.
+  TESTS: _scratch/test_11l.py 44 pass - all 121 roster ids against the class bytes dumped from the archives; a model of the
+     client's msg-36 handler: Meno's five buildings read 150 / 300 / 50 / 450 / 100 (old wire: 0), three tents and a
+     decoration in one pass, a B-17G, the FW-190F-8 (old wire: Score:-2850 on the test scores) and the J9Y, each ending on
+     the booked scores; the release log with frames of 84 / 86 / 88 bytes, outcome with reports, without, at the end of a
+     life, re-arm, the noise guard and its switch-off, the console. test_11k 46; regression as in v968f11k - all pass.
+  NOT SEEN ON A CLIENT: both. (1) destroy a building in a fighter: the line must read its points; with `killscore buildings off`
+     it reads 0 again. (2) drop one bomb: one ORDN release line at that moment and one outcome line 20 s later; if the word
+     turns out noisy the log says so and stops by itself.
+  NOT DEPLOYED. NOT BANKED.
+
+v968f11m  FW-190F-8 IS BOOKED AS A FIGHTER + MENO'S CTD OF 12-04 22:57 UTC READ   (2026-12-05 01:25 local, Alon 01:05 on the two
+          planes where the game's class and the server's list differ: "both fighters"; and "meno just reported a CTD", messages70)
+  CHANGED: "FW-190F-8" is out of BOMBER_PLANE_NAMES (40 planes left). From this build everything is_bomber_plane decides treats it
+     as a fighter: points earned in it (air kills, buildings, tanks, bonuses) and its loss penalties go to the FIGHTER score,
+     shooting one down counts under Kills > Fighters, the default value / spawn-draw fallbacks take the fighter figure (its
+     own table entries are untouched), the web plane list shows it as a fighter. The J9Y was a fighter on the server already
+     and stays one. Points booked to a pilot's bomber score in the FW-190F-8 before this build stay where they are.
+     With that the J9Y is the one plane the client files differently (class 2, attack): its building-kill line is still made
+     right by recs36_with_totals (v968f11l).
+  MENO, CTD 12-04 22:57:41 (his clock; 22:57:43 server), messages70 - 'Assertion failed (Buffer)', SoundInterface.cpp line 115:
+     the two lines before it are 'ERROR: Error in DirectSound: DSERR_BUFFERLOST' and 'ERROR: DS: Can't create sound buffer'.
+     The client asked DirectSound for a sound buffer, was refused, and the Developer build asserts on the missing buffer
+     instead of going on without the sound. Windows returns BUFFERLOST when the audio device under the game has gone away or
+     been taken over - the default playback device changing, a USB / Bluetooth headset or an HDMI monitor dropping out,
+     another program seizing the device. Nothing the server sends carries sound.
+     SAME SIGNATURE BEFORE, three times, three other pilots: DBD_GCEXTREME 09-07 (48 BUFFERLOST lines first), a log of 09-09
+     (2,816 of them), _SilverFox_ 10-02. In those the buffers were already being lost before the fatal create.
+     AROUND IT on the server: Skyyr was shot down by Bama at 22:57:39, respawned at 22:57:42 and was re-armed at :43.75; Meno's
+     client logged the 'Repair PlnID:45 .. _Skyyr_' for that 0.1 s before the error. Ordinary traffic - the same message
+     passed 63 times earlier in his session. His frames stopped; the server saw the freeze at 22:57:50.
+     Not established: what happened to his audio device at that second (his side).
+  FOUND IN THE SAME LOG, NOT CHANGED: 2,176 x 'ERROR: IPC net PlnID:23; 6, BZRD_Scraps_wCw Cur:0, New:0, Net:10100000' between
+     22:40:27 and 22:49:57 (3.8 a second for 9.5 minutes, ended 7.7 minutes before the CTD). Scraps re-armed on the ground at
+     22:40:29 (TC FULL loadout-restore); the loadout block his client sent 74 ms after the grant - relayed to three peers -
+     said 'Full=1, Load:0', while his plane updates carried ordnance word 0x10100000 (two bombs) from then on: on the peers
+     his Tempest had no bombs to match, and every update logged the mismatch until he had dropped both (Net:10000000 for the
+     last 527). The peers did not see those bombs fall. It is the flood v279 describes for a grant inside the spawn window,
+     here after a ground re-arm; the server also keeps that block to replay to peers who re-create his plane. OPEN.
+     (It also shows the ordnance word at work: Tempest, two bombs = bits 20 and 28; one dropped = bit 28 left.)
+  ALSO SEEN: Meno's screen surface is 1920x1017 as well - so that size is not peculiar to SpUn (v968f11k said his window was
+     the odd one out; it is not).
+  FILES: server.py (VERSION v968f11m, 3096128 B, sha1 370487991358...). Backups _scratch/server.py.bak_v968f11l, .bak_v968f11k,
+     .bak_v968f11j-stable. Patch _scratch/patch_11m.py.
+  TESTS: test_11l 45 pass (version-aware: 40 planes booked to the bomber score, the FW-190F-8 run ends with the points in
+     the fighter score), test_11k 46, regression (11e 11f 11j 11d 10r 10n 10k 10a 9w 9x 9y) all pass.
+  NOT DEPLOYED. NOT BANKED.
+
+RESEARCH  DO WE NEED A DIRECTSOUND DLL? (the 'Assertion failed (Buffer)' CTD, SoundInterface.cpp line 115)   (2026-12-05 01:35 local,
+          Alon 01:11: "check if we need a direct sound dll. this happened many times in the past") - nothing built, nothing installed
+  HOW THE CLIENT USES DIRECTSOUND (FA.exe Oct-29 build, sound module dated Mar 14 2008, read in the disassembly):
+     imports the SYSTEM DSOUND.dll (no dsound.dll in the game folder); DirectSoundCreate on the default device (0x976ac1);
+     SetCooperativeLevel 3 = EXCLUSIVE unless the flag at 0xc615d8 is set (then 1 = NORMAL); primary buffer flags 0x91
+     (primary + 3D + volume) and a 3D listener; every sound = CreateSoundBuffer with a 36-byte desc, flags 0xE0 (volume, pan,
+     frequency - no focus flag, no hardware / software choice) at FUN_00976170.
+     NO RECOVERY: the module never calls IDirectSoundBuffer::Restore. A failed GetStatus is logged ('DS: Can't get buffer
+     status') and the buffer is treated as free - survivable. A failed CreateSoundBuffer logs 'DS: Can't create sound buffer',
+     returns no buffer, and the caller asserts on it = the CTD. So from the moment Windows reports the device or its buffers
+     lost, the next NEW sound ends the game.
+  IN THE LOGS HELD HERE (176 files): four CTDs with this signature - DBD_GCEXTREME 09-07 (48 BUFFERLOST lines in the 0.1 s
+     before), an unnamed log of 09-09 (buffers lost from 10 s after start, 2,816 lines over 93 s, CTD at the first new sound),
+     _SilverFox_ 10-02 (the create failed with a code the client does not know: 'Unknown error'), Meno 12-04 (BUFFERLOST on
+     the create itself).
+  VERDICT: Windows is not missing a DLL - DirectSound is there and works until the audio device under the game is invalidated
+     (device removed or switched, format changed, another program taking it exclusively); the game has no code to get over
+     that. A drop-in dsound.dll beside FA.exe (the way d3d8.dll / d3d9.dll are shipped) is the one client-side fix that needs
+     no change to the game: DSOAL (kcat/dsoal: dsound.dll + OpenAL Soft renamed dsoal-aldrv.dll) takes the game's DirectSound
+     calls into its own mixer, where creating a buffer does not depend on the Windows endpoint.
+     NOT ESTABLISHED: that DSOAL runs with FA at all (EXCLUSIVE level, 3D listener, 36-byte descs); what it does when the device
+     drops (OpenAL Soft keeps a lost device 'disconnected' unless it is reopened - likely silence until restart, not a CTD);
+     whether the release build (FA42R.EXE) asserts in the same place. TEST BEFORE SHIPPING: a copy of the client with the two
+     DLLs; sound in the hangar and in flight; then disable / unplug the playback device mid-flight, with and without them.
+  TEST PACKAGE (Alon 01:22: "worth trying. download please and i'll send the files to meno. if this stops the problem then we
+     will bundle this with the release"): dsoal_test\FA_DSOAL_test_r699.zip (1,258,692 B) = dsoal_test\FA_DSOAL_test\ - dsound.dll
+     (520,192 B, sha256 fd6d4874...), dsoal-aldrv.dll (1,804,800 B, sha256 d18e8007...), alsoft.ini (defaults), README_FA.txt,
+     licences. Source: github.com/kcat/dsoal releases, archive DSOAL_r699.zip (DSOAL master r699 2026-11-23 + OpenAL Soft
+     master r11134 2026-12-02; the project publishes automated master builds only, no stable release), folder DSOAL/Win32.
+     CHECKED WITHOUT RUNNING IT: both DLLs are 32-bit like the game; FA.exe / FA42r.exe / FA42b.exe import DSOUND.dll by
+     ordinal #1 and #2 only (DirectSoundCreate, DirectSoundEnumerateA) and the replacement exports exactly those ordinals, so
+     the DLL beside the exe is the one that gets loaded. NEEDS the Visual C++ 2015-2022 x86 runtime (MSVCP140, VCRUNTIME140,
+     MSVCP140_ATOMIC_WAIT) - a bundle in the launcher has to bring or check that. NOT RUN with Fighter Ace by anyone yet;
+     C:\games\FA untouched.
+
+RESEARCH (no code change)  THE BOMB SIGHT, OFFLINE AGAINST ONLINE   (2026-12-05 06:50 local, Alon 06:25: "players are reporting a
+     discrepancy between the offline games bomb sight and the online game ... Bombers bomb site is off, and it changes. Some drops
+     are spot on, others are 1/2" behind the point of drop" + Taurus's messages00.log offline / messages01.log online, 11-30)
+  THE TWO SESSIONS: offline = "09 Level Bombing Training" (GameDefs\Training9.cfg, TRN02, B-17, air start, first impact 77 s after
+     the start); online = live arena "TC Reborn Beta II" (same terrain, same target scene 57 "Tank Factory"), B-17G from the
+     ground at AF 7, first impact 14 min after the spawn, second life 15 min. Online client log clean (no errors, time checks even).
+     Arena settings that differ: [Physics] Model arcade/intermediate, Wind no/yes (constant, Speed 2 Dir 0 in both [Weather]),
+     HitMoments, PayloadWeight, PayloadDrag, PayloadMoments, FiringMoments no/yes, Trimmers auto/manual, DragOnAOA 10/100,
+     CriticalAOA 150/100, Compressibility no/yes, LimitedBombs no/yes. ([Reality] TimeSpeed 1/2 is the day clock, next to
+     NightSpeed and Latitude at 0x580a33 - not physics.)
+  WHO DOES WHAT (FA.exe of Oct 29 2009; the pilots run the Dec 8 build, not available): the server neither aims nor moves a bomb.
+     SIGHT = FUN_0041a5c0 (bombardier camera, view 0xc): a computed impact point, every frame, by FORMULA - fall time
+     t = (sqrt(vz^2 + 19.62*AGL) + vz)/9.81 (no drag), loss f = min(k*(1 + 0.0045*(speed - 111.12))*t*(1 + c*t), 0.45), ground
+     distance = ((A + W) - f*A)*t, twice against the terrain height at the point; k and c from two tables of SIX entries, one per
+     bomb class (0xbf51ac: .01 .0075 .0032 .0032 .0031 .001; 0xbf5194: .004 .016 .019 .022 .026 .032), class taken from the
+     payload words plane+0xb0c/+0xb1c/+0xb14. A = air-relative velocity plane+0x484 (phys+0x290), W = wind plane+0x41c (phys+0x228).
+     BOMB = FUN_005004c0 (50 steps/s), started by FUN_00543eb0 with the same A, the plane's axes and turn rates, a scatter of
+     0.05-0.2 m/s, and W*0.02 added to the position every step when the plane's wind flag (phys+0x8c) is set; drag
+     0.35*4pi*d^2*v^2/(9.81*m) with d and m from PLANES\WPN\BOMBTBL.TBB (28 bombs: class, nation, kg, mm, cm), a normal force and
+     a weathervane on the angle to the airflow, transonic rise above Mach 0.8. Plane: FUN_0054eff0 moves it by A + W.
+     -> THE WIND IS IN BOTH, the same vector; none of the other physics flags is read by the sight or by the bomb.
+  RECONSTRUCTION (_scratch\bombsight\bsim.py - sight formula and bomb step rebuilt in Python, never run against a client):
+     US 1000 lb M65 (class 4): sight and bomb agree within about 10 m from 500 to 4000 m and 70-130 m/s - the formula fits THIS
+     bomb, which is also the check that the rebuild is faithful. US 2000 lb M66 (class 5: 907 kg, 590 mm): the bomb lands SHORT
+     of the sight point by 14 m at 500 m, 27 at 1000, 48 at 2000, 69 at 3000, 89 at 4000, 121 at 6000 (90 m/s; more when faster).
+     US 500 lb M64: short 16 / 33 / 65 / 97 / 132 / 200. US 250 lb M57: LONG 21 / 45 / 103 / 166 / 234 / 387. Table: table.txt.
+     At 3000 m with the 2000 lb bomb: wind 2 m/s along the track +-5 m, across 5 m sideways; nose 6 deg up 0.5 m; climbing or
+     sinking 3 m/s under 1 m; pitch rate 0.1 rad/s 0.1 m (b17_2000lb_factors.txt). Seen from the sight the 2000 lb miss is
+     0.4 deg at 500 m, 0.8-1.0 deg from 2000 m up - a fraction of an inch on the screen, the size reported.
+  TAURUS ONLINE: spawn payload 00000080 00000000 00000040 00000001 00000080 00000000 = plane+0xaf0 (builder FUN_004c8840), centre
+     group count word 0x01000000 -> bits 22-24 = 4 bombs of class 5 = 4 x M66 2000 lb. The offline loadout and the two heights
+     are NOT in either log (TrainingMission9.spp is not readable from the archives with the zlib scan).
+  VERDICT: not the netcode and not something the server computes. As far as the Oct-29 code goes it is not the arena's wind or
+     flight model either; the sight is a fitted formula per bomb class and the bomb is simulated from the bomb table, and the
+     two part company with the bomb type, the height and the speed - which also reads as 'it changes'. NOT ESTABLISHED: that the
+     offline run was spot on BECAUSE of its height / loadout (unknown); that the Dec-8 build has the same tables; the rebuild
+     against a real drop. TEST: offline or on the local server, B-17G with the same 4 x 2000 lb, level at 1000 m and at 3000 m ->
+     should be near at 1000 and about 70 m short at 3000; then a 1000 lb load at 3000 m -> should be on the point.
+     NO SERVER-SIDE FIX EXISTS for the sight itself (sight tables in the exe, bomb table in the client data). Note for v968f11l:
+     ORDN_WAIT_S = 20 s is shorter than a fall from above about 1,700 m (27 s from 3,000 m) - 'ordn wait 60' before using the
+     release log on level bombers.

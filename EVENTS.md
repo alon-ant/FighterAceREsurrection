@@ -206,7 +206,7 @@ most points - or most air kills with `"victory": "kills"` - wins ("GE WINS", or 
 - Point keys, points per unit: `kill_fighter`, `kill_bomber`, `kill_any` (air kills, bombers/attackers/
   transports count as bombers); `scene_trigger`; `scene_capture`; `capture_specific {"46": 50}`;
   `hold_specific {"46": 1}` (per minute the team owns the scene); `scene_damage` (per 1 % of damage
-  dealt to any scene); `damage_specific {"46": 2}` (per 1 % on that scene); `bridge`; `tank`; `train`;
+  dealt to any scene); `damage_specific {"46": 2}` (per 1 % on that scene); `bridge`; `tank`; `train`; `ship` (a ship destroyed - v968f10r);
   `troops_drop` (per troop chute landed); supplies: `supply_delivered` (per tonne landed and
   unloaded at a friendly field), `supply_airdrop` (per tonne air-dropped on a scene),
   `supply_specific {"46": 5}` (per tonne reaching that scene, either way - overrides the two

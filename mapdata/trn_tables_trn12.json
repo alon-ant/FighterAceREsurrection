@@ -1,0 +1,4580 @@
+{
+ "terrain": 12,
+ "counts": {
+  "gst": 22,
+  "gat": 5,
+  "got": 111,
+  "gsi": 2,
+  "goi": 243
+ },
+ "gst": [
+  {
+   "i": 0,
+   "name": "Airfield",
+   "raw_tail": "ce457a44000000000000000000401c46"
+  },
+  {
+   "i": 1,
+   "name": "Airfield",
+   "raw_tail": "ce457a44000000000000000000401c46"
+  },
+  {
+   "i": 2,
+   "name": "Airfield",
+   "raw_tail": "ce457a44000000000000000000401c46"
+  },
+  {
+   "i": 3,
+   "name": "Airfield",
+   "raw_tail": "ce457a44000000000000000000401c46"
+  },
+  {
+   "i": 4,
+   "name": "Airfield",
+   "raw_tail": "ce457a44000000000000000000401c46"
+  },
+  {
+   "i": 5,
+   "name": "Planes Factory",
+   "raw_tail": "8a51564303000000ffffffff00401c46"
+  },
+  {
+   "i": 6,
+   "name": "Tank Factory",
+   "raw_tail": "1cc46a4303000000ffffffff00401c46"
+  },
+  {
+   "i": 7,
+   "name": "Village",
+   "raw_tail": "e21c124302000000ffffffff00401c46"
+  },
+  {
+   "i": 8,
+   "name": "Village01",
+   "raw_tail": "28f5f64202000000ffffffff00401c46"
+  },
+  {
+   "i": 9,
+   "name": "Planes Factory 01",
+   "raw_tail": "847b574303000000ffffffff00401c46"
+  },
+  {
+   "i": 10,
+   "name": "Tank Factory 01",
+   "raw_tail": "c54f684303000000ffffffff00401c46"
+  },
+  {
+   "i": 11,
+   "name": "Bomber Airfield",
+   "raw_tail": "e0c9bc44010000000000000000401c46"
+  },
+  {
+   "i": 12,
+   "name": "Bomber Airfield",
+   "raw_tail": "9e14bc44010000000000000000401c46"
+  },
+  {
+   "i": 13,
+   "name": "Bomber Airfield",
+   "raw_tail": "1113bc44010000000000000000401c46"
+  },
+  {
+   "i": 14,
+   "name": "Bomber Airfield",
+   "raw_tail": "0865bc44010000000000000000401c46"
+  },
+  {
+   "i": 15,
+   "name": "Bomber Airfield",
+   "raw_tail": "360ebc44010000000000000000401c46"
+  },
+  {
+   "i": 16,
+   "name": "Figter AF",
+   "raw_tail": "609a2444000000000000000000401c46"
+  },
+  {
+   "i": 17,
+   "name": "Bomber Airfield ",
+   "raw_tail": "2d07a04401000000010000000060ea46"
+  },
+  {
+   "i": 18,
+   "name": "Airfield",
+   "raw_tail": "289d244400000000000000000060ea46"
+  },
+  {
+   "i": 19,
+   "name": "Eastern Island",
+   "raw_tail": "ce8a8d44010000000300000000401c46"
+  },
+  {
+   "i": 20,
+   "name": "Bomber Airfield ",
+   "raw_tail": "2d07a04401000000020000000060ea46"
+  },
+  {
+   "i": 21,
+   "name": "Sand Island",
+   "raw_tail": "c54ddf44000000000400000000401c46"
+  }
+ ],
+ "got": [
+  {
+   "i": 0,
+   "name": "Hangar",
+   "value": 150,
+   "life": 2000,
+   "repair": 200,
+   "radius": 0,
+   "category": 0,
+   "prod_num": 2000,
+   "prod_kind": 2,
+   "prod_index": 0,
+   "destroy_mode": 0
+  },
+  {
+   "i": 1,
+   "name": "Hangar",
+   "value": 150,
+   "life": 2000,
+   "repair": 200,
+   "radius": 0,
+   "category": 0,
+   "prod_num": 2001,
+   "prod_kind": 2,
+   "prod_index": 1,
+   "destroy_mode": 0
+  },
+  {
+   "i": 2,
+   "name": "Hardened Ammo Bunker",
+   "value": 500,
+   "life": 1000,
+   "repair": 100,
+   "radius": 0,
+   "category": 0,
+   "prod_num": 1000,
+   "prod_kind": 1,
+   "prod_index": 0,
+   "destroy_mode": 0
+  },
+  {
+   "i": 3,
+   "name": "Flak battery",
+   "value": 100,
+   "life": 600,
+   "repair": 60,
+   "radius": 0,
+   "category": 3,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 4,
+   "name": "Flak battery",
+   "value": 100,
+   "life": 600,
+   "repair": 60,
+   "radius": 0,
+   "category": 3,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 5,
+   "name": "AA battery",
+   "value": 100,
+   "life": 200,
+   "repair": 40,
+   "radius": 0,
+   "category": 1,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 6,
+   "name": "AA battery",
+   "value": 100,
+   "life": 300,
+   "repair": 60,
+   "radius": 0,
+   "category": 2,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 7,
+   "name": "Headquarters",
+   "value": 100,
+   "life": 2100,
+   "repair": 420,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 8,
+   "name": "Headquarters",
+   "value": 100,
+   "life": 2100,
+   "repair": 420,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 9,
+   "name": "Headquarters",
+   "value": 100,
+   "life": 2100,
+   "repair": 420,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 10,
+   "name": "Headquarters",
+   "value": 100,
+   "life": 2100,
+   "repair": 420,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 11,
+   "name": "Headquarters",
+   "value": 100,
+   "life": 2100,
+   "repair": 420,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 12,
+   "name": "Large Ammo Bunker",
+   "value": 120,
+   "life": 1000,
+   "repair": 100,
+   "radius": 0,
+   "category": 0,
+   "prod_num": 1001,
+   "prod_kind": 1,
+   "prod_index": 1,
+   "destroy_mode": 0
+  },
+  {
+   "i": 13,
+   "name": "Ammo Bunker",
+   "value": 100,
+   "life": 1000,
+   "repair": 100,
+   "radius": 0,
+   "category": 0,
+   "prod_num": 4,
+   "prod_kind": 0,
+   "prod_index": 4,
+   "destroy_mode": 0
+  },
+  {
+   "i": 14,
+   "name": "Shed",
+   "value": 10,
+   "life": 300,
+   "repair": 25,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 15,
+   "name": "Shed",
+   "value": 10,
+   "life": 200,
+   "repair": 25,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 16,
+   "name": "Shed",
+   "value": 5,
+   "life": 150,
+   "repair": 25,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 17,
+   "name": "Antenna",
+   "value": 120,
+   "life": 1000,
+   "repair": 50,
+   "radius": 25000,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 18,
+   "name": "Antenna",
+   "value": 100,
+   "life": 600,
+   "repair": 50,
+   "radius": 10000,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 19,
+   "name": "Tree",
+   "value": 0,
+   "life": 0,
+   "repair": 0,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 20,
+   "name": "Tree",
+   "value": 0,
+   "life": 0,
+   "repair": 0,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 21,
+   "name": "Tree",
+   "value": 0,
+   "life": 0,
+   "repair": 0,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 22,
+   "name": "Ammo Factory",
+   "value": 300,
+   "life": 2000,
+   "repair": 100,
+   "radius": 0,
+   "category": 0,
+   "prod_num": 1003,
+   "prod_kind": 1,
+   "prod_index": 3,
+   "destroy_mode": 0
+  },
+  {
+   "i": 23,
+   "name": "Tank Factory",
+   "value": 300,
+   "life": 2000,
+   "repair": 100,
+   "radius": 0,
+   "category": 0,
+   "prod_num": 2002,
+   "prod_kind": 2,
+   "prod_index": 2,
+   "destroy_mode": 0
+  },
+  {
+   "i": 24,
+   "name": "Plane Factory",
+   "value": 300,
+   "life": 2000,
+   "repair": 100,
+   "radius": 0,
+   "category": 0,
+   "prod_num": 2003,
+   "prod_kind": 2,
+   "prod_index": 3,
+   "destroy_mode": 0
+  },
+  {
+   "i": 25,
+   "name": "Fuel Factory",
+   "value": 450,
+   "life": 3000,
+   "repair": 120,
+   "radius": 0,
+   "category": 0,
+   "prod_num": 1002,
+   "prod_kind": 1,
+   "prod_index": 2,
+   "destroy_mode": 1
+  },
+  {
+   "i": 26,
+   "name": "Fuel Tank",
+   "value": 40,
+   "life": 500,
+   "repair": 50,
+   "radius": 0,
+   "category": 0,
+   "prod_num": 1008,
+   "prod_kind": 1,
+   "prod_index": 8,
+   "destroy_mode": 1
+  },
+  {
+   "i": 27,
+   "name": "Fuel Tank",
+   "value": 50,
+   "life": 600,
+   "repair": 50,
+   "radius": 0,
+   "category": 0,
+   "prod_num": 1,
+   "prod_kind": 0,
+   "prod_index": 1,
+   "destroy_mode": 1
+  },
+  {
+   "i": 28,
+   "name": "Hardened Fuel Tank",
+   "value": 120,
+   "life": 1000,
+   "repair": 100,
+   "radius": 0,
+   "category": 0,
+   "prod_num": 2,
+   "prod_kind": 0,
+   "prod_index": 2,
+   "destroy_mode": 1
+  },
+  {
+   "i": 29,
+   "name": "Metal Factory",
+   "value": 200,
+   "life": 1000,
+   "repair": 100,
+   "radius": 0,
+   "category": 0,
+   "prod_num": 1004,
+   "prod_kind": 1,
+   "prod_index": 4,
+   "destroy_mode": 0
+  },
+  {
+   "i": 30,
+   "name": "House",
+   "value": 50,
+   "life": 500,
+   "repair": 50,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 31,
+   "name": "House",
+   "value": 50,
+   "life": 500,
+   "repair": 50,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 32,
+   "name": "House",
+   "value": 50,
+   "life": 500,
+   "repair": 50,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 33,
+   "name": "House",
+   "value": 50,
+   "life": 500,
+   "repair": 50,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 34,
+   "name": "House",
+   "value": 50,
+   "life": 500,
+   "repair": 50,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 35,
+   "name": "Church",
+   "value": 100,
+   "life": 1000,
+   "repair": 200,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 36,
+   "name": "Rail Yard",
+   "value": 150,
+   "life": 2000,
+   "repair": 100,
+   "radius": 0,
+   "category": 0,
+   "prod_num": 3,
+   "prod_kind": 0,
+   "prod_index": 3,
+   "destroy_mode": 0
+  },
+  {
+   "i": 37,
+   "name": "Airfield",
+   "value": -1,
+   "life": 0,
+   "repair": 0,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 3
+  },
+  {
+   "i": 38,
+   "name": "Bomber Airfield",
+   "value": -1,
+   "life": 0,
+   "repair": 0,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 3
+  },
+  {
+   "i": 39,
+   "name": "",
+   "value": -1,
+   "life": 0,
+   "repair": 0,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 3
+  },
+  {
+   "i": 40,
+   "name": "",
+   "value": -1,
+   "life": 0,
+   "repair": 0,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 3
+  },
+  {
+   "i": 41,
+   "name": "",
+   "value": -1,
+   "life": 0,
+   "repair": 0,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 3
+  },
+  {
+   "i": 42,
+   "name": "Hangar",
+   "value": 180,
+   "life": 2000,
+   "repair": 160,
+   "radius": 0,
+   "category": 0,
+   "prod_num": 2005,
+   "prod_kind": 2,
+   "prod_index": 5,
+   "destroy_mode": 0
+  },
+  {
+   "i": 43,
+   "name": "Commander's house",
+   "value": 20,
+   "life": 500,
+   "repair": 100,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 44,
+   "name": "Sock",
+   "value": 0,
+   "life": 0,
+   "repair": 0,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 4
+  },
+  {
+   "i": 45,
+   "name": "Little house",
+   "value": 10,
+   "life": 300,
+   "repair": 20,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 46,
+   "name": "HeadQuarters",
+   "value": 100,
+   "life": 2100,
+   "repair": 420,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 47,
+   "name": "BrickHouse",
+   "value": 10,
+   "life": 500,
+   "repair": 100,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 48,
+   "name": "Sarai",
+   "value": 10,
+   "life": 500,
+   "repair": 100,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 49,
+   "name": "Workshop",
+   "value": 50,
+   "life": 500,
+   "repair": 50,
+   "radius": 0,
+   "category": 0,
+   "prod_num": 10,
+   "prod_kind": 0,
+   "prod_index": 10,
+   "destroy_mode": 0
+  },
+  {
+   "i": 50,
+   "name": "Quarters",
+   "value": 50,
+   "life": 500,
+   "repair": 50,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 51,
+   "name": "Barrel",
+   "value": 0,
+   "life": 5,
+   "repair": 2,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 1
+  },
+  {
+   "i": 52,
+   "name": "Barrel",
+   "value": 0,
+   "life": 5,
+   "repair": 2,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 1
+  },
+  {
+   "i": 53,
+   "name": "Barrel",
+   "value": 0,
+   "life": 5,
+   "repair": 2,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 1
+  },
+  {
+   "i": 54,
+   "name": "Barrel",
+   "value": 0,
+   "life": 5,
+   "repair": 2,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 1
+  },
+  {
+   "i": 55,
+   "name": "Barrel",
+   "value": 0,
+   "life": 5,
+   "repair": 2,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 1
+  },
+  {
+   "i": 56,
+   "name": "Barrel",
+   "value": 0,
+   "life": 5,
+   "repair": 2,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 1
+  },
+  {
+   "i": 57,
+   "name": "Flak battery",
+   "value": 100,
+   "life": 600,
+   "repair": 60,
+   "radius": 0,
+   "category": 3,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 58,
+   "name": "Fir-grove",
+   "value": 0,
+   "life": 50,
+   "repair": 5,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 59,
+   "name": "Fir",
+   "value": 0,
+   "life": 13,
+   "repair": 3,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 2
+  },
+  {
+   "i": 60,
+   "name": "Fir",
+   "value": 0,
+   "life": 13,
+   "repair": 3,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 2
+  },
+  {
+   "i": 61,
+   "name": "Grove",
+   "value": 0,
+   "life": 50,
+   "repair": 5,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 62,
+   "name": "Fir",
+   "value": 0,
+   "life": 13,
+   "repair": 3,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 2
+  },
+  {
+   "i": 63,
+   "name": "Fir",
+   "value": 0,
+   "life": 13,
+   "repair": 3,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 2
+  },
+  {
+   "i": 64,
+   "name": "Birchwood",
+   "value": 0,
+   "life": 50,
+   "repair": 5,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 65,
+   "name": "Tree",
+   "value": 0,
+   "life": 10,
+   "repair": 3,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 2
+  },
+  {
+   "i": 66,
+   "name": "Tree",
+   "value": 0,
+   "life": 10,
+   "repair": 3,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 2
+  },
+  {
+   "i": 67,
+   "name": "Tree",
+   "value": 0,
+   "life": 10,
+   "repair": 3,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 2
+  },
+  {
+   "i": 68,
+   "name": "Tree",
+   "value": 0,
+   "life": 10,
+   "repair": 3,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 2
+  },
+  {
+   "i": 69,
+   "name": "Tree",
+   "value": 0,
+   "life": 10,
+   "repair": 3,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 2
+  },
+  {
+   "i": 70,
+   "name": "Tree",
+   "value": 0,
+   "life": 10,
+   "repair": 3,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 2
+  },
+  {
+   "i": 71,
+   "name": "Tree",
+   "value": 0,
+   "life": 10,
+   "repair": 3,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 2
+  },
+  {
+   "i": 72,
+   "name": "Tree",
+   "value": 0,
+   "life": 10,
+   "repair": 3,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 2
+  },
+  {
+   "i": 73,
+   "name": "Tree",
+   "value": 0,
+   "life": 10,
+   "repair": 3,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 2
+  },
+  {
+   "i": 74,
+   "name": "Tree",
+   "value": 0,
+   "life": 10,
+   "repair": 3,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 2
+  },
+  {
+   "i": 75,
+   "name": "Fir",
+   "value": 0,
+   "life": 13,
+   "repair": 3,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 2
+  },
+  {
+   "i": 76,
+   "name": "Fir",
+   "value": 0,
+   "life": 13,
+   "repair": 3,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 2
+  },
+  {
+   "i": 77,
+   "name": "Fir",
+   "value": 0,
+   "life": 13,
+   "repair": 3,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 2
+  },
+  {
+   "i": 78,
+   "name": "Fir",
+   "value": 0,
+   "life": 13,
+   "repair": 3,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 2
+  },
+  {
+   "i": 79,
+   "name": "Fir",
+   "value": 0,
+   "life": 13,
+   "repair": 3,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 2
+  },
+  {
+   "i": 80,
+   "name": "Fir",
+   "value": 0,
+   "life": 13,
+   "repair": 3,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 2
+  },
+  {
+   "i": 81,
+   "name": "Field Hospital",
+   "value": 50,
+   "life": 200,
+   "repair": 25,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 82,
+   "name": "Headquarters",
+   "value": 25,
+   "life": 200,
+   "repair": 25,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 83,
+   "name": "Tent",
+   "value": 25,
+   "life": 200,
+   "repair": 25,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 84,
+   "name": "Ammo Storage",
+   "value": 50,
+   "life": 200,
+   "repair": 50,
+   "radius": 0,
+   "category": 0,
+   "prod_num": 11,
+   "prod_kind": 0,
+   "prod_index": 11,
+   "destroy_mode": 1
+  },
+  {
+   "i": 85,
+   "name": "Fuel Storage",
+   "value": 50,
+   "life": 200,
+   "repair": 50,
+   "radius": 0,
+   "category": 0,
+   "prod_num": 12,
+   "prod_kind": 0,
+   "prod_index": 12,
+   "destroy_mode": 1
+  },
+  {
+   "i": 86,
+   "name": "Fuel tanks",
+   "value": 50,
+   "life": 600,
+   "repair": 50,
+   "radius": 0,
+   "category": 0,
+   "prod_num": 13,
+   "prod_kind": 0,
+   "prod_index": 13,
+   "destroy_mode": 1
+  },
+  {
+   "i": 87,
+   "name": "Fuel tanks",
+   "value": 50,
+   "life": 600,
+   "repair": 50,
+   "radius": 0,
+   "category": 0,
+   "prod_num": 14,
+   "prod_kind": 0,
+   "prod_index": 14,
+   "destroy_mode": 1
+  },
+  {
+   "i": 88,
+   "name": "Palm-tree",
+   "value": 0,
+   "life": 13,
+   "repair": 3,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 2
+  },
+  {
+   "i": 89,
+   "name": "Palm-tree",
+   "value": 0,
+   "life": 13,
+   "repair": 3,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 2
+  },
+  {
+   "i": 90,
+   "name": "Palm-tree",
+   "value": 0,
+   "life": 13,
+   "repair": 3,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 2
+  },
+  {
+   "i": 91,
+   "name": "Long Strip",
+   "value": -1,
+   "life": 0,
+   "repair": 0,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 3
+  },
+  {
+   "i": 92,
+   "name": "Barrack",
+   "value": 50,
+   "life": 500,
+   "repair": 50,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 93,
+   "name": "Barrack",
+   "value": 50,
+   "life": 500,
+   "repair": 50,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 94,
+   "name": "Barrack",
+   "value": 50,
+   "life": 500,
+   "repair": 50,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 95,
+   "name": "Barbed Wire",
+   "value": 5,
+   "life": 50,
+   "repair": 5,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 96,
+   "name": "Barrack",
+   "value": 50,
+   "life": 500,
+   "repair": 50,
+   "radius": 0,
+   "category": 0,
+   "prod_num": 1007,
+   "prod_kind": 1,
+   "prod_index": 7,
+   "destroy_mode": 0
+  },
+  {
+   "i": 97,
+   "name": "Barrack",
+   "value": 50,
+   "life": 500,
+   "repair": 50,
+   "radius": 0,
+   "category": 0,
+   "prod_num": 1006,
+   "prod_kind": 1,
+   "prod_index": 6,
+   "destroy_mode": 0
+  },
+  {
+   "i": 98,
+   "name": "Storehouse",
+   "value": 50,
+   "life": 500,
+   "repair": 50,
+   "radius": 0,
+   "category": 0,
+   "prod_num": 1005,
+   "prod_kind": 1,
+   "prod_index": 5,
+   "destroy_mode": 0
+  },
+  {
+   "i": 99,
+   "name": "Dump",
+   "value": 50,
+   "life": 500,
+   "repair": 50,
+   "radius": 0,
+   "category": 0,
+   "prod_num": 15,
+   "prod_kind": 0,
+   "prod_index": 15,
+   "destroy_mode": 1
+  },
+  {
+   "i": 100,
+   "name": "Field Hospital",
+   "value": 50,
+   "life": 200,
+   "repair": 25,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 101,
+   "name": "Headquarters",
+   "value": 25,
+   "life": 200,
+   "repair": 25,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 102,
+   "name": "Tent",
+   "value": 25,
+   "life": 200,
+   "repair": 25,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 103,
+   "name": "AA Battery",
+   "value": 100,
+   "life": 200,
+   "repair": 40,
+   "radius": 0,
+   "category": 1,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 104,
+   "name": "Small Strip",
+   "value": -1,
+   "life": 0,
+   "repair": 0,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 3
+  },
+  {
+   "i": 105,
+   "name": "House",
+   "value": 50,
+   "life": 500,
+   "repair": 50,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 106,
+   "name": "House",
+   "value": 50,
+   "life": 500,
+   "repair": 50,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 107,
+   "name": "Pier",
+   "value": 0,
+   "life": 0,
+   "repair": 0,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 108,
+   "name": "Lighthouse",
+   "value": 100,
+   "life": 1000,
+   "repair": 100,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 0
+  },
+  {
+   "i": 109,
+   "name": "Second Strip",
+   "value": -1,
+   "life": 0,
+   "repair": 0,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 3
+  },
+  {
+   "i": 110,
+   "name": "Third Strip",
+   "value": -1,
+   "life": 0,
+   "repair": 0,
+   "radius": 0,
+   "category": 0,
+   "prod_num": -1,
+   "prod_kind": null,
+   "prod_index": null,
+   "destroy_mode": 3
+  }
+ ],
+ "gsi": [
+  {
+   "i": 0,
+   "scene_type": 19,
+   "camp": 0,
+   "flags": 98304,
+   "x": 77075.59375,
+   "y": -76150.1171875,
+   "tail": "7acefb3e00401c46",
+   "type_name": "Eastern Island"
+  },
+  {
+   "i": 1,
+   "scene_type": 21,
+   "camp": 4,
+   "flags": 98308,
+   "x": 72748.234375,
+   "y": -76635.421875,
+   "tail": "dc2b2f4100401c46",
+   "type_name": "Sand Island"
+  }
+ ],
+ "goi": [
+  {
+   "i": 0,
+   "type": 17,
+   "scene": 0,
+   "x": 76794.5,
+   "y": -76718.0234375,
+   "tail": "f331b34012bb493ffe9b1d3f0000000000000000000000000000803f"
+  },
+  {
+   "i": 1,
+   "type": 88,
+   "scene": 0,
+   "x": 77783.546875,
+   "y": -75754.5546875,
+   "tail": "9999f940000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 2,
+   "type": 90,
+   "scene": 0,
+   "x": 76949.4375,
+   "y": -76746.578125,
+   "tail": "9999f940000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 3,
+   "type": 91,
+   "scene": 0,
+   "x": 77276.84375,
+   "y": -76417.078125,
+   "tail": "fad6f840707873bf76379ebe0000000000000000000000000000803f"
+  },
+  {
+   "i": 4,
+   "type": 46,
+   "scene": 0,
+   "x": 77425.0625,
+   "y": -76100.4296875,
+   "tail": "d1f8e9407cf3273fa634413f0000000000000000000000000000803f"
+  },
+  {
+   "i": 5,
+   "type": 46,
+   "scene": 0,
+   "x": 77996.46875,
+   "y": -76420.8046875,
+   "tail": "9999f94071972ebfff393b3f0000000000000000000000000000803f"
+  },
+  {
+   "i": 6,
+   "type": 42,
+   "scene": 0,
+   "x": 77663.0,
+   "y": -76108.6796875,
+   "tail": "47850c4123d531bfa62638bf0000000000000000000000000000803f"
+  },
+  {
+   "i": 7,
+   "type": 87,
+   "scene": 0,
+   "x": 77710.96875,
+   "y": -75779.15625,
+   "tail": "ac801141a72638bf22d5313f0000000000000000000000000000803f"
+  },
+  {
+   "i": 8,
+   "type": 86,
+   "scene": 0,
+   "x": 77619.59375,
+   "y": -75817.5390625,
+   "tail": "43eb0f41254c2b3fbd3e3e3f0000000000000000000000000000803f"
+  },
+  {
+   "i": 9,
+   "type": 26,
+   "scene": 0,
+   "x": 77238.8125,
+   "y": -76257.453125,
+   "tail": "39eccd40000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 10,
+   "type": 26,
+   "scene": 0,
+   "x": 77670.71875,
+   "y": -75760.953125,
+   "tail": "88e01a41000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 11,
+   "type": 26,
+   "scene": 0,
+   "x": 77660.328125,
+   "y": -75800.9140625,
+   "tail": "34821941000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 12,
+   "type": 44,
+   "scene": 0,
+   "x": 77765.6875,
+   "y": -76314.2421875,
+   "tail": "184e0041000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 13,
+   "type": 44,
+   "scene": 0,
+   "x": 77780.65625,
+   "y": -76197.21875,
+   "tail": "9c4afe40000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 14,
+   "type": 44,
+   "scene": 0,
+   "x": 76646.6875,
+   "y": -76688.2734375,
+   "tail": "8ac1f340000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 15,
+   "type": 57,
+   "scene": 0,
+   "x": 76816.09375,
+   "y": -76762.9140625,
+   "tail": "4bc0c240895966be517079bf0000000000000000000000000000803f"
+  },
+  {
+   "i": 16,
+   "type": 5,
+   "scene": 0,
+   "x": 77391.4375,
+   "y": -76305.0,
+   "tail": "f8d91841000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 17,
+   "type": 6,
+   "scene": 0,
+   "x": 77299.28125,
+   "y": -76196.515625,
+   "tail": "a4b8c8408c101abf61734c3f0000000000000000000000000000803f"
+  },
+  {
+   "i": 18,
+   "type": 88,
+   "scene": 0,
+   "x": 77727.3125,
+   "y": -75659.0625,
+   "tail": "54f51041000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 19,
+   "type": 89,
+   "scene": 0,
+   "x": 77716.515625,
+   "y": -75678.390625,
+   "tail": "1d9b1841000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 20,
+   "type": 90,
+   "scene": 0,
+   "x": 77709.125,
+   "y": -75657.359375,
+   "tail": "d0740541000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 21,
+   "type": 88,
+   "scene": 0,
+   "x": 77731.859375,
+   "y": -75670.4296875,
+   "tail": "19561541000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 22,
+   "type": 89,
+   "scene": 0,
+   "x": 77729.59375,
+   "y": -75630.0703125,
+   "tail": "a059fa40000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 23,
+   "type": 88,
+   "scene": 0,
+   "x": 77693.78125,
+   "y": -75673.84375,
+   "tail": "fc9c0141000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 24,
+   "type": 90,
+   "scene": 0,
+   "x": 77741.53125,
+   "y": -75657.359375,
+   "tail": "0b6f0d41000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 25,
+   "type": 89,
+   "scene": 0,
+   "x": 78105.53125,
+   "y": -76364.859375,
+   "tail": "5ae2d140000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 26,
+   "type": 88,
+   "scene": 0,
+   "x": 78095.921875,
+   "y": -76345.625,
+   "tail": "9b6cad40000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 27,
+   "type": 89,
+   "scene": 0,
+   "x": 78087.1875,
+   "y": -76358.734375,
+   "tail": "3d3bf240000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 28,
+   "type": 90,
+   "scene": 0,
+   "x": 78102.03125,
+   "y": -76378.84375,
+   "tail": "7677f940000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 29,
+   "type": 88,
+   "scene": 0,
+   "x": 77865.921875,
+   "y": -76636.9140625,
+   "tail": "1852a540000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 30,
+   "type": 89,
+   "scene": 0,
+   "x": 77845.46875,
+   "y": -76630.3984375,
+   "tail": "9758c140000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 31,
+   "type": 90,
+   "scene": 0,
+   "x": 77869.65625,
+   "y": -76621.09375,
+   "tail": "2798bc40000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 32,
+   "type": 88,
+   "scene": 0,
+   "x": 77846.390625,
+   "y": -76612.7265625,
+   "tail": "076ede40000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 33,
+   "type": 89,
+   "scene": 0,
+   "x": 77879.875,
+   "y": -76626.6796875,
+   "tail": "8989aa40000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 34,
+   "type": 90,
+   "scene": 0,
+   "x": 77861.28125,
+   "y": -76604.3515625,
+   "tail": "b6bcdf40000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 35,
+   "type": 88,
+   "scene": 0,
+   "x": 77756.6875,
+   "y": -76372.2421875,
+   "tail": "70490241000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 36,
+   "type": 89,
+   "scene": 0,
+   "x": 77767.40625,
+   "y": -76387.46875,
+   "tail": "14420441000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 37,
+   "type": 90,
+   "scene": 0,
+   "x": 77769.65625,
+   "y": -76369.984375,
+   "tail": "5cb90241000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 38,
+   "type": 88,
+   "scene": 0,
+   "x": 77748.234375,
+   "y": -76385.2109375,
+   "tail": "062c0641000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 39,
+   "type": 89,
+   "scene": 0,
+   "x": 77744.28125,
+   "y": -76363.21875,
+   "tail": "284f0341000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 40,
+   "type": 89,
+   "scene": 0,
+   "x": 77335.1875,
+   "y": -76770.0546875,
+   "tail": "0f788240000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 41,
+   "type": 90,
+   "scene": 0,
+   "x": 77341.75,
+   "y": -76769.5078125,
+   "tail": "2a408040000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 42,
+   "type": 88,
+   "scene": 0,
+   "x": 77368.53125,
+   "y": -76773.3359375,
+   "tail": "61dd5040000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 43,
+   "type": 89,
+   "scene": 0,
+   "x": 77340.109375,
+   "y": -76785.90625,
+   "tail": "2df85740000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 44,
+   "type": 88,
+   "scene": 0,
+   "x": 76614.1875,
+   "y": -76751.5234375,
+   "tail": "ddb2c440000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 45,
+   "type": 89,
+   "scene": 0,
+   "x": 76618.21875,
+   "y": -76767.609375,
+   "tail": "0f0fa640000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 46,
+   "type": 90,
+   "scene": 0,
+   "x": 76627.25,
+   "y": -76754.5390625,
+   "tail": "e910b840000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 47,
+   "type": 88,
+   "scene": 0,
+   "x": 76647.359375,
+   "y": -76769.6171875,
+   "tail": "872f9040000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 48,
+   "type": 89,
+   "scene": 0,
+   "x": 76646.34375,
+   "y": -76742.4765625,
+   "tail": "49beba40000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 49,
+   "type": 90,
+   "scene": 0,
+   "x": 76666.46875,
+   "y": -76758.5625,
+   "tail": "20158e40000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 50,
+   "type": 88,
+   "scene": 0,
+   "x": 77378.875,
+   "y": -76023.8671875,
+   "tail": "3fae8640000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 51,
+   "type": 89,
+   "scene": 0,
+   "x": 77371.15625,
+   "y": -76040.3984375,
+   "tail": "8c0a8e40000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 52,
+   "type": 90,
+   "scene": 0,
+   "x": 77394.3125,
+   "y": -76030.4765625,
+   "tail": "9cc39840000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 53,
+   "type": 88,
+   "scene": 0,
+   "x": 77385.484375,
+   "y": -76048.1171875,
+   "tail": "9e22a040000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 54,
+   "type": 89,
+   "scene": 0,
+   "x": 77368.9375,
+   "y": -76056.9375,
+   "tail": "5ce79940000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 55,
+   "type": 90,
+   "scene": 0,
+   "x": 77409.75,
+   "y": -76022.7578125,
+   "tail": "f08aa040000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 56,
+   "type": 92,
+   "scene": 0,
+   "x": 77142.21875,
+   "y": -76341.0,
+   "tail": "ce55de407d1b44bfbb8d243f0000000000000000000000000000803f"
+  },
+  {
+   "i": 57,
+   "type": 93,
+   "scene": 0,
+   "x": 77152.6875,
+   "y": -76329.21875,
+   "tail": "8adddb407d1b443fbb8d24bf0000000000000000000000000000803f"
+  },
+  {
+   "i": 58,
+   "type": 93,
+   "scene": 0,
+   "x": 77162.515625,
+   "y": -76317.7578125,
+   "tail": "1065d9400af3463f231b21bf0000000000000000000000000000803f"
+  },
+  {
+   "i": 59,
+   "type": 92,
+   "scene": 0,
+   "x": 77072.703125,
+   "y": -76322.34375,
+   "tail": "5e72c240be3e3e3f244c2b3f0000000000000000000000000000803f"
+  },
+  {
+   "i": 60,
+   "type": 93,
+   "scene": 0,
+   "x": 77061.953125,
+   "y": -76309.453125,
+   "tail": "3b06b6400af346bf231b21bf0000000000000000000000000000803f"
+  },
+  {
+   "i": 61,
+   "type": 94,
+   "scene": 0,
+   "x": 77439.1875,
+   "y": -76002.453125,
+   "tail": "0577b340000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 62,
+   "type": 94,
+   "scene": 0,
+   "x": 77455.40625,
+   "y": -76002.8671875,
+   "tail": "48c6d340000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 63,
+   "type": 94,
+   "scene": 0,
+   "x": 77472.875,
+   "y": -76002.8671875,
+   "tail": "e1a1f640000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 64,
+   "type": 96,
+   "scene": 0,
+   "x": 77499.0,
+   "y": -75921.75,
+   "tail": "fad6f840a534413f7cf3273f0000000000000000000000000000803f"
+  },
+  {
+   "i": 65,
+   "type": 96,
+   "scene": 0,
+   "x": 77505.59375,
+   "y": -75936.2890625,
+   "tail": "46f1f840bd3e3ebf264c2bbf0000000000000000000000000000803f"
+  },
+  {
+   "i": 66,
+   "type": 97,
+   "scene": 0,
+   "x": 76823.75,
+   "y": -76703.4453125,
+   "tail": "547be140000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 67,
+   "type": 97,
+   "scene": 0,
+   "x": 76835.375,
+   "y": -76740.34375,
+   "tail": "6ff2f1409e067f3fbe7eb23d0000000000000000000000000000803f"
+  },
+  {
+   "i": 68,
+   "type": 92,
+   "scene": 0,
+   "x": 77190.25,
+   "y": -76264.8984375,
+   "tail": "ddb0c240ba8d243f7d1b443f0000000000000000000000000000803f"
+  },
+  {
+   "i": 69,
+   "type": 93,
+   "scene": 0,
+   "x": 77196.609375,
+   "y": -76282.375,
+   "tail": "99c5d040ba8d243f7d1b443f0000000000000000000000000000803f"
+  },
+  {
+   "i": 70,
+   "type": 97,
+   "scene": 0,
+   "x": 76291.34375,
+   "y": -76676.796875,
+   "tail": "b836f840000000bfd7b35d3f0000000000000000000000000000803f"
+  },
+  {
+   "i": 71,
+   "type": 98,
+   "scene": 0,
+   "x": 77142.15625,
+   "y": -76269.0703125,
+   "tail": "1e61b540a72638bf22d5313f0000000000000000000000000000803f"
+  },
+  {
+   "i": 72,
+   "type": 98,
+   "scene": 0,
+   "x": 77111.59375,
+   "y": -76299.953125,
+   "tail": "de36c0407d1b443fbb8d24bf0000000000000000000000000000803f"
+  },
+  {
+   "i": 73,
+   "type": 98,
+   "scene": 0,
+   "x": 77627.15625,
+   "y": -75882.6875,
+   "tail": "ebcbfa40ff393bbf72972e3f0000000000000000000000000000803f"
+  },
+  {
+   "i": 74,
+   "type": 99,
+   "scene": 0,
+   "x": 77107.828125,
+   "y": -76237.1171875,
+   "tail": "74a965407cf3273fa634413f0000000000000000000000000000803f"
+  },
+  {
+   "i": 75,
+   "type": 99,
+   "scene": 0,
+   "x": 77083.0625,
+   "y": -76262.2734375,
+   "tail": "f08e94403b5e563d2fa67f3f0000000000000000000000000000803f"
+  },
+  {
+   "i": 76,
+   "type": 99,
+   "scene": 0,
+   "x": 77148.03125,
+   "y": -76227.75,
+   "tail": "a6c66b40a534413f7cf3273f0000000000000000000000000000803f"
+  },
+  {
+   "i": 77,
+   "type": 99,
+   "scene": 0,
+   "x": 77597.09375,
+   "y": -76116.6796875,
+   "tail": "eb242241a726383f22d5313f0000000000000000000000000000803f"
+  },
+  {
+   "i": 78,
+   "type": 99,
+   "scene": 0,
+   "x": 77648.3125,
+   "y": -75867.078125,
+   "tail": "ea8ffd4022d531bfa726383f0000000000000000000000000000803f"
+  },
+  {
+   "i": 79,
+   "type": 102,
+   "scene": 0,
+   "x": 77219.65625,
+   "y": -76307.8203125,
+   "tail": "288ae040ba8d243f7d1b443f0000000000000000000000000000803f"
+  },
+  {
+   "i": 80,
+   "type": 102,
+   "scene": 0,
+   "x": 77213.40625,
+   "y": -76315.2578125,
+   "tail": "dc2ae240b98d243f7d1b443f0000000000000000000000000000803f"
+  },
+  {
+   "i": 81,
+   "type": 102,
+   "scene": 0,
+   "x": 77207.3125,
+   "y": -76323.0703125,
+   "tail": "9ef7e340ba8d243f7d1b443f0000000000000000000000000000803f"
+  },
+  {
+   "i": 82,
+   "type": 101,
+   "scene": 0,
+   "x": 77202.921875,
+   "y": -76296.3984375,
+   "tail": "8b02d940ba8d243f7d1b443f0000000000000000000000000000803f"
+  },
+  {
+   "i": 83,
+   "type": 103,
+   "scene": 0,
+   "x": 77047.328125,
+   "y": -76293.5390625,
+   "tail": "bf3ba640000000bfd7b35d3f0000000000000000000000000000803f"
+  },
+  {
+   "i": 84,
+   "type": 103,
+   "scene": 0,
+   "x": 76800.1875,
+   "y": -76626.8828125,
+   "tail": "9999f940000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 85,
+   "type": 103,
+   "scene": 0,
+   "x": 77733.3125,
+   "y": -76330.9921875,
+   "tail": "d9300341431dafbeb28f703f0000000000000000000000000000803f"
+  },
+  {
+   "i": 86,
+   "type": 103,
+   "scene": 0,
+   "x": 77610.796875,
+   "y": -76081.671875,
+   "tail": "5d951041ba8d243f7d1b443f0000000000000000000000000000803f"
+  },
+  {
+   "i": 87,
+   "type": 103,
+   "scene": 0,
+   "x": 77482.046875,
+   "y": -75913.2421875,
+   "tail": "0926f940ba8d24bf7d1b443f0000000000000000000000000000803f"
+  },
+  {
+   "i": 88,
+   "type": 57,
+   "scene": 0,
+   "x": 77675.65625,
+   "y": -76703.3125,
+   "tail": "91cfb240945ef03eda0862bf0000000000000000000000000000803f"
+  },
+  {
+   "i": 89,
+   "type": 57,
+   "scene": 0,
+   "x": 76285.15625,
+   "y": -76710.8671875,
+   "tail": "7d11fc407a379ebe717873bf0000000000000000000000000000803f"
+  },
+  {
+   "i": 90,
+   "type": 6,
+   "scene": 0,
+   "x": 77866.5,
+   "y": -76006.78125,
+   "tail": "4e54e740ae19593fcaa8073f0000000000000000000000000000803f"
+  },
+  {
+   "i": 91,
+   "type": 5,
+   "scene": 0,
+   "x": 77205.828125,
+   "y": -76170.3828125,
+   "tail": "18786640a726383f22d5313f0000000000000000000000000000803f"
+  },
+  {
+   "i": 92,
+   "type": 107,
+   "scene": 0,
+   "x": 77046.0625,
+   "y": -76136.2890625,
+   "tail": "5869813a254c2bbfbd3e3e3f0000000000000000000000000000803f"
+  },
+  {
+   "i": 93,
+   "type": 109,
+   "scene": 0,
+   "x": 77365.59375,
+   "y": -76250.8984375,
+   "tail": "3b36f94073972ebffe393bbf0000000000000000000000000000803f"
+  },
+  {
+   "i": 94,
+   "type": 110,
+   "scene": 0,
+   "x": 77837.65625,
+   "y": -76184.6796875,
+   "tail": "fad6f840f404353ff50435bf0000000000000000000000000000803f"
+  },
+  {
+   "i": 95,
+   "type": 104,
+   "scene": 1,
+   "x": 71895.859375,
+   "y": -77302.9453125,
+   "tail": "7add5641a43441bf7ef327bf0000000000000000000000000000803f"
+  },
+  {
+   "i": 96,
+   "type": 17,
+   "scene": 1,
+   "x": 72676.5625,
+   "y": -75959.859375,
+   "tail": "91fd3641000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 97,
+   "type": 46,
+   "scene": 1,
+   "x": 72365.53125,
+   "y": -76757.1484375,
+   "tail": "75d851417c1b443fbb8d243f0000000000000000000000000000803f"
+  },
+  {
+   "i": 98,
+   "type": 92,
+   "scene": 1,
+   "x": 72391.125,
+   "y": -76726.3046875,
+   "tail": "2d5d4941b98d24bf7d1b443f0000000000000000000000000000803f"
+  },
+  {
+   "i": 99,
+   "type": 93,
+   "scene": 1,
+   "x": 72379.375,
+   "y": -76734.8046875,
+   "tail": "c30c4741b98d24bf7d1b443f0000000000000000000000000000803f"
+  },
+  {
+   "i": 100,
+   "type": 94,
+   "scene": 1,
+   "x": 72799.15625,
+   "y": -75870.609375,
+   "tail": "45436f41ba8d243f7d1b443f0000000000000000000000000000803f"
+  },
+  {
+   "i": 101,
+   "type": 94,
+   "scene": 1,
+   "x": 72811.703125,
+   "y": -75882.765625,
+   "tail": "07da7441ba8d243f7d1b443f0000000000000000000000000000803f"
+  },
+  {
+   "i": 102,
+   "type": 94,
+   "scene": 1,
+   "x": 72831.953125,
+   "y": -75899.6171875,
+   "tail": "a6387b41ba8d243f7d1b443f0000000000000000000000000000803f"
+  },
+  {
+   "i": 103,
+   "type": 94,
+   "scene": 1,
+   "x": 72845.46875,
+   "y": -75912.671875,
+   "tail": "c2dd7d41ba8d243f7d1b443f0000000000000000000000000000803f"
+  },
+  {
+   "i": 104,
+   "type": 94,
+   "scene": 1,
+   "x": 72865.84375,
+   "y": -75928.5703125,
+   "tail": "86c980410000003fd7b35d3f0000000000000000000000000000803f"
+  },
+  {
+   "i": 105,
+   "type": 92,
+   "scene": 1,
+   "x": 72707.953125,
+   "y": -75979.015625,
+   "tail": "43163d417c1b443fbb8d243f0000000000000000000000000000803f"
+  },
+  {
+   "i": 106,
+   "type": 93,
+   "scene": 1,
+   "x": 72718.625,
+   "y": -75992.1875,
+   "tail": "283240417c1b443fbb8d243f0000000000000000000000000000803f"
+  },
+  {
+   "i": 107,
+   "type": 93,
+   "scene": 1,
+   "x": 72746.5625,
+   "y": -76026.2578125,
+   "tail": "adfc48417c1b443fba8d243f0000000000000000000000000000803f"
+  },
+  {
+   "i": 108,
+   "type": 92,
+   "scene": 1,
+   "x": 72758.53125,
+   "y": -76039.015625,
+   "tail": "82b84d417c1b443fbb8d243f0000000000000000000000000000803f"
+  },
+  {
+   "i": 109,
+   "type": 93,
+   "scene": 1,
+   "x": 72795.5625,
+   "y": -76069.2421875,
+   "tail": "cbf052410000003fd7b35d3f0000000000000000000000000000803f"
+  },
+  {
+   "i": 110,
+   "type": 92,
+   "scene": 1,
+   "x": 72810.96875,
+   "y": -76079.9609375,
+   "tail": "fac04b410000003fd7b35d3f0000000000000000000000000000803f"
+  },
+  {
+   "i": 111,
+   "type": 93,
+   "scene": 1,
+   "x": 72826.125,
+   "y": -76089.28125,
+   "tail": "fd9846410000003fd7b35d3f0000000000000000000000000000803f"
+  },
+  {
+   "i": 112,
+   "type": 92,
+   "scene": 1,
+   "x": 73522.03125,
+   "y": -75926.4296875,
+   "tail": "76740b41d8b35dbfffffff3e0000000000000000000000000000803f"
+  },
+  {
+   "i": 113,
+   "type": 93,
+   "scene": 1,
+   "x": 73474.171875,
+   "y": -76003.1640625,
+   "tail": "77291c41d8b35dbfffffff3e0000000000000000000000000000803f"
+  },
+  {
+   "i": 114,
+   "type": 92,
+   "scene": 1,
+   "x": 73463.5625,
+   "y": -76021.9375,
+   "tail": "024a1941d8b35dbfffffff3e0000000000000000000000000000803f"
+  },
+  {
+   "i": 115,
+   "type": 96,
+   "scene": 1,
+   "x": 73514.5,
+   "y": -75944.234375,
+   "tail": "e5220e41feffff3ed7b35d3f0000000000000000000000000000803f"
+  },
+  {
+   "i": 116,
+   "type": 97,
+   "scene": 1,
+   "x": 73491.40625,
+   "y": -75978.8515625,
+   "tail": "31711641feffff3ed7b35d3f0000000000000000000000000000803f"
+  },
+  {
+   "i": 117,
+   "type": 96,
+   "scene": 1,
+   "x": 73502.125,
+   "y": -75961.5390625,
+   "tail": "a09712410000003fd7b35d3f0000000000000000000000000000803f"
+  },
+  {
+   "i": 118,
+   "type": 98,
+   "scene": 1,
+   "x": 73658.40625,
+   "y": -75935.9921875,
+   "tail": "d1f39d40ffffff3ed7b35d3f0000000000000000000000000000803f"
+  },
+  {
+   "i": 119,
+   "type": 98,
+   "scene": 1,
+   "x": 73643.96875,
+   "y": -75968.046875,
+   "tail": "c2e0ab40ffffff3ed7b35d3f0000000000000000000000000000803f"
+  },
+  {
+   "i": 120,
+   "type": 96,
+   "scene": 1,
+   "x": 73618.21875,
+   "y": -75997.8515625,
+   "tail": "6978c8400000003fd7b35d3f0000000000000000000000000000803f"
+  },
+  {
+   "i": 121,
+   "type": 92,
+   "scene": 1,
+   "x": 73667.890625,
+   "y": -75907.546875,
+   "tail": "58c59640d8b35dbfffffff3e0000000000000000000000000000803f"
+  },
+  {
+   "i": 122,
+   "type": 97,
+   "scene": 1,
+   "x": 73603.78125,
+   "y": -76022.2265625,
+   "tail": "8573d6400000003fd7b35d3f0000000000000000000000000000803f"
+  },
+  {
+   "i": 123,
+   "type": 96,
+   "scene": 1,
+   "x": 73642.609375,
+   "y": -76002.8125,
+   "tail": "3b3cae40d6b35dbf0000003f0000000000000000000000000000803f"
+  },
+  {
+   "i": 124,
+   "type": 102,
+   "scene": 1,
+   "x": 73400.1875,
+   "y": -76124.0390625,
+   "tail": "0b430b41d6b35d3f0100003f0000000000000000000000000000803f"
+  },
+  {
+   "i": 125,
+   "type": 102,
+   "scene": 1,
+   "x": 73353.359375,
+   "y": -76169.9609375,
+   "tail": "03680941d6b35d3f0100003f0000000000000000000000000000803f"
+  },
+  {
+   "i": 126,
+   "type": 102,
+   "scene": 1,
+   "x": 73387.125,
+   "y": -76145.40625,
+   "tail": "af910841d5b35d3f0100003f0000000000000000000000000000803f"
+  },
+  {
+   "i": 127,
+   "type": 102,
+   "scene": 1,
+   "x": 73371.75,
+   "y": -76160.71875,
+   "tail": "91bb0741d6b35d3f0100003f0000000000000000000000000000803f"
+  },
+  {
+   "i": 128,
+   "type": 101,
+   "scene": 1,
+   "x": 73384.71875,
+   "y": -76104.546875,
+   "tail": "bc4b1241d7b35d3f0000003f0000000000000000000000000000803f"
+  },
+  {
+   "i": 129,
+   "type": 100,
+   "scene": 1,
+   "x": 73368.84375,
+   "y": -76135.4375,
+   "tail": "56520e41000000bfd7b35d3f0000000000000000000000000000803f"
+  },
+  {
+   "i": 130,
+   "type": 42,
+   "scene": 1,
+   "x": 73379.203125,
+   "y": -76241.4921875,
+   "tail": "2fe7f740d7b35dbf010000bf0000000000000000000000000000803f"
+  },
+  {
+   "i": 131,
+   "type": 26,
+   "scene": 1,
+   "x": 73610.34375,
+   "y": -76167.75,
+   "tail": "ceb8b140000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 132,
+   "type": 26,
+   "scene": 1,
+   "x": 73595.5625,
+   "y": -76194.9765625,
+   "tail": "142eb040000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 133,
+   "type": 26,
+   "scene": 1,
+   "x": 73578.796875,
+   "y": -76226.8828125,
+   "tail": "461aa840000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 134,
+   "type": 0,
+   "scene": 1,
+   "x": 71944.359375,
+   "y": -76951.265625,
+   "tail": "562c4041000080bf6921a2330000000000000000000000000000803f"
+  },
+  {
+   "i": 135,
+   "type": 94,
+   "scene": 1,
+   "x": 73497.8125,
+   "y": -75648.84375,
+   "tail": "164bdf40431dafbeb28f703f0000000000000000000000000000803f"
+  },
+  {
+   "i": 136,
+   "type": 94,
+   "scene": 1,
+   "x": 73475.015625,
+   "y": -75652.921875,
+   "tail": "dc2bdb40431dafbeb28f703f0000000000000000000000000000803f"
+  },
+  {
+   "i": 137,
+   "type": 94,
+   "scene": 1,
+   "x": 73518.65625,
+   "y": -75641.6875,
+   "tail": "590de140431dafbeb28f703f0000000000000000000000000000803f"
+  },
+  {
+   "i": 138,
+   "type": 105,
+   "scene": 1,
+   "x": 73279.9375,
+   "y": -76255.1796875,
+   "tail": "19c40641000000bfd7b35d3f0000000000000000000000000000803f"
+  },
+  {
+   "i": 139,
+   "type": 105,
+   "scene": 1,
+   "x": 73246.484375,
+   "y": -76273.9765625,
+   "tail": "603312410100003fd7b35dbf0000000000000000000000000000803f"
+  },
+  {
+   "i": 140,
+   "type": 105,
+   "scene": 1,
+   "x": 73311.40625,
+   "y": -76339.453125,
+   "tail": "c246fe40d8b35d3fffffff3e0000000000000000000000000000803f"
+  },
+  {
+   "i": 141,
+   "type": 105,
+   "scene": 1,
+   "x": 73259.90625,
+   "y": -76368.7890625,
+   "tail": "18380941d9b35dbffbffffbe0000000000000000000000000000803f"
+  },
+  {
+   "i": 142,
+   "type": 105,
+   "scene": 1,
+   "x": 73161.90625,
+   "y": -75843.3203125,
+   "tail": "bf8c4741000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 143,
+   "type": 98,
+   "scene": 1,
+   "x": 73256.5,
+   "y": -75708.3359375,
+   "tail": "9ed70741d4d031be5c1c7c3f0000000000000000000000000000803f"
+  },
+  {
+   "i": 144,
+   "type": 98,
+   "scene": 1,
+   "x": 73171.96875,
+   "y": -76311.953125,
+   "tail": "5cd72641d8b35d3fffffff3e0000000000000000000000000000803f"
+  },
+  {
+   "i": 145,
+   "type": 106,
+   "scene": 1,
+   "x": 73003.59375,
+   "y": -76250.9375,
+   "tail": "05053741f8ffffbed8b35d3f0000000000000000000000000000803f"
+  },
+  {
+   "i": 146,
+   "type": 106,
+   "scene": 1,
+   "x": 72973.828125,
+   "y": -76199.8359375,
+   "tail": "4abf4141fbffffbed8b35d3f0000000000000000000000000000803f"
+  },
+  {
+   "i": 147,
+   "type": 106,
+   "scene": 1,
+   "x": 73018.65625,
+   "y": -76467.6640625,
+   "tail": "39c245410100003fd7b35dbf0000000000000000000000000000803f"
+  },
+  {
+   "i": 148,
+   "type": 106,
+   "scene": 1,
+   "x": 72986.9375,
+   "y": -76415.1875,
+   "tail": "64a244410100003fd7b35dbf0000000000000000000000000000803f"
+  },
+  {
+   "i": 149,
+   "type": 106,
+   "scene": 1,
+   "x": 72957.4375,
+   "y": -76367.09375,
+   "tail": "f55b42410100003fd7b35dbf0000000000000000000000000000803f"
+  },
+  {
+   "i": 150,
+   "type": 106,
+   "scene": 1,
+   "x": 72926.828125,
+   "y": -76317.8984375,
+   "tail": "560e40410100003fd7b35dbf0000000000000000000000000000803f"
+  },
+  {
+   "i": 151,
+   "type": 106,
+   "scene": 1,
+   "x": 72897.3125,
+   "y": -76270.890625,
+   "tail": "675c3c410100003fd7b35dbf0000000000000000000000000000803f"
+  },
+  {
+   "i": 152,
+   "type": 106,
+   "scene": 1,
+   "x": 72961.8125,
+   "y": -76501.5546875,
+   "tail": "53f14941030000bfd6b35d3f0000000000000000000000000000803f"
+  },
+  {
+   "i": 153,
+   "type": 106,
+   "scene": 1,
+   "x": 72931.1875,
+   "y": -76452.359375,
+   "tail": "3d834841030000bfd6b35d3f0000000000000000000000000000803f"
+  },
+  {
+   "i": 154,
+   "type": 106,
+   "scene": 1,
+   "x": 72902.78125,
+   "y": -76402.0703125,
+   "tail": "73f34641030000bfd6b35d3f0000000000000000000000000000803f"
+  },
+  {
+   "i": 155,
+   "type": 94,
+   "scene": 1,
+   "x": 73270.53125,
+   "y": -76159.4453125,
+   "tail": "7cb91c41000000bfd7b35d3f0000000000000000000000000000803f"
+  },
+  {
+   "i": 156,
+   "type": 94,
+   "scene": 1,
+   "x": 73146.5625,
+   "y": -76232.8359375,
+   "tail": "fc6f39410100003fd7b35dbf0000000000000000000000000000803f"
+  },
+  {
+   "i": 157,
+   "type": 93,
+   "scene": 1,
+   "x": 73086.0625,
+   "y": -76286.3828125,
+   "tail": "89cf2d41431dafbeb28f703f0000000000000000000000000000803f"
+  },
+  {
+   "i": 158,
+   "type": 107,
+   "scene": 1,
+   "x": 73707.15625,
+   "y": -76315.8359375,
+   "tail": "e886f93f7c1b44bfba8d243f0000000000000000000000000000803f"
+  },
+  {
+   "i": 159,
+   "type": 107,
+   "scene": 1,
+   "x": 73881.3125,
+   "y": -76376.9375,
+   "tail": "8088fe3f13d87fbfc5f20ebd0000000000000000000000000000803f"
+  },
+  {
+   "i": 160,
+   "type": 107,
+   "scene": 1,
+   "x": 73104.0,
+   "y": -75422.0,
+   "tail": "5c8e3440d7b35dbfffffffbe0000000000000000000000000000803f"
+  },
+  {
+   "i": 161,
+   "type": 107,
+   "scene": 1,
+   "x": 74080.8125,
+   "y": -76369.8671875,
+   "tail": "7080f03f14d87f3fdaf20e3d0000000000000000000000000000803f"
+  },
+  {
+   "i": 162,
+   "type": 107,
+   "scene": 1,
+   "x": 74259.546875,
+   "y": -76308.5859375,
+   "tail": "a488643fbd1b4f3f1979163f0000000000000000000000000000803f"
+  },
+  {
+   "i": 163,
+   "type": 107,
+   "scene": 1,
+   "x": 73819.796875,
+   "y": -75787.0546875,
+   "tail": "88c8dc400000803f2ebd3bb30000000000000000000000000000803f"
+  },
+  {
+   "i": 164,
+   "type": 107,
+   "scene": 1,
+   "x": 74018.703125,
+   "y": -75787.0625,
+   "tail": "5387ac400000803f2ebd3bb30000000000000000000000000000803f"
+  },
+  {
+   "i": 165,
+   "type": 107,
+   "scene": 1,
+   "x": 74217.875,
+   "y": -75787.0234375,
+   "tail": "f4693740000080bfda08e2320000000000000000000000000000803f"
+  },
+  {
+   "i": 166,
+   "type": 107,
+   "scene": 1,
+   "x": 74355.125,
+   "y": -75875.9609375,
+   "tail": "92eed13fc93fd0be1dde693f0000000000000000000000000000803f"
+  },
+  {
+   "i": 167,
+   "type": 107,
+   "scene": 1,
+   "x": 73288.578125,
+   "y": -75373.1328125,
+   "tail": "c02cef3f0000803f2ebd3bb30000000000000000000000000000803f"
+  },
+  {
+   "i": 168,
+   "type": 107,
+   "scene": 1,
+   "x": 73458.171875,
+   "y": -75304.9765625,
+   "tail": "68129d3fa726383f22d5313f0000000000000000000000000000803f"
+  },
+  {
+   "i": 169,
+   "type": 107,
+   "scene": 1,
+   "x": 73756.34375,
+   "y": -75385.796875,
+   "tail": "222d1740be3e3e3f244c2b3f0000000000000000000000000000803f"
+  },
+  {
+   "i": 170,
+   "type": 107,
+   "scene": 1,
+   "x": 73607.96875,
+   "y": -75519.2578125,
+   "tail": "16671940be3e3e3f244c2b3f0000000000000000000000000000803f"
+  },
+  {
+   "i": 171,
+   "type": 107,
+   "scene": 1,
+   "x": 73598.609375,
+   "y": -75337.6015625,
+   "tail": "5ee22240be3e3e3f244c2b3f0000000000000000000000000000803f"
+  },
+  {
+   "i": 172,
+   "type": 107,
+   "scene": 1,
+   "x": 73556.375,
+   "y": -75495.5703125,
+   "tail": "fe2a2b4079379ebe7178733f0000000000000000000000000000803f"
+  },
+  {
+   "i": 173,
+   "type": 44,
+   "scene": 1,
+   "x": 72201.625,
+   "y": -77125.53125,
+   "tail": "9ce35741000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 174,
+   "type": 44,
+   "scene": 1,
+   "x": 72067.96875,
+   "y": -77034.6953125,
+   "tail": "7add5641000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 175,
+   "type": 88,
+   "scene": 1,
+   "x": 72450.1875,
+   "y": -76682.2890625,
+   "tail": "e7825741000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 176,
+   "type": 89,
+   "scene": 1,
+   "x": 72435.109375,
+   "y": -76696.28125,
+   "tail": "770e5441000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 177,
+   "type": 90,
+   "scene": 1,
+   "x": 72469.5625,
+   "y": -76675.828125,
+   "tail": "18b75e41000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 178,
+   "type": 89,
+   "scene": 1,
+   "x": 72463.09375,
+   "y": -76693.0546875,
+   "tail": "3fed5f41000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 179,
+   "type": 88,
+   "scene": 1,
+   "x": 72740.859375,
+   "y": -75783.4765625,
+   "tail": "91bf2741000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 180,
+   "type": 89,
+   "scene": 1,
+   "x": 72743.875,
+   "y": -75807.640625,
+   "tail": "aa433641000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 181,
+   "type": 89,
+   "scene": 1,
+   "x": 72713.6875,
+   "y": -75798.578125,
+   "tail": "c0e02641000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 182,
+   "type": 90,
+   "scene": 1,
+   "x": 72724.25,
+   "y": -75825.765625,
+   "tail": "5be13c41000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 183,
+   "type": 88,
+   "scene": 1,
+   "x": 72748.40625,
+   "y": -75825.765625,
+   "tail": "4d8f4441000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 184,
+   "type": 88,
+   "scene": 1,
+   "x": 72763.515625,
+   "y": -75784.984375,
+   "tail": "e9442e41000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 185,
+   "type": 89,
+   "scene": 1,
+   "x": 72766.53125,
+   "y": -75806.1328125,
+   "tail": "29ed3e41000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 186,
+   "type": 90,
+   "scene": 1,
+   "x": 72713.6875,
+   "y": -75772.90625,
+   "tail": "3d192041000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 187,
+   "type": 90,
+   "scene": 1,
+   "x": 73432.234375,
+   "y": -75729.1015625,
+   "tail": "9283fa40000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 188,
+   "type": 90,
+   "scene": 1,
+   "x": 73415.3125,
+   "y": -75746.0234375,
+   "tail": "84cffe40000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 189,
+   "type": 89,
+   "scene": 1,
+   "x": 73432.234375,
+   "y": -75752.1796875,
+   "tail": "4e210441000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 190,
+   "type": 89,
+   "scene": 1,
+   "x": 73412.234375,
+   "y": -75712.1796875,
+   "tail": "ef1af540000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 191,
+   "type": 88,
+   "scene": 1,
+   "x": 73444.53125,
+   "y": -75736.796875,
+   "tail": "fca10741000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 192,
+   "type": 88,
+   "scene": 1,
+   "x": 73401.46875,
+   "y": -75758.3359375,
+   "tail": "95630141000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 193,
+   "type": 57,
+   "scene": 1,
+   "x": 72623.9375,
+   "y": -77104.359375,
+   "tail": "ebfba5405dba773e4d6578bf0000000000000000000000000000803f"
+  },
+  {
+   "i": 194,
+   "type": 6,
+   "scene": 1,
+   "x": 71888.65625,
+   "y": -77571.484375,
+   "tail": "ce12fe407b379e3e707873bf0000000000000000000000000000803f"
+  },
+  {
+   "i": 195,
+   "type": 57,
+   "scene": 1,
+   "x": 71777.375,
+   "y": -76839.015625,
+   "tail": "5a14a740ae1959bfcaa8073f0000000000000000000000000000803f"
+  },
+  {
+   "i": 196,
+   "type": 103,
+   "scene": 1,
+   "x": 71762.03125,
+   "y": -76872.3125,
+   "tail": "b495b440000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 197,
+   "type": 103,
+   "scene": 1,
+   "x": 72118.75,
+   "y": -76376.0078125,
+   "tail": "d17c2341000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 198,
+   "type": 5,
+   "scene": 1,
+   "x": 72049.4375,
+   "y": -75918.3984375,
+   "tail": "f27ccd40000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 199,
+   "type": 57,
+   "scene": 1,
+   "x": 73644.75,
+   "y": -75642.7265625,
+   "tail": "a886aa40bd1b4f3f1979163f0000000000000000000000000000803f"
+  },
+  {
+   "i": 200,
+   "type": 6,
+   "scene": 1,
+   "x": 73082.4375,
+   "y": -76592.3671875,
+   "tail": "31261041254c2b3fbd3e3ebf0000000000000000000000000000803f"
+  },
+  {
+   "i": 201,
+   "type": 103,
+   "scene": 1,
+   "x": 73473.6875,
+   "y": -75576.2109375,
+   "tail": "36d38c40000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 202,
+   "type": 103,
+   "scene": 1,
+   "x": 73441.71875,
+   "y": -76164.6640625,
+   "tail": "20e7fd40be3e3e3f244c2b3f0000000000000000000000000000803f"
+  },
+  {
+   "i": 203,
+   "type": 103,
+   "scene": 1,
+   "x": 72727.75,
+   "y": -76742.78125,
+   "tail": "b3372d41000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 204,
+   "type": 5,
+   "scene": 1,
+   "x": 72460.59375,
+   "y": -76938.2734375,
+   "tail": "30874141000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 205,
+   "type": 88,
+   "scene": 1,
+   "x": 73035.90625,
+   "y": -76371.265625,
+   "tail": "fa9c3c41000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 206,
+   "type": 89,
+   "scene": 1,
+   "x": 73060.046875,
+   "y": -76376.9453125,
+   "tail": "2be53941000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 207,
+   "type": 90,
+   "scene": 1,
+   "x": 73040.171875,
+   "y": -76388.3046875,
+   "tail": "8eb13d41000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 208,
+   "type": 88,
+   "scene": 1,
+   "x": 73058.625,
+   "y": -76398.953125,
+   "tail": "d13a3c41000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 209,
+   "type": 89,
+   "scene": 1,
+   "x": 72846.375,
+   "y": -76416.703125,
+   "tail": "aff33e41000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 210,
+   "type": 90,
+   "scene": 1,
+   "x": 72860.5625,
+   "y": -76424.5078125,
+   "tail": "b8894941000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 211,
+   "type": 89,
+   "scene": 1,
+   "x": 73359.65625,
+   "y": -76099.453125,
+   "tail": "91c21841000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 212,
+   "type": 90,
+   "scene": 1,
+   "x": 73332.015625,
+   "y": -76101.1796875,
+   "tail": "fa261e41000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 213,
+   "type": 88,
+   "scene": 1,
+   "x": 73349.296875,
+   "y": -76082.171875,
+   "tail": "63051f41000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 214,
+   "type": 89,
+   "scene": 1,
+   "x": 73369.171875,
+   "y": -76080.4453125,
+   "tail": "2c421b41000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 215,
+   "type": 108,
+   "scene": 1,
+   "x": 72856.03125,
+   "y": -75716.140625,
+   "tail": "7f251541b28f70bf431dafbe0000000000000000000000000000803f"
+  },
+  {
+   "i": 216,
+   "type": 5,
+   "scene": 1,
+   "x": 71760.96875,
+   "y": -77315.7421875,
+   "tail": "7add5641000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 217,
+   "type": 88,
+   "scene": 1,
+   "x": 71459.921875,
+   "y": -77523.8671875,
+   "tail": "afcd5241000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 218,
+   "type": 89,
+   "scene": 1,
+   "x": 71441.1875,
+   "y": -77541.859375,
+   "tail": "d87d4e41000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 219,
+   "type": 90,
+   "scene": 1,
+   "x": 71462.921875,
+   "y": -77542.609375,
+   "tail": "056f5341000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 220,
+   "type": 88,
+   "scene": 1,
+   "x": 71436.6875,
+   "y": -77517.1171875,
+   "tail": "d2604b41000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 221,
+   "type": 88,
+   "scene": 1,
+   "x": 72004.640625,
+   "y": -77476.15625,
+   "tail": "b5d81141000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 222,
+   "type": 89,
+   "scene": 1,
+   "x": 71986.765625,
+   "y": -77485.5703125,
+   "tail": "51c40f41000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 223,
+   "type": 90,
+   "scene": 1,
+   "x": 71999.0,
+   "y": -77488.390625,
+   "tail": "71a30d41000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 224,
+   "type": 90,
+   "scene": 1,
+   "x": 71921.03125,
+   "y": -77045.140625,
+   "tail": "62f15f41000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 225,
+   "type": 89,
+   "scene": 1,
+   "x": 71899.359375,
+   "y": -77045.7109375,
+   "tail": "a80c6841000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 226,
+   "type": 88,
+   "scene": 1,
+   "x": 71902.78125,
+   "y": -77028.0234375,
+   "tail": "1cd15c41000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 227,
+   "type": 89,
+   "scene": 1,
+   "x": 71877.6875,
+   "y": -77033.7265625,
+   "tail": "f4075441000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 228,
+   "type": 90,
+   "scene": 1,
+   "x": 71909.0625,
+   "y": -77059.96875,
+   "tail": "992f6041000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 229,
+   "type": 90,
+   "scene": 1,
+   "x": 72351.765625,
+   "y": -77011.890625,
+   "tail": "4d183f41000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 230,
+   "type": 89,
+   "scene": 1,
+   "x": 72350.15625,
+   "y": -77032.3359375,
+   "tail": "6a032941000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 231,
+   "type": 88,
+   "scene": 1,
+   "x": 72159.171875,
+   "y": -76587.546875,
+   "tail": "5d205941000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 232,
+   "type": 89,
+   "scene": 1,
+   "x": 72175.1875,
+   "y": -76558.53125,
+   "tail": "53c64341000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 233,
+   "type": 90,
+   "scene": 1,
+   "x": 72174.1875,
+   "y": -76576.5390625,
+   "tail": "f8574c41000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 234,
+   "type": 89,
+   "scene": 1,
+   "x": 72143.15625,
+   "y": -76560.53125,
+   "tail": "76aa5241000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 235,
+   "type": 88,
+   "scene": 1,
+   "x": 72190.1875,
+   "y": -76566.53125,
+   "tail": "f47d3f41000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 236,
+   "type": 90,
+   "scene": 1,
+   "x": 72208.1875,
+   "y": -76578.5390625,
+   "tail": "04783b41000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 237,
+   "type": 89,
+   "scene": 1,
+   "x": 72205.1875,
+   "y": -76552.53125,
+   "tail": "41d93841000000000000803f0000000000000000000000000000803f"
+  },
+  {
+   "i": 238,
+   "type": 102,
+   "scene": 1,
+   "x": 73039.625,
+   "y": -75513.09375,
+   "tail": "dfd1a84057208dbe3f15763f0000000000000000000000000000803f"
+  },
+  {
+   "i": 239,
+   "type": 99,
+   "scene": 1,
+   "x": 73070.3125,
+   "y": -75465.3203125,
+   "tail": "635c83402f72e0be5e17663f0000000000000000000000000000803f"
+  },
+  {
+   "i": 240,
+   "type": 99,
+   "scene": 1,
+   "x": 73093.375,
+   "y": -75469.15625,
+   "tail": "ee9d8640000000bfd7b35d3f0000000000000000000000000000803f"
+  },
+  {
+   "i": 241,
+   "type": 99,
+   "scene": 1,
+   "x": 73541.75,
+   "y": -75556.796875,
+   "tail": "b5d063406fccbfbeec5b6d3f0000000000000000000000000000803f"
+  },
+  {
+   "i": 242,
+   "type": 99,
+   "scene": 1,
+   "x": 73525.78125,
+   "y": -75570.90625,
+   "tail": "5b7885406fccbfbeec5b6d3f0000000000000000000000000000803f"
+  }
+ ],
+ "obj_to_scene": {
+  "0": 0,
+  "1": 0,
+  "2": 0,
+  "3": 0,
+  "4": 0,
+  "5": 0,
+  "6": 0,
+  "7": 0,
+  "8": 0,
+  "9": 0,
+  "10": 0,
+  "11": 0,
+  "12": 0,
+  "13": 0,
+  "14": 0,
+  "15": 0,
+  "16": 0,
+  "17": 0,
+  "18": 0,
+  "19": 0,
+  "20": 0,
+  "21": 0,
+  "22": 0,
+  "23": 0,
+  "24": 0,
+  "25": 0,
+  "26": 0,
+  "27": 0,
+  "28": 0,
+  "29": 0,
+  "30": 0,
+  "31": 0,
+  "32": 0,
+  "33": 0,
+  "34": 0,
+  "35": 0,
+  "36": 0,
+  "37": 0,
+  "38": 0,
+  "39": 0,
+  "40": 0,
+  "41": 0,
+  "42": 0,
+  "43": 0,
+  "44": 0,
+  "45": 0,
+  "46": 0,
+  "47": 0,
+  "48": 0,
+  "49": 0,
+  "50": 0,
+  "51": 0,
+  "52": 0,
+  "53": 0,
+  "54": 0,
+  "55": 0,
+  "56": 0,
+  "57": 0,
+  "58": 0,
+  "59": 0,
+  "60": 0,
+  "61": 0,
+  "62": 0,
+  "63": 0,
+  "64": 0,
+  "65": 0,
+  "66": 0,
+  "67": 0,
+  "68": 0,
+  "69": 0,
+  "70": 0,
+  "71": 0,
+  "72": 0,
+  "73": 0,
+  "74": 0,
+  "75": 0,
+  "76": 0,
+  "77": 0,
+  "78": 0,
+  "79": 0,
+  "80": 0,
+  "81": 0,
+  "82": 0,
+  "83": 0,
+  "84": 0,
+  "85": 0,
+  "86": 0,
+  "87": 0,
+  "88": 0,
+  "89": 0,
+  "90": 0,
+  "91": 0,
+  "92": 0,
+  "93": 0,
+  "94": 0,
+  "95": 1,
+  "96": 1,
+  "97": 1,
+  "98": 1,
+  "99": 1,
+  "100": 1,
+  "101": 1,
+  "102": 1,
+  "103": 1,
+  "104": 1,
+  "105": 1,
+  "106": 1,
+  "107": 1,
+  "108": 1,
+  "109": 1,
+  "110": 1,
+  "111": 1,
+  "112": 1,
+  "113": 1,
+  "114": 1,
+  "115": 1,
+  "116": 1,
+  "117": 1,
+  "118": 1,
+  "119": 1,
+  "120": 1,
+  "121": 1,
+  "122": 1,
+  "123": 1,
+  "124": 1,
+  "125": 1,
+  "126": 1,
+  "127": 1,
+  "128": 1,
+  "129": 1,
+  "130": 1,
+  "131": 1,
+  "132": 1,
+  "133": 1,
+  "134": 1,
+  "135": 1,
+  "136": 1,
+  "137": 1,
+  "138": 1,
+  "139": 1,
+  "140": 1,
+  "141": 1,
+  "142": 1,
+  "143": 1,
+  "144": 1,
+  "145": 1,
+  "146": 1,
+  "147": 1,
+  "148": 1,
+  "149": 1,
+  "150": 1,
+  "151": 1,
+  "152": 1,
+  "153": 1,
+  "154": 1,
+  "155": 1,
+  "156": 1,
+  "157": 1,
+  "158": 1,
+  "159": 1,
+  "160": 1,
+  "161": 1,
+  "162": 1,
+  "163": 1,
+  "164": 1,
+  "165": 1,
+  "166": 1,
+  "167": 1,
+  "168": 1,
+  "169": 1,
+  "170": 1,
+  "171": 1,
+  "172": 1,
+  "173": 1,
+  "174": 1,
+  "175": 1,
+  "176": 1,
+  "177": 1,
+  "178": 1,
+  "179": 1,
+  "180": 1,
+  "181": 1,
+  "182": 1,
+  "183": 1,
+  "184": 1,
+  "185": 1,
+  "186": 1,
+  "187": 1,
+  "188": 1,
+  "189": 1,
+  "190": 1,
+  "191": 1,
+  "192": 1,
+  "193": 1,
+  "194": 1,
+  "195": 1,
+  "196": 1,
+  "197": 1,
+  "198": 1,
+  "199": 1,
+  "200": 1,
+  "201": 1,
+  "202": 1,
+  "203": 1,
+  "204": 1,
+  "205": 1,
+  "206": 1,
+  "207": 1,
+  "208": 1,
+  "209": 1,
+  "210": 1,
+  "211": 1,
+  "212": 1,
+  "213": 1,
+  "214": 1,
+  "215": 1,
+  "216": 1,
+  "217": 1,
+  "218": 1,
+  "219": 1,
+  "220": 1,
+  "221": 1,
+  "222": 1,
+  "223": 1,
+  "224": 1,
+  "225": 1,
+  "226": 1,
+  "227": 1,
+  "228": 1,
+  "229": 1,
+  "230": 1,
+  "231": 1,
+  "232": 1,
+  "233": 1,
+  "234": 1,
+  "235": 1,
+  "236": 1,
+  "237": 1,
+  "238": 1,
+  "239": 1,
+  "240": 1,
+  "241": 1,
+  "242": 1
+ },
+ "scene_objects": {
+  "0": [
+   {
+    "obj": 0,
+    "type": 17,
+    "name": "Antenna",
+    "value": 120
+   },
+   {
+    "obj": 4,
+    "type": 46,
+    "name": "HeadQuarters",
+    "value": 100
+   },
+   {
+    "obj": 5,
+    "type": 46,
+    "name": "HeadQuarters",
+    "value": 100
+   },
+   {
+    "obj": 6,
+    "type": 42,
+    "name": "Hangar",
+    "value": 180
+   },
+   {
+    "obj": 7,
+    "type": 87,
+    "name": "Fuel tanks",
+    "value": 50
+   },
+   {
+    "obj": 8,
+    "type": 86,
+    "name": "Fuel tanks",
+    "value": 50
+   },
+   {
+    "obj": 9,
+    "type": 26,
+    "name": "Fuel Tank",
+    "value": 40
+   },
+   {
+    "obj": 10,
+    "type": 26,
+    "name": "Fuel Tank",
+    "value": 40
+   },
+   {
+    "obj": 11,
+    "type": 26,
+    "name": "Fuel Tank",
+    "value": 40
+   },
+   {
+    "obj": 15,
+    "type": 57,
+    "name": "Flak battery",
+    "value": 100
+   },
+   {
+    "obj": 16,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 17,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 56,
+    "type": 92,
+    "name": "Barrack",
+    "value": 50
+   },
+   {
+    "obj": 57,
+    "type": 93,
+    "name": "Barrack",
+    "value": 50
+   },
+   {
+    "obj": 58,
+    "type": 93,
+    "name": "Barrack",
+    "value": 50
+   },
+   {
+    "obj": 59,
+    "type": 92,
+    "name": "Barrack",
+    "value": 50
+   },
+   {
+    "obj": 60,
+    "type": 93,
+    "name": "Barrack",
+    "value": 50
+   },
+   {
+    "obj": 61,
+    "type": 94,
+    "name": "Barrack",
+    "value": 50
+   },
+   {
+    "obj": 62,
+    "type": 94,
+    "name": "Barrack",
+    "value": 50
+   },
+   {
+    "obj": 63,
+    "type": 94,
+    "name": "Barrack",
+    "value": 50
+   },
+   {
+    "obj": 64,
+    "type": 96,
+    "name": "Barrack",
+    "value": 50
+   },
+   {
+    "obj": 65,
+    "type": 96,
+    "name": "Barrack",
+    "value": 50
+   },
+   {
+    "obj": 66,
+    "type": 97,
+    "name": "Barrack",
+    "value": 50
+   },
+   {
+    "obj": 67,
+    "type": 97,
+    "name": "Barrack",
+    "value": 50
+   },
+   {
+    "obj": 68,
+    "type": 92,
+    "name": "Barrack",
+    "value": 50
+   },
+   {
+    "obj": 69,
+    "type": 93,
+    "name": "Barrack",
+    "value": 50
+   },
+   {
+    "obj": 70,
+    "type": 97,
+    "name": "Barrack",
+    "value": 50
+   },
+   {
+    "obj": 71,
+    "type": 98,
+    "name": "Storehouse",
+    "value": 50
+   },
+   {
+    "obj": 72,
+    "type": 98,
+    "name": "Storehouse",
+    "value": 50
+   },
+   {
+    "obj": 73,
+    "type": 98,
+    "name": "Storehouse",
+    "value": 50
+   },
+   {
+    "obj": 74,
+    "type": 99,
+    "name": "Dump",
+    "value": 50
+   },
+   {
+    "obj": 75,
+    "type": 99,
+    "name": "Dump",
+    "value": 50
+   },
+   {
+    "obj": 76,
+    "type": 99,
+    "name": "Dump",
+    "value": 50
+   },
+   {
+    "obj": 77,
+    "type": 99,
+    "name": "Dump",
+    "value": 50
+   },
+   {
+    "obj": 78,
+    "type": 99,
+    "name": "Dump",
+    "value": 50
+   },
+   {
+    "obj": 79,
+    "type": 102,
+    "name": "Tent",
+    "value": 25
+   },
+   {
+    "obj": 80,
+    "type": 102,
+    "name": "Tent",
+    "value": 25
+   },
+   {
+    "obj": 81,
+    "type": 102,
+    "name": "Tent",
+    "value": 25
+   },
+   {
+    "obj": 82,
+    "type": 101,
+    "name": "Headquarters",
+    "value": 25
+   },
+   {
+    "obj": 83,
+    "type": 103,
+    "name": "AA Battery",
+    "value": 100
+   },
+   {
+    "obj": 84,
+    "type": 103,
+    "name": "AA Battery",
+    "value": 100
+   },
+   {
+    "obj": 85,
+    "type": 103,
+    "name": "AA Battery",
+    "value": 100
+   },
+   {
+    "obj": 86,
+    "type": 103,
+    "name": "AA Battery",
+    "value": 100
+   },
+   {
+    "obj": 87,
+    "type": 103,
+    "name": "AA Battery",
+    "value": 100
+   },
+   {
+    "obj": 88,
+    "type": 57,
+    "name": "Flak battery",
+    "value": 100
+   },
+   {
+    "obj": 89,
+    "type": 57,
+    "name": "Flak battery",
+    "value": 100
+   },
+   {
+    "obj": 90,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 91,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   }
+  ],
+  "1": [
+   {
+    "obj": 96,
+    "type": 17,
+    "name": "Antenna",
+    "value": 120
+   },
+   {
+    "obj": 97,
+    "type": 46,
+    "name": "HeadQuarters",
+    "value": 100
+   },
+   {
+    "obj": 98,
+    "type": 92,
+    "name": "Barrack",
+    "value": 50
+   },
+   {
+    "obj": 99,
+    "type": 93,
+    "name": "Barrack",
+    "value": 50
+   },
+   {
+    "obj": 100,
+    "type": 94,
+    "name": "Barrack",
+    "value": 50
+   },
+   {
+    "obj": 101,
+    "type": 94,
+    "name": "Barrack",
+    "value": 50
+   },
+   {
+    "obj": 102,
+    "type": 94,
+    "name": "Barrack",
+    "value": 50
+   },
+   {
+    "obj": 103,
+    "type": 94,
+    "name": "Barrack",
+    "value": 50
+   },
+   {
+    "obj": 104,
+    "type": 94,
+    "name": "Barrack",
+    "value": 50
+   },
+   {
+    "obj": 105,
+    "type": 92,
+    "name": "Barrack",
+    "value": 50
+   },
+   {
+    "obj": 106,
+    "type": 93,
+    "name": "Barrack",
+    "value": 50
+   },
+   {
+    "obj": 107,
+    "type": 93,
+    "name": "Barrack",
+    "value": 50
+   },
+   {
+    "obj": 108,
+    "type": 92,
+    "name": "Barrack",
+    "value": 50
+   },
+   {
+    "obj": 109,
+    "type": 93,
+    "name": "Barrack",
+    "value": 50
+   },
+   {
+    "obj": 110,
+    "type": 92,
+    "name": "Barrack",
+    "value": 50
+   },
+   {
+    "obj": 111,
+    "type": 93,
+    "name": "Barrack",
+    "value": 50
+   },
+   {
+    "obj": 112,
+    "type": 92,
+    "name": "Barrack",
+    "value": 50
+   },
+   {
+    "obj": 113,
+    "type": 93,
+    "name": "Barrack",
+    "value": 50
+   },
+   {
+    "obj": 114,
+    "type": 92,
+    "name": "Barrack",
+    "value": 50
+   },
+   {
+    "obj": 115,
+    "type": 96,
+    "name": "Barrack",
+    "value": 50
+   },
+   {
+    "obj": 116,
+    "type": 97,
+    "name": "Barrack",
+    "value": 50
+   },
+   {
+    "obj": 117,
+    "type": 96,
+    "name": "Barrack",
+    "value": 50
+   },
+   {
+    "obj": 118,
+    "type": 98,
+    "name": "Storehouse",
+    "value": 50
+   },
+   {
+    "obj": 119,
+    "type": 98,
+    "name": "Storehouse",
+    "value": 50
+   },
+   {
+    "obj": 120,
+    "type": 96,
+    "name": "Barrack",
+    "value": 50
+   },
+   {
+    "obj": 121,
+    "type": 92,
+    "name": "Barrack",
+    "value": 50
+   },
+   {
+    "obj": 122,
+    "type": 97,
+    "name": "Barrack",
+    "value": 50
+   },
+   {
+    "obj": 123,
+    "type": 96,
+    "name": "Barrack",
+    "value": 50
+   },
+   {
+    "obj": 124,
+    "type": 102,
+    "name": "Tent",
+    "value": 25
+   },
+   {
+    "obj": 125,
+    "type": 102,
+    "name": "Tent",
+    "value": 25
+   },
+   {
+    "obj": 126,
+    "type": 102,
+    "name": "Tent",
+    "value": 25
+   },
+   {
+    "obj": 127,
+    "type": 102,
+    "name": "Tent",
+    "value": 25
+   },
+   {
+    "obj": 128,
+    "type": 101,
+    "name": "Headquarters",
+    "value": 25
+   },
+   {
+    "obj": 129,
+    "type": 100,
+    "name": "Field Hospital",
+    "value": 50
+   },
+   {
+    "obj": 130,
+    "type": 42,
+    "name": "Hangar",
+    "value": 180
+   },
+   {
+    "obj": 131,
+    "type": 26,
+    "name": "Fuel Tank",
+    "value": 40
+   },
+   {
+    "obj": 132,
+    "type": 26,
+    "name": "Fuel Tank",
+    "value": 40
+   },
+   {
+    "obj": 133,
+    "type": 26,
+    "name": "Fuel Tank",
+    "value": 40
+   },
+   {
+    "obj": 134,
+    "type": 0,
+    "name": "Hangar",
+    "value": 150
+   },
+   {
+    "obj": 135,
+    "type": 94,
+    "name": "Barrack",
+    "value": 50
+   },
+   {
+    "obj": 136,
+    "type": 94,
+    "name": "Barrack",
+    "value": 50
+   },
+   {
+    "obj": 137,
+    "type": 94,
+    "name": "Barrack",
+    "value": 50
+   },
+   {
+    "obj": 138,
+    "type": 105,
+    "name": "House",
+    "value": 50
+   },
+   {
+    "obj": 139,
+    "type": 105,
+    "name": "House",
+    "value": 50
+   },
+   {
+    "obj": 140,
+    "type": 105,
+    "name": "House",
+    "value": 50
+   },
+   {
+    "obj": 141,
+    "type": 105,
+    "name": "House",
+    "value": 50
+   },
+   {
+    "obj": 142,
+    "type": 105,
+    "name": "House",
+    "value": 50
+   },
+   {
+    "obj": 143,
+    "type": 98,
+    "name": "Storehouse",
+    "value": 50
+   },
+   {
+    "obj": 144,
+    "type": 98,
+    "name": "Storehouse",
+    "value": 50
+   },
+   {
+    "obj": 145,
+    "type": 106,
+    "name": "House",
+    "value": 50
+   },
+   {
+    "obj": 146,
+    "type": 106,
+    "name": "House",
+    "value": 50
+   },
+   {
+    "obj": 147,
+    "type": 106,
+    "name": "House",
+    "value": 50
+   },
+   {
+    "obj": 148,
+    "type": 106,
+    "name": "House",
+    "value": 50
+   },
+   {
+    "obj": 149,
+    "type": 106,
+    "name": "House",
+    "value": 50
+   },
+   {
+    "obj": 150,
+    "type": 106,
+    "name": "House",
+    "value": 50
+   },
+   {
+    "obj": 151,
+    "type": 106,
+    "name": "House",
+    "value": 50
+   },
+   {
+    "obj": 152,
+    "type": 106,
+    "name": "House",
+    "value": 50
+   },
+   {
+    "obj": 153,
+    "type": 106,
+    "name": "House",
+    "value": 50
+   },
+   {
+    "obj": 154,
+    "type": 106,
+    "name": "House",
+    "value": 50
+   },
+   {
+    "obj": 155,
+    "type": 94,
+    "name": "Barrack",
+    "value": 50
+   },
+   {
+    "obj": 156,
+    "type": 94,
+    "name": "Barrack",
+    "value": 50
+   },
+   {
+    "obj": 157,
+    "type": 93,
+    "name": "Barrack",
+    "value": 50
+   },
+   {
+    "obj": 193,
+    "type": 57,
+    "name": "Flak battery",
+    "value": 100
+   },
+   {
+    "obj": 194,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 195,
+    "type": 57,
+    "name": "Flak battery",
+    "value": 100
+   },
+   {
+    "obj": 196,
+    "type": 103,
+    "name": "AA Battery",
+    "value": 100
+   },
+   {
+    "obj": 197,
+    "type": 103,
+    "name": "AA Battery",
+    "value": 100
+   },
+   {
+    "obj": 198,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 199,
+    "type": 57,
+    "name": "Flak battery",
+    "value": 100
+   },
+   {
+    "obj": 200,
+    "type": 6,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 201,
+    "type": 103,
+    "name": "AA Battery",
+    "value": 100
+   },
+   {
+    "obj": 202,
+    "type": 103,
+    "name": "AA Battery",
+    "value": 100
+   },
+   {
+    "obj": 203,
+    "type": 103,
+    "name": "AA Battery",
+    "value": 100
+   },
+   {
+    "obj": 204,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 215,
+    "type": 108,
+    "name": "Lighthouse",
+    "value": 100
+   },
+   {
+    "obj": 216,
+    "type": 5,
+    "name": "AA battery",
+    "value": 100
+   },
+   {
+    "obj": 238,
+    "type": 102,
+    "name": "Tent",
+    "value": 25
+   },
+   {
+    "obj": 239,
+    "type": 99,
+    "name": "Dump",
+    "value": 50
+   },
+   {
+    "obj": 240,
+    "type": 99,
+    "name": "Dump",
+    "value": 50
+   },
+   {
+    "obj": 241,
+    "type": 99,
+    "name": "Dump",
+    "value": 50
+   },
+   {
+    "obj": 242,
+    "type": 99,
+    "name": "Dump",
+    "value": 50
+   }
+  ]
+ },
+ "scene_info": {
+  "0": {
+   "camp": 0,
+   "type": 19,
+   "name": "Eastern Island",
+   "x": 77075.59375,
+   "y": -76150.1171875,
+   "total_value": 3170,
+   "n_destructible": 48
+  },
+  "1": {
+   "camp": 4,
+   "type": 21,
+   "name": "Sand Island",
+   "x": 72748.234375,
+   "y": -76635.421875,
+   "total_value": 4920,
+   "n_destructible": 81
+  }
+ }
+}

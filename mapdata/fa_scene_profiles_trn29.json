@@ -1,0 +1,3833 @@
+{
+ "terrain": 29,
+ "defs": {
+  "storage": [
+   {
+    "resource": "fuel",
+    "max": 3000
+   },
+   {
+    "resource": "fuel",
+    "max": 3000
+   },
+   {
+    "resource": "fuel",
+    "max": 3000
+   },
+   {
+    "resource": "metal",
+    "max": 2500
+   },
+   {
+    "resource": "ammo",
+    "max": 18000
+   },
+   {
+    "resource": "metal",
+    "max": 3000
+   },
+   {
+    "resource": "ammo",
+    "max": 10000
+   },
+   {
+    "resource": "fuel",
+    "max": 3000
+   },
+   {
+    "resource": "fuel",
+    "max": 3000
+   },
+   {
+    "resource": "fuel",
+    "max": 1500
+   },
+   {
+    "resource": "fuel",
+    "max": 3000
+   },
+   {
+    "resource": "fuel",
+    "max": 3000
+   },
+   {
+    "resource": "metal",
+    "max": 2500
+   }
+  ],
+  "producer": [
+   {
+    "resource": "ammo",
+    "max": 5000,
+    "rate_per_min": 80,
+    "f3": 5000
+   },
+   {
+    "resource": "ammo",
+    "max": 8000,
+    "rate_per_min": 400,
+    "f3": 5000
+   },
+   {
+    "resource": "fuel",
+    "max": 30000,
+    "rate_per_min": 1000,
+    "f3": 5000
+   },
+   {
+    "resource": "ammo",
+    "max": 45000,
+    "rate_per_min": 4500,
+    "f3": 5000
+   },
+   {
+    "resource": "metal",
+    "max": 5000,
+    "rate_per_min": 1000,
+    "f3": 8000
+   },
+   {
+    "resource": "metal",
+    "max": 5000,
+    "rate_per_min": 1000,
+    "f3": 25000
+   },
+   {
+    "resource": "ammo",
+    "max": 45000,
+    "rate_per_min": 4500,
+    "f3": 25000
+   },
+   {
+    "resource": "fuel",
+    "max": 30000,
+    "rate_per_min": 1000,
+    "f3": 25000
+   }
+  ],
+  "unit": [
+   {
+    "unit": "plane",
+    "resource": "metal",
+    "max": 4000,
+    "rate_per_min": 80,
+    "cost": 10000,
+    "flags": 7
+   },
+   {
+    "unit": "plane",
+    "resource": "metal",
+    "max": 4000,
+    "rate_per_min": 80,
+    "cost": 10000,
+    "flags": 7
+   },
+   {
+    "unit": "tank",
+    "resource": "metal",
+    "max": 4000,
+    "rate_per_min": 250,
+    "cost": 10000,
+    "flags": 7
+   },
+   {
+    "unit": "plane",
+    "resource": "metal",
+    "max": 6000,
+    "rate_per_min": 500,
+    "cost": 10000,
+    "flags": 7
+   },
+   {
+    "unit": "plane",
+    "resource": "metal",
+    "max": 6000,
+    "rate_per_min": 80,
+    "cost": 60000,
+    "flags": 7
+   },
+   {
+    "unit": "tank",
+    "resource": "metal",
+    "max": 4000,
+    "rate_per_min": 250,
+    "cost": 35000,
+    "flags": 7
+   }
+  ]
+ },
+ "scenes": {
+  "0": {
+   "name": "Front Line Airfield",
+   "camp": 0,
+   "x": -3225.9375,
+   "y": 4010.84375,
+   "caps": {
+    "metal": 5000,
+    "fuel": 60000,
+    "ammo": 120000
+   },
+   "rates": {
+    "metal": 1000,
+    "fuel": 1000,
+    "ammo": 4900
+   },
+   "unit_producers": [
+    {
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 35000,
+     "flags": 7
+    },
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 500,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 60000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 1,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 6,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 25000
+    },
+    {
+     "obj": 2,
+     "class": 23,
+     "name": "Tank Factory",
+     "kind": 2,
+     "index": 5,
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 35000,
+     "flags": 7
+    },
+    {
+     "obj": 3,
+     "class": 24,
+     "name": "Plane Factory",
+     "kind": 2,
+     "index": 3,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 500,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "obj": 4,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 7,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 25000
+    },
+    {
+     "obj": 5,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 5,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 25000
+    },
+    {
+     "obj": 6,
+     "class": 43,
+     "name": "Hangar",
+     "kind": 2,
+     "index": 4,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 60000,
+     "flags": 7
+    },
+    {
+     "obj": 8,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 9,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 10,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 11,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 12,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 13,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 14,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 15,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 16,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 17,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 18,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 19,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 20,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 21,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 22,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 23,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 24,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 25,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 26,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 27,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    }
+   ]
+  },
+  "1": {
+   "name": "Front Line Airfield",
+   "camp": 1,
+   "x": -3759.875,
+   "y": -3603.12890625,
+   "caps": {
+    "metal": 5000,
+    "fuel": 60000,
+    "ammo": 120000
+   },
+   "rates": {
+    "metal": 1000,
+    "fuel": 1000,
+    "ammo": 4900
+   },
+   "unit_producers": [
+    {
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 35000,
+     "flags": 7
+    },
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 500,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 60000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 45,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 6,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 25000
+    },
+    {
+     "obj": 46,
+     "class": 23,
+     "name": "Tank Factory",
+     "kind": 2,
+     "index": 5,
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 35000,
+     "flags": 7
+    },
+    {
+     "obj": 47,
+     "class": 24,
+     "name": "Plane Factory",
+     "kind": 2,
+     "index": 3,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 500,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "obj": 48,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 7,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 25000
+    },
+    {
+     "obj": 49,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 5,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 25000
+    },
+    {
+     "obj": 50,
+     "class": 43,
+     "name": "Hangar",
+     "kind": 2,
+     "index": 4,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 60000,
+     "flags": 7
+    },
+    {
+     "obj": 52,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 53,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 54,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 55,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 56,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 57,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 58,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 59,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 60,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 61,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 62,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 63,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 64,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 65,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 66,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 67,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 68,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 69,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 70,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 71,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    }
+   ]
+  },
+  "2": {
+   "name": "Front Line Airfield",
+   "camp": 2,
+   "x": 5039.7890625,
+   "y": -4949.25390625,
+   "caps": {
+    "metal": 5000,
+    "fuel": 60000,
+    "ammo": 120000
+   },
+   "rates": {
+    "metal": 1000,
+    "fuel": 1000,
+    "ammo": 4900
+   },
+   "unit_producers": [
+    {
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 35000,
+     "flags": 7
+    },
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 500,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 60000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 89,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 6,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 25000
+    },
+    {
+     "obj": 90,
+     "class": 23,
+     "name": "Tank Factory",
+     "kind": 2,
+     "index": 5,
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 35000,
+     "flags": 7
+    },
+    {
+     "obj": 91,
+     "class": 24,
+     "name": "Plane Factory",
+     "kind": 2,
+     "index": 3,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 500,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "obj": 92,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 7,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 25000
+    },
+    {
+     "obj": 93,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 5,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 25000
+    },
+    {
+     "obj": 94,
+     "class": 43,
+     "name": "Hangar",
+     "kind": 2,
+     "index": 4,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 60000,
+     "flags": 7
+    },
+    {
+     "obj": 96,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 97,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 98,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 99,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 100,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 101,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 102,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 103,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 104,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 105,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 106,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 107,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 108,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 109,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 110,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 111,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 112,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 113,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 114,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 115,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    }
+   ]
+  },
+  "3": {
+   "name": "Front Line Airfield",
+   "camp": 3,
+   "x": 4790.5078125,
+   "y": 2728.640625,
+   "caps": {
+    "metal": 5000,
+    "fuel": 60000,
+    "ammo": 120000
+   },
+   "rates": {
+    "metal": 1000,
+    "fuel": 1000,
+    "ammo": 4900
+   },
+   "unit_producers": [
+    {
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 35000,
+     "flags": 7
+    },
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 500,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 60000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 133,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 6,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 25000
+    },
+    {
+     "obj": 134,
+     "class": 23,
+     "name": "Tank Factory",
+     "kind": 2,
+     "index": 5,
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 35000,
+     "flags": 7
+    },
+    {
+     "obj": 135,
+     "class": 24,
+     "name": "Plane Factory",
+     "kind": 2,
+     "index": 3,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 500,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "obj": 136,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 7,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 25000
+    },
+    {
+     "obj": 137,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 5,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 25000
+    },
+    {
+     "obj": 138,
+     "class": 43,
+     "name": "Hangar",
+     "kind": 2,
+     "index": 4,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 60000,
+     "flags": 7
+    },
+    {
+     "obj": 140,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 141,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 142,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 143,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 144,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 145,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 146,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 147,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 148,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 149,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 150,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 151,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 152,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 153,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 154,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 155,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 156,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 157,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 158,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 159,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    }
+   ]
+  },
+  "4": {
+   "name": "Front Line Airfield",
+   "camp": 3,
+   "x": 16531.5859375,
+   "y": 7277.4453125,
+   "caps": {
+    "metal": 5000,
+    "fuel": 60000,
+    "ammo": 120000
+   },
+   "rates": {
+    "metal": 1000,
+    "fuel": 1000,
+    "ammo": 4900
+   },
+   "unit_producers": [
+    {
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 35000,
+     "flags": 7
+    },
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 500,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 60000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 177,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 6,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 25000
+    },
+    {
+     "obj": 178,
+     "class": 23,
+     "name": "Tank Factory",
+     "kind": 2,
+     "index": 5,
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 35000,
+     "flags": 7
+    },
+    {
+     "obj": 179,
+     "class": 24,
+     "name": "Plane Factory",
+     "kind": 2,
+     "index": 3,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 500,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "obj": 180,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 7,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 25000
+    },
+    {
+     "obj": 181,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 5,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 25000
+    },
+    {
+     "obj": 182,
+     "class": 43,
+     "name": "Hangar",
+     "kind": 2,
+     "index": 4,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 60000,
+     "flags": 7
+    },
+    {
+     "obj": 184,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 185,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 186,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 187,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 188,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 189,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 190,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 191,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 192,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 193,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 194,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 195,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 196,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 197,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 198,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 199,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 200,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 201,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 202,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 203,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    }
+   ]
+  },
+  "5": {
+   "name": "Front Line Airfield",
+   "camp": 2,
+   "x": 15752.25,
+   "y": -9128.203125,
+   "caps": {
+    "metal": 5000,
+    "fuel": 60000,
+    "ammo": 120000
+   },
+   "rates": {
+    "metal": 1000,
+    "fuel": 1000,
+    "ammo": 4900
+   },
+   "unit_producers": [
+    {
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 35000,
+     "flags": 7
+    },
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 500,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 60000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 221,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 6,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 25000
+    },
+    {
+     "obj": 222,
+     "class": 23,
+     "name": "Tank Factory",
+     "kind": 2,
+     "index": 5,
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 35000,
+     "flags": 7
+    },
+    {
+     "obj": 223,
+     "class": 24,
+     "name": "Plane Factory",
+     "kind": 2,
+     "index": 3,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 500,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "obj": 224,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 7,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 25000
+    },
+    {
+     "obj": 225,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 5,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 25000
+    },
+    {
+     "obj": 226,
+     "class": 43,
+     "name": "Hangar",
+     "kind": 2,
+     "index": 4,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 60000,
+     "flags": 7
+    },
+    {
+     "obj": 228,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 229,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 230,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 231,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 232,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 233,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 234,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 235,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 236,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 237,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 238,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 239,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 240,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 241,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 242,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 243,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 244,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 245,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 246,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 247,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    }
+   ]
+  },
+  "6": {
+   "name": "Front Line Airfield",
+   "camp": 1,
+   "x": -12627.46875,
+   "y": -10578.92578125,
+   "caps": {
+    "metal": 5000,
+    "fuel": 60000,
+    "ammo": 120000
+   },
+   "rates": {
+    "metal": 1000,
+    "fuel": 1000,
+    "ammo": 4900
+   },
+   "unit_producers": [
+    {
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 35000,
+     "flags": 7
+    },
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 500,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 60000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 265,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 6,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 25000
+    },
+    {
+     "obj": 266,
+     "class": 23,
+     "name": "Tank Factory",
+     "kind": 2,
+     "index": 5,
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 35000,
+     "flags": 7
+    },
+    {
+     "obj": 267,
+     "class": 24,
+     "name": "Plane Factory",
+     "kind": 2,
+     "index": 3,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 500,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "obj": 268,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 7,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 25000
+    },
+    {
+     "obj": 269,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 5,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 25000
+    },
+    {
+     "obj": 270,
+     "class": 43,
+     "name": "Hangar",
+     "kind": 2,
+     "index": 4,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 60000,
+     "flags": 7
+    },
+    {
+     "obj": 272,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 273,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 274,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 275,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 276,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 277,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 278,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 279,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 280,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 281,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 282,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 283,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 284,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 285,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 286,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 287,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 288,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 289,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 290,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 291,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    }
+   ]
+  },
+  "7": {
+   "name": "Front Line Airfield",
+   "camp": 0,
+   "x": -13443.5,
+   "y": 10093.84375,
+   "caps": {
+    "metal": 5000,
+    "fuel": 60000,
+    "ammo": 120000
+   },
+   "rates": {
+    "metal": 1000,
+    "fuel": 1000,
+    "ammo": 4900
+   },
+   "unit_producers": [
+    {
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 35000,
+     "flags": 7
+    },
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 500,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 60000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 309,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 6,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 25000
+    },
+    {
+     "obj": 310,
+     "class": 23,
+     "name": "Tank Factory",
+     "kind": 2,
+     "index": 5,
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 35000,
+     "flags": 7
+    },
+    {
+     "obj": 311,
+     "class": 24,
+     "name": "Plane Factory",
+     "kind": 2,
+     "index": 3,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 500,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "obj": 312,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 7,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 25000
+    },
+    {
+     "obj": 313,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 5,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 25000
+    },
+    {
+     "obj": 314,
+     "class": 43,
+     "name": "Hangar",
+     "kind": 2,
+     "index": 4,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 60000,
+     "flags": 7
+    },
+    {
+     "obj": 316,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 317,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 318,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 319,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 320,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 321,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 322,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 323,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 324,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 325,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 326,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 327,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 328,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 329,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 330,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 331,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 332,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 333,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 334,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 335,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    }
+   ]
+  },
+  "8": {
+   "name": "Front Line Airfield",
+   "camp": 0,
+   "x": -23924.8671875,
+   "y": 20263.9375,
+   "caps": {
+    "metal": 5000,
+    "fuel": 60000,
+    "ammo": 120000
+   },
+   "rates": {
+    "metal": 1000,
+    "fuel": 1000,
+    "ammo": 4900
+   },
+   "unit_producers": [
+    {
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 35000,
+     "flags": 7
+    },
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 500,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 60000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 353,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 6,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 25000
+    },
+    {
+     "obj": 354,
+     "class": 23,
+     "name": "Tank Factory",
+     "kind": 2,
+     "index": 5,
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 35000,
+     "flags": 7
+    },
+    {
+     "obj": 355,
+     "class": 24,
+     "name": "Plane Factory",
+     "kind": 2,
+     "index": 3,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 500,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "obj": 356,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 7,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 25000
+    },
+    {
+     "obj": 357,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 5,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 25000
+    },
+    {
+     "obj": 358,
+     "class": 43,
+     "name": "Hangar",
+     "kind": 2,
+     "index": 4,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 60000,
+     "flags": 7
+    },
+    {
+     "obj": 360,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 361,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 362,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 363,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 364,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 365,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 366,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 367,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 368,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 369,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 370,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 371,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 372,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 373,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 374,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 375,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 376,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 377,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 378,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 379,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    }
+   ]
+  },
+  "9": {
+   "name": "Front Line Airfield",
+   "camp": 1,
+   "x": -21143.421875,
+   "y": -20043.53125,
+   "caps": {
+    "metal": 5000,
+    "fuel": 60000,
+    "ammo": 120000
+   },
+   "rates": {
+    "metal": 1000,
+    "fuel": 1000,
+    "ammo": 4900
+   },
+   "unit_producers": [
+    {
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 35000,
+     "flags": 7
+    },
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 500,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 60000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 397,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 6,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 25000
+    },
+    {
+     "obj": 398,
+     "class": 23,
+     "name": "Tank Factory",
+     "kind": 2,
+     "index": 5,
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 35000,
+     "flags": 7
+    },
+    {
+     "obj": 399,
+     "class": 24,
+     "name": "Plane Factory",
+     "kind": 2,
+     "index": 3,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 500,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "obj": 400,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 7,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 25000
+    },
+    {
+     "obj": 401,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 5,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 25000
+    },
+    {
+     "obj": 402,
+     "class": 43,
+     "name": "Hangar",
+     "kind": 2,
+     "index": 4,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 60000,
+     "flags": 7
+    },
+    {
+     "obj": 404,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 405,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 406,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 407,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 408,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 409,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 410,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 411,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 412,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 413,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 414,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 415,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 416,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 417,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 418,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 419,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 420,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 421,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 422,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 423,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    }
+   ]
+  },
+  "10": {
+   "name": "Front Line Airfield",
+   "camp": 2,
+   "x": 21950.65625,
+   "y": -19835.9453125,
+   "caps": {
+    "metal": 5000,
+    "fuel": 60000,
+    "ammo": 120000
+   },
+   "rates": {
+    "metal": 1000,
+    "fuel": 1000,
+    "ammo": 4900
+   },
+   "unit_producers": [
+    {
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 35000,
+     "flags": 7
+    },
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 500,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 60000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 441,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 6,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 25000
+    },
+    {
+     "obj": 442,
+     "class": 23,
+     "name": "Tank Factory",
+     "kind": 2,
+     "index": 5,
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 35000,
+     "flags": 7
+    },
+    {
+     "obj": 443,
+     "class": 24,
+     "name": "Plane Factory",
+     "kind": 2,
+     "index": 3,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 500,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "obj": 444,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 7,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 25000
+    },
+    {
+     "obj": 445,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 5,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 25000
+    },
+    {
+     "obj": 446,
+     "class": 43,
+     "name": "Hangar",
+     "kind": 2,
+     "index": 4,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 60000,
+     "flags": 7
+    },
+    {
+     "obj": 448,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 449,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 450,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 451,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 452,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 453,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 454,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 455,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 456,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 457,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 458,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 459,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 460,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 461,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 462,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 463,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 464,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 465,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 466,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 467,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    }
+   ]
+  },
+  "11": {
+   "name": "Front Line Airfield",
+   "camp": 3,
+   "x": 21327.0703125,
+   "y": 21882.9765625,
+   "caps": {
+    "metal": 5000,
+    "fuel": 60000,
+    "ammo": 120000
+   },
+   "rates": {
+    "metal": 1000,
+    "fuel": 1000,
+    "ammo": 4900
+   },
+   "unit_producers": [
+    {
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 35000,
+     "flags": 7
+    },
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 500,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 60000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 485,
+     "class": 22,
+     "name": "Ammo Factory",
+     "kind": 1,
+     "index": 6,
+     "resource": "ammo",
+     "max": 45000,
+     "rate_per_min": 4500,
+     "f3": 25000
+    },
+    {
+     "obj": 486,
+     "class": 23,
+     "name": "Tank Factory",
+     "kind": 2,
+     "index": 5,
+     "unit": "tank",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 250,
+     "cost": 35000,
+     "flags": 7
+    },
+    {
+     "obj": 487,
+     "class": 24,
+     "name": "Plane Factory",
+     "kind": 2,
+     "index": 3,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 500,
+     "cost": 10000,
+     "flags": 7
+    },
+    {
+     "obj": 488,
+     "class": 25,
+     "name": "Fuel Factory",
+     "kind": 1,
+     "index": 7,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 25000
+    },
+    {
+     "obj": 489,
+     "class": 29,
+     "name": "Metal Factory",
+     "kind": 1,
+     "index": 5,
+     "resource": "metal",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 25000
+    },
+    {
+     "obj": 490,
+     "class": 43,
+     "name": "Hangar",
+     "kind": 2,
+     "index": 4,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 60000,
+     "flags": 7
+    },
+    {
+     "obj": 492,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 493,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 494,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 495,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 496,
+     "class": 27,
+     "name": "Fuel Tank",
+     "kind": 0,
+     "index": 11,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 497,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 498,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 499,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 500,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 501,
+     "class": 2,
+     "name": "Hardened Ammo Bunker",
+     "kind": 1,
+     "index": 0,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 80,
+     "f3": 5000
+    },
+    {
+     "obj": 502,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 503,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 504,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 505,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 506,
+     "class": 73,
+     "name": "Ammo Storage",
+     "kind": 0,
+     "index": 6,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 507,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 508,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 509,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 510,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 511,
+     "class": 74,
+     "name": "Fuel Storage",
+     "kind": 0,
+     "index": 7,
+     "resource": "fuel",
+     "max": 3000
+    }
+   ]
+  }
+ }
+}

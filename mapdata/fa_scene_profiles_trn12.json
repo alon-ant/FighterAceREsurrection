@@ -1,0 +1,645 @@
+{
+ "terrain": 12,
+ "defs": {
+  "storage": [
+   {
+    "resource": 4294967294,
+    "max": 3000
+   },
+   {
+    "resource": "fuel",
+    "max": 3000
+   },
+   {
+    "resource": "fuel",
+    "max": 3000
+   },
+   {
+    "resource": "metal",
+    "max": 2500
+   },
+   {
+    "resource": "ammo",
+    "max": 18000
+   },
+   {
+    "resource": "metal",
+    "max": 3000
+   },
+   {
+    "resource": "ammo",
+    "max": 10000
+   },
+   {
+    "resource": "fuel",
+    "max": 3000
+   },
+   {
+    "resource": "fuel",
+    "max": 3000
+   },
+   {
+    "resource": "fuel",
+    "max": 1500
+   },
+   {
+    "resource": "metal",
+    "max": 3000
+   },
+   {
+    "resource": "ammo",
+    "max": 10000
+   },
+   {
+    "resource": "fuel",
+    "max": 3000
+   },
+   {
+    "resource": "fuel",
+    "max": 3000
+   },
+   {
+    "resource": "fuel",
+    "max": 1500
+   },
+   {
+    "resource": "ammo",
+    "max": 10000
+   }
+  ],
+  "producer": [
+   {
+    "resource": "ammo",
+    "max": 5000,
+    "rate_per_min": 80,
+    "f3": 2000
+   },
+   {
+    "resource": "ammo",
+    "max": 8000,
+    "rate_per_min": 400,
+    "f3": 25000
+   },
+   {
+    "resource": "fuel",
+    "max": 30000,
+    "rate_per_min": 1000,
+    "f3": 25000
+   },
+   {
+    "resource": "ammo",
+    "max": 45000,
+    "rate_per_min": 4500,
+    "f3": 25000
+   },
+   {
+    "resource": "metal",
+    "max": 5000,
+    "rate_per_min": 1000,
+    "f3": 25000
+   },
+   {
+    "resource": "metal",
+    "max": 10000,
+    "rate_per_min": 1000,
+    "f3": 8000
+   },
+   {
+    "resource": "ammo",
+    "max": 5000,
+    "rate_per_min": 1000,
+    "f3": 8000
+   },
+   {
+    "resource": "ammo",
+    "max": 5000,
+    "rate_per_min": 1000,
+    "f3": 8000
+   },
+   {
+    "resource": "fuel",
+    "max": 30000,
+    "rate_per_min": 1000,
+    "f3": 8000
+   }
+  ],
+  "unit": [
+   {
+    "unit": "plane",
+    "resource": "metal",
+    "max": 4000,
+    "rate_per_min": 80,
+    "cost": 1000,
+    "flags": 7
+   },
+   {
+    "unit": "plane",
+    "resource": "metal",
+    "max": 4000,
+    "rate_per_min": 80,
+    "cost": 1000,
+    "flags": 7
+   },
+   {
+    "unit": "tank",
+    "resource": "metal",
+    "max": 4000,
+    "rate_per_min": 250,
+    "cost": 35000,
+    "flags": 7
+   },
+   {
+    "unit": "plane",
+    "resource": "metal",
+    "max": 6000,
+    "rate_per_min": 500,
+    "cost": 35000,
+    "flags": 7
+   },
+   {
+    "unit": "plane",
+    "resource": "metal",
+    "max": 6000,
+    "rate_per_min": 80,
+    "cost": 35000,
+    "flags": 7
+   },
+   {
+    "unit": "plane",
+    "resource": "metal",
+    "max": 6000,
+    "rate_per_min": 80,
+    "cost": 60000,
+    "flags": 7
+   }
+  ]
+ },
+ "scenes": {
+  "0": {
+   "name": "Eastern Island",
+   "camp": 0,
+   "x": 77075.59375,
+   "y": -76150.1171875,
+   "caps": {
+    "metal": 30000,
+    "fuel": 94500,
+    "ammo": 75000
+   },
+   "rates": {
+    "metal": 3000,
+    "fuel": 3000,
+    "ammo": 5000
+   },
+   "unit_producers": [
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 60000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 6,
+     "class": 42,
+     "name": "Hangar",
+     "kind": 2,
+     "index": 5,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 60000,
+     "flags": 7
+    },
+    {
+     "obj": 7,
+     "class": 87,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 14,
+     "resource": "fuel",
+     "max": 1500
+    },
+    {
+     "obj": 8,
+     "class": 86,
+     "name": "Fuel tanks",
+     "kind": 0,
+     "index": 13,
+     "resource": "fuel",
+     "max": 3000
+    },
+    {
+     "obj": 9,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 1,
+     "index": 8,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 10,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 1,
+     "index": 8,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 11,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 1,
+     "index": 8,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 64,
+     "class": 96,
+     "name": "Barrack",
+     "kind": 1,
+     "index": 7,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 65,
+     "class": 96,
+     "name": "Barrack",
+     "kind": 1,
+     "index": 7,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 66,
+     "class": 97,
+     "name": "Barrack",
+     "kind": 1,
+     "index": 6,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 67,
+     "class": 97,
+     "name": "Barrack",
+     "kind": 1,
+     "index": 6,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 70,
+     "class": 97,
+     "name": "Barrack",
+     "kind": 1,
+     "index": 6,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 71,
+     "class": 98,
+     "name": "Storehouse",
+     "kind": 1,
+     "index": 5,
+     "resource": "metal",
+     "max": 10000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 72,
+     "class": 98,
+     "name": "Storehouse",
+     "kind": 1,
+     "index": 5,
+     "resource": "metal",
+     "max": 10000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 73,
+     "class": 98,
+     "name": "Storehouse",
+     "kind": 1,
+     "index": 5,
+     "resource": "metal",
+     "max": 10000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 74,
+     "class": 99,
+     "name": "Dump",
+     "kind": 0,
+     "index": 15,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 75,
+     "class": 99,
+     "name": "Dump",
+     "kind": 0,
+     "index": 15,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 76,
+     "class": 99,
+     "name": "Dump",
+     "kind": 0,
+     "index": 15,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 77,
+     "class": 99,
+     "name": "Dump",
+     "kind": 0,
+     "index": 15,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 78,
+     "class": 99,
+     "name": "Dump",
+     "kind": 0,
+     "index": 15,
+     "resource": "ammo",
+     "max": 10000
+    }
+   ]
+  },
+  "1": {
+   "name": "Sand Island",
+   "camp": 4,
+   "x": 72748.234375,
+   "y": -76635.421875,
+   "caps": {
+    "metal": 40000,
+    "fuel": 90000,
+    "ammo": 70000
+   },
+   "rates": {
+    "metal": 4000,
+    "fuel": 3000,
+    "ammo": 6000
+   },
+   "unit_producers": [
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 60000,
+     "flags": 7
+    },
+    {
+     "unit": "plane",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 80,
+     "cost": 1000,
+     "flags": 7
+    }
+   ],
+   "buildings": [
+    {
+     "obj": 115,
+     "class": 96,
+     "name": "Barrack",
+     "kind": 1,
+     "index": 7,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 116,
+     "class": 97,
+     "name": "Barrack",
+     "kind": 1,
+     "index": 6,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 117,
+     "class": 96,
+     "name": "Barrack",
+     "kind": 1,
+     "index": 7,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 118,
+     "class": 98,
+     "name": "Storehouse",
+     "kind": 1,
+     "index": 5,
+     "resource": "metal",
+     "max": 10000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 119,
+     "class": 98,
+     "name": "Storehouse",
+     "kind": 1,
+     "index": 5,
+     "resource": "metal",
+     "max": 10000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 120,
+     "class": 96,
+     "name": "Barrack",
+     "kind": 1,
+     "index": 7,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 122,
+     "class": 97,
+     "name": "Barrack",
+     "kind": 1,
+     "index": 6,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 123,
+     "class": 96,
+     "name": "Barrack",
+     "kind": 1,
+     "index": 7,
+     "resource": "ammo",
+     "max": 5000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 130,
+     "class": 42,
+     "name": "Hangar",
+     "kind": 2,
+     "index": 5,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 6000,
+     "rate_per_min": 80,
+     "cost": 60000,
+     "flags": 7
+    },
+    {
+     "obj": 131,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 1,
+     "index": 8,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 132,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 1,
+     "index": 8,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 133,
+     "class": 26,
+     "name": "Fuel Tank",
+     "kind": 1,
+     "index": 8,
+     "resource": "fuel",
+     "max": 30000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 134,
+     "class": 0,
+     "name": "Hangar",
+     "kind": 2,
+     "index": 0,
+     "unit": "plane",
+     "resource": "metal",
+     "max": 4000,
+     "rate_per_min": 80,
+     "cost": 1000,
+     "flags": 7
+    },
+    {
+     "obj": 143,
+     "class": 98,
+     "name": "Storehouse",
+     "kind": 1,
+     "index": 5,
+     "resource": "metal",
+     "max": 10000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 144,
+     "class": 98,
+     "name": "Storehouse",
+     "kind": 1,
+     "index": 5,
+     "resource": "metal",
+     "max": 10000,
+     "rate_per_min": 1000,
+     "f3": 8000
+    },
+    {
+     "obj": 239,
+     "class": 99,
+     "name": "Dump",
+     "kind": 0,
+     "index": 15,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 240,
+     "class": 99,
+     "name": "Dump",
+     "kind": 0,
+     "index": 15,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 241,
+     "class": 99,
+     "name": "Dump",
+     "kind": 0,
+     "index": 15,
+     "resource": "ammo",
+     "max": 10000
+    },
+    {
+     "obj": 242,
+     "class": 99,
+     "name": "Dump",
+     "kind": 0,
+     "index": 15,
+     "resource": "ammo",
+     "max": 10000
+    }
+   ]
+  }
+ }
+}
