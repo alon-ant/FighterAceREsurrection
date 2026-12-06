@@ -2886,17 +2886,21 @@ class WebInterfaceHandler(BaseHTTPRequestHandler):
                 'the previous one. The others see "You are N in take-off queue". A cleared pilot who does not roll within two minutes gives his '
                 'slot back. Empty = the game\'s own figures, 2 planes and 20 seconds.</p>')
             # SEA TRANSPORT (v968f10w): tank columns and supplies by ship between the lands of a map.
-            _sl = str(overrides.get('sea_lift', 'port') or 'port').lower()
+            _sl = str(overrides.get('sea_lift', 'auto') or 'auto').lower()        # v968f11p: the default is the rule (friendly port in range, else a beach)
             _ss = str(overrides.get('sea_supply', 'on') or 'on').lower()
             craters_html += (
                 '<label style="display:block; margin:14px 0 4px;">Tank columns across the sea land at<br>'
                 '<select name="s_sea_lift" style="padding:7px; margin-top:3px; min-width:340px;">'
                 + ''.join('<option value="' + v + '"' + (' selected' if _sl == v else '') + '>' + l + '</option>'
-                          for v, l in (('port', 'The port nearest the target, even an enemy one (default)'),
+                          for v, l in (('auto', 'A friendly port within the range below of the target, else a beach (default)'),
+                                       ('beach', 'Always a beach: the one nearest the target (from the map; a beach marked by hand wins)'),
                                        ('friendly', 'A friendly port only (no port held on that land = no landing)'),
-                                       ('beach', 'A beach: the shortest way to the target (marked beaches; nearest port when none is marked)'),
+                                       ('port', 'The port nearest the target, even an enemy one'),
                                        ('off', 'Nowhere - no tank columns by sea')))
                 + '</select></label>'
+                '<label style="display:block; margin:10px 0;">Friendly-port range for the landing (km from the target; empty = 30)<br>'
+                '<input type="number" name="s_sea_port_range_km" min="1" max="250" value="' + hesc(str(overrides.get('sea_port_range_km', '')), quote=True) + '" '
+                'placeholder="30" style="width:120px; padding:6px;"></label>'
                 '<label style="display:block; margin:10px 0;">Escorts per sea convoy (0 = the transports sail alone)<br>'
                 '<input type="number" name="s_sea_escorts" min="0" max="6" value="' + hesc(str(overrides.get('sea_escorts', '')), quote=True) + '" '
                 'placeholder="0" style="width:120px; padding:6px;"></label>'
@@ -2908,19 +2912,22 @@ class WebInterfaceHandler(BaseHTTPRequestHandler):
                 '<label style="display:block; margin:10px 0;">Scheduled supply ship every (minutes, per team; empty or 0 = on need only)<br>'
                 '<input type="number" name="s_sea_supply_minutes" min="0" max="240" value="' + hesc(str(overrides.get('sea_supply_minutes', '')), quote=True) + '" '
                 'placeholder="0" style="width:120px; padding:6px;"></label>'
-                '<p class="muted" style="margin:4px 0 12px; max-width:640px;">Only on maps whose sea-lanes file names the lands '
-                '(mapdata/sealanes_trnNN.json, "landmass_by_territory" - the English Channel: England and the continent). Tanks and lorries do '
+                '<p class="muted" style="margin:4px 0 12px; max-width:640px;">Only on maps with a port and more than one land. The lands come from the '
+                'map\'s own water map (or, on the English Channel, from mapdata/sealanes_trn06.json: England and the continent). Tanks and lorries do '
                 'not cross from one land to another any more: a tank trigger across the water embarks the column at the team\'s port nearest '
                 'its tank factory, 8 tanks per transport, and it lands where this setting says, then drives on to the target. Supply ships '
                 'carry up to 60 t between a team\'s own ports - on need when a port falls below 35% (metal is unloaded first, into repairs), '
                 'and on the schedule from the fullest port to the emptiest. Every ship that sails, transport or escort (a cruiser), takes one '
                 'ship unit from the port and gives it back when she is home; a ship sunk takes her unit, her cargo and her tanks with her. '
-                'Console: <code>sea landmass &lt;room&gt;</code>, <code>sea list</code>, <code>sea beach &lt;room&gt; add &lt;mark&gt; [name]</code>.</p>')
+                'The landing: a friendly port within the range above of the target; when there is none, a beach near the target, found on the water map '
+                '(open water off the shore, dry land all the way to the target). '
+                'Console: <code>sea plan &lt;room&gt; &lt;camp&gt; &lt;target scene&gt;</code> (what a lift would do - nothing sails), <code>sea landmass &lt;room&gt;</code>, '
+                '<code>sea list</code>, <code>sea beach &lt;room&gt; add &lt;mark&gt; [name]</code>.</p>')
             # NAVAL TASK GROUPS (v968f5b): a fleet script - carrier groups on patrol with escorts in formation,
             # for open-water maps with no ports; overrides mapdata/fleets_trnNN.json for this arena.
             _fs = str(overrides.get('fleet_script', '') or '')
             craters_html += (
-                '<label style="display:block; margin:14px 0 4px;">Naval task groups (fleet script, JSON - leave empty to use the terrain\'s mapdata/fleets_trnNN.json)<br>'
+                '<label style="display:block; margin:14px 0 4px;">Naval task groups (fleet script, JSON - leave empty to use the terrain\'s mapdata/fleets_trnNN.json; <code>{"groups": []}</code> = no task groups in this arena)<br>'
                 '<textarea name="s_fleet_script" rows="8" style="width:100%; max-width:640px; font-family:monospace; font-size:12px; padding:6px; margin-top:3px;" '
                 'placeholder=\'{"groups": [{"name": "TF-58", "camp": 0, "flagship": "carrier", "escorts": ["cruiser", "cruiser", "battle"], '
                 '"formation": "ring", "spacing": 700, "spawn": [x, y], "heading": 270, "speed": 12, "patrol": [[x, y], [x, y], [x, y]], '
@@ -2930,7 +2937,16 @@ class WebInterfaceHandler(BaseHTTPRequestHandler):
                 '<i>speed</i> m/s, with the escorts (battle, cruiser, cargo, uboat; a type picks the team\'s own nation) holding station in a '
                 'ring, column or line at <i>spacing</i> metres. Groups are raised when pilots are in the arena and re-raised <i>respawn_min</i> '
                 'after the whole group is gone. Coordinates are world metres (x east, y north) - check them with the console: '
-                '<code>ship ports &lt;room&gt;</code>, <code>navy script &lt;room&gt;</code>, <code>navy spawn &lt;room&gt; &lt;name&gt;</code>.</p>')
+                '<code>ship ports &lt;room&gt;</code>, <code>navy script &lt;room&gt;</code>, <code>navy spawn &lt;room&gt; &lt;name&gt;</code>.</p>'
+                # v968f11x (Alon 12-06 16:28: 'add a comment for that in the web server')
+                '<p class="muted" style="margin:0 0 12px; max-width:640px;"><b>On by default.</b> Every map with a sea has a fleet script '
+                '(mapdata/fleets_trnNN.json: one carrier group per team, stationed at the front), and its groups are raised by themselves '
+                'when a pilot enters the arena. <b>To have no task groups in THIS arena</b> put <code>{"groups": []}</code> (or '
+                '<code>{"enabled": false}</code>) in the box above and save: the groups the server raised are taken off the sea at once and '
+                'none is raised again. Empty the box and save to go back to the map\'s own script. The setting belongs to the arena '
+                'whose page this is - check the arena name at the top before saving. For a whole map: <code>"enabled": false</code> at the '
+                'top of its file, or on a single group; for the whole server: console <code>navy auto off</code>. '
+                '<code>navy script &lt;room&gt;</code> shows what an arena uses.</p>')
             # ARENA PASSWORD (client-side gate). Current value = the editor's override if one has
             # been set, else the password the arena was CREATED with (read from the blob via the
             # game-server bridge). The field is pre-filled with that value so an unchanged save
@@ -4816,6 +4832,8 @@ tick();setInterval(tick,5000);
             if _fsv:
                 try:
                     _fsd = json.loads(_fsv)
+                    if isinstance(_fsd, dict) and _fsd.get('enabled', True) is False and 'groups' not in _fsd:
+                        _fsd['groups'] = []                                  # v968f11x: {"enabled": false} alone = no task groups
                     if not isinstance(_fsd, dict) or not isinstance(_fsd.get('groups'), list):
                         raise ValueError('top level must be {"groups": [...]}')
                     for _g in _fsd['groups']:
@@ -4842,7 +4860,7 @@ tick();setInterval(tick,5000);
             else:
                 settings.pop('carrier_planes', None)
             _slv = qs.get('s_sea_lift', [''])[0].strip().lower()             # v968f10w sea transport
-            if _slv in ('friendly', 'beach', 'off'):
+            if _slv in ('friendly', 'beach', 'off', 'port'):                   # v968f11p: 'auto' is the default and is not stored
                 settings['sea_lift'] = _slv
             else:
                 settings.pop('sea_lift', None)
@@ -4851,7 +4869,7 @@ tick();setInterval(tick,5000);
             else:
                 settings.pop('sea_supply', None)
             for _ck, _lo, _hi in (('craters_vanish_min', 1, 120), ('craters_vanish_max', 1, 1000), ('trains_per_camp', 0, 12),
-                                  ('convoy_minutes', 2, 120), ('sea_escorts', 0, 6), ('sea_supply_minutes', 0, 240),
+                                  ('convoy_minutes', 2, 120), ('sea_escorts', 0, 6), ('sea_supply_minutes', 0, 240), ('sea_port_range_km', 1, 250),
                                   ('carrier_takeoff_requests', 1, 20), ('carrier_takeoff_interval', 0, 600)):   # v968f11d   # v686f5, v959f5, v964f5
                 _cv = qs.get('s_' + _ck, [''])[0].strip()
                 if _cv == '':

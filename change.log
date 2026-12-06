@@ -18393,3 +18393,653 @@ v968f11o  THE TERRAIN TABLES DECIDE WHAT A SCENE IS ON EVERY MAP ('port' inside 
      'out-msg 67' lines follow for him. If the list does not appear or anything looks wrong: `roomnotify echo` (no restart).
      (b) Mediterrain: 'terrain 2: scene classes from the terrain tables: 30 x Tank Factory, 10 x Factory, 5 x Airfield, 5 x
      Bomber Airfield, 5 x Front Airfield, 5 x Scene - same answers as fa_scenes.json' and no ship units in the panel.
+
+LOG READ 2026-12-06 (no code change)  THE FIRST NIGHT OF v968f11o ON THE LIVE SERVER   (06:32 local, Alon: "check logs online. 3 and 4
+          confirmed" = Classic III panel and trigger seen by him)   run_20261205_182552.log, 18:25 -> 04:37 UTC, copy in _scratch/logs1206/
+  CLEAN: no traceback / ERROR; peak 10 sessions, 7 flying; rx thread <= 2.3 % busy. Classic III (room 241): 57 triggers -> 57 columns,
+     0 'out of range'; 359 of 363 spawns '[aircraft unit spent]' (4 x SU on a tank unit after 02:17 UTC, SU out of aircraft units);
+     353 full grants, 10 limited - all at scenes 35, 60, 55 after their storage was bombed / shelled (12, 25, 11 storage objects).
+     Tank factories held 270 / 335 units when destroyed. No msg-67 polls, no PROTOWATCH in the DEBUG ring.
+  NOT EXERCISED: ROOM_CREATE_NOTIFY - nobody created an arena (no ROOM-ECHO line).
+  TAURUS, 00:44:30 UTC, room 135 'Nations at War II' (terrain 45): frames stopped 4.3 s after the spawn, transport alive 10 s more, then
+     silent; logged in again 30 s later; booked as a crash while airborne (-460, aces reset). Last sends: first MOTD line and the
+     periodic msg 40. Same entry and spawn 90 s later: fine. Cause not established; his client log of that minute not seen.
+  KEPT FOR LATER (Alon 06:41: "keep that for later"): the FREEZE watch raises a false alarm after a parachute death - Meno 23:42 UTC
+     bailed, the canopy failed (CAPTURE ... KILLED - parachuter hit the ground), he sat on the re-fly screen 8.3 s and the watch logged
+     'GAME THREAD STALLED' + a recorder dump. Log-only fix: no stall while the pilot has no live object after an exit / chute death.
+
+==================================================================================================
+v968f11p  THE TANK LIFT IS PLANNED ON THE WATER MAP: SEA DISTANCE, BEACHES FROM THE MAP, THE LANDING RULE; LANDS FROM THE MAP;
+          ESCORTS OF A LOST FLAGSHIP GO HOME; A JOINER SEES A SINKING SHIP; + THE FIRST PILOT OF A NEW ACCOUNT (the 'timeout')
+          2026-12-06
+==================================================================================================
+  ASKED (Alon 12-06 07:13 on the open ship list): escorts after the flagship sinks - "have them return to port of origin"; nothing
+     at sea survives a restart - "this is like all ai units so thats ok" (closed, nothing to do); beaches - "you have a landmass and
+     sea map per terrain, use them for beach landings. I think the rule should be that if there is no friendly port to land at
+     within a reasonable range, then the landing should be a beach landing"; lift planning - "we now have the water mapped so you
+     can finish the work on it"; the joiner and the sinking ship - "you can address that with 3"; "Tank lift tested and works on
+     local server. tanks spawned at port ... check local server logs for any open items that I didn't mention".
+     07:17: "open bug, new account that creates a pilot on the first log in get a timeout, sometimes has to disconnect from the
+     game and reconnect to select the new pilot and play. this happens only on new accounts and on the first pilot created".
+  NOT DEPLOYED, NOT BANKED. server.py + web_server.py belong together (the arena form's new choice and field).
+  THE LOCAL LOG (run_20261205_202154, v968f11o, room 63 'BOB test', 12-06 07:06 local): GB triggers the GE Port 102 (60,CF); arena
+     mode 'beach'; 'no beach is marked on that land - nearest port instead' -> the landing planned for the 8 tanks was port 102, the
+     very port they were sent to attack. 1 transport + 4 escorts left Dover 07:06:50, the escorts joined 07:11:25, left the convoy
+     off the landing 07:38:48. No error, no exception in the run. (The ships' '-> 0 session(s)' at the spawn are the 18 km create
+     range; they were created for the pilot as he closed in - as designed.) That planned landing is the open item behind this entry.
+  1. THE LANDING (sea_lift_plan rewritten; sea_cfg; website)
+     - arena setting sea_lift: 'auto' is the new default = THE RULE: the nearest friendly port within sea_port_range_km (30, new
+       field on the website) of the target; none -> a beach; no beach to be had -> a port after all (a friendly one first).
+       'beach' = always a beach; 'friendly'; 'port' (the old default: nearest port whoever holds it - now stored when chosen); 'off'.
+     - sea_beach_find(): beaches near a target from the water map alone. A 512 m land cell with open water of the ship's own sea
+       beside it and 1 km out; the waterline found on the 128 m map; the ship stops SEA_BEACH_STANDOFF_M (400) off it with 150 m
+       of water to either side; the column forms SEA_BEACH_INLAND_M (150) inland; land for 400 m behind the waterline; no water
+       for more than 200 m on the straight line to the target. Nearest the target first, but SEA_BEACH_MIN_TARGET_M (1.5 km) clear
+       of the target's centre and of every port (a harbour is not a beach) while there is another; never two within 1 km. A beach
+       marked by hand (`sea beach add`) still wins. Channel: port 102 -> a beach 1.8 km along the coast; airfield 40 -> 4.9 km;
+       a target 30 km inland 36 ms, the others 0 - 13 ms; answers are kept.
+     - sea_dist(): the embarkation port and the 250 km limit are measured BY SEA (the way round the land); a landing no ship can
+       reach is passed over. Dover - Cherbourg 138 km by sea, 131 straight.
+     - the escorts' waiting point off a beach is moved onto water when the point straight off it is the far shore of a bay.
+     - console `sea plan <room> <camp> <target scene>`: what a lift would do - nothing sails. The SEA line of a lift now says
+       '... at <grid> (N km by sea, N km straight; N km to drive; mode ...)'.
+  2. THE LANDS OF A MAP FROM ITS WATER MAP (water_lands, water_land_id, landmass_of, landmass_from_map)
+     - only the Channel knew its lands (hand table in sealanes_trn06.json; it still answers there). Elsewhere, ON A TERRAIN WITH A
+       PORT, a scene now stands on 'land N' of the water map (512 m cells that are not all water, joined over their sides; a
+       river or strait under ~1 km divides nothing). Channel without the table: the same two lands (25,399 and 19,468 km2 of 11).
+     - a terrain without a port stays one land: Classic II / III, Midway, Circle, Five Towers, Mediterrain - nothing changes.
+     - lands from the map and nothing can sail (no port, no ship units, no landing): the trigger is answered by land as before,
+       not with 'no tanks' (one SEA line says so).
+     - ship_ports(): a port is a scene the tables give a ship producer, whatever it is called (Two Islands II: place names; Korea:
+       'Hungnam Port' ...), not only type_name 'Port'. Terrains with ports: 3, 6, 15, 16, 19, 22, 60, 61.
+  3. ESCORTS OF A LOST FLAGSHIP GO HOME (ship_orphan_home, ship_home_point; _ship_drive_step)
+     - a ship on station whose leader is destroyed or gone sailed nowhere: she hove to for the rest of the arena, and a scripted
+       task group is raised again only when ALL its ships are gone. Now she leaves her station at once and sails home by the
+       water map - her home_port (a sea run's port of departure; "port": <scene> in a fleet script) while her side holds it, else
+       the nearest port her side holds, else the point where her group put to sea - and is taken off the map there (a sea-run
+       ship's unit goes back to that port). No port and no group: she heaves to as before. A convoy that loses its lead transport
+       still promotes the next one (unchanged). SHIP_ORPHAN_HOME = False = the old behaviour.
+  4. A PILOT WHO JOINS SEES A SHIP THAT IS GOING DOWN (ship_recreate_for): a sinking ship is created for him up to
+     SHIP_JOIN_SINKING_S (45) after the Kill; her update carries the damaged + killed flags and the pose of the moment.
+  5. THE FIRST PILOT OF A NEW ACCOUNT (handle_post_auth, the cmd 546 branch)
+     - found in the live logs: the client sends the pilot SELECT straight after the CREATE, wrapped in the create's own header
+       ([00][ctr][02][22] + [02][62][00][00][e4].. = cmd 546). That branch sent the whole wrapped packet back; the client cannot
+       read it as the select reply and waits for its own timeout. All seven creates of 11-29 .. 12-06: 12.3, 13.1, 13.5, 17.7,
+       20.0, 33.4 s from the select to the lobby, and 60.0 s where the pilot simply waited (WolfyBrandon 11-30 05:59:50 ->
+       06:00:50). A select after a RENAME (wrapped with another header) goes to handle_compound and takes 3 s.
+     - now a well-formed wrapped select on that channel is handed to handle_compound like its siblings: the pilot is selected
+       (ban check, rights, squadron id) and the reply is the inner 42-byte select frame. One INFO line: 'PILOT account X: select
+       of "N" right after a create ... -> answered as a pilot select'. SELECT_AFTER_CREATE_FIX = False = the old echo.
+     - it is every create followed by a select, not only a new account's first - a new account simply always starts there.
+     ALSO SEEN, NOT A FAULT OF THE SERVER AS FAR AS THE LOG SHOWS: 12-06 02:37:06 account 'Hap_Hazard' was created and never
+     connected; 02:39:17 account 'Dangerous_Brian' (pilot Two_Hoots) logged in and created the pilot 'Hazard'. Two accounts of one
+     person, or a new player playing on somebody else's ticket - the INFO log does not record the web requests; worth asking.
+  OPEN AFTER THIS ENTRY
+     - KOREA (60 / 61): its six ports are now seen. The way from the east coast round the peninsula to the west is beyond the
+       water search's budget (WATER_ASTAR_MAX 80,000 cells; 7 of the 15 port pairs 'search gave up' after ~290 ms each): no lift or
+       supply run between the coasts, and each first try costs that time. Needs a coarser first search on that map. No arena on it.
+     - nothing hunts a U-boat (a submerged boat cannot be hit); every class sinks on the cargo ship's curves; North Cape fjord
+       ports 13, 17, 18, 21; a visible torpedo (parked 11-30).
+     - not built: a land route for the column from the beach (it drives the straight line the beach was chosen for).
+  FILES: server.py (VERSION v968f11p, sha1 c43e281b4f86, 3,140,485 B), web_server.py (sha1 53f7c6fcf025, 368,980 B), MODERATION.md
+     (`sea plan` row). Backups: _scratch/server.py.bak_v968f11o_pre11p, web_server.py.bak_20261206_pre11p (before);
+     .bak_v968f11p (this). Patches _scratch/patch_11p.py, patch_11p_web.py (+ the follow-up edits described above).
+  TEST: _scratch/test_11p.py - 77 PASS: toy seas (lands, sea distance, beaches, a spit, a sea arm), the real Channel map (lands
+     with and without the hand table, beaches for four targets, the rule in every mode, Alon's run of 07:06 = a beach 1.8 km from
+     the port, embarkation and limit by sea), a whole lift to a beach with four escorts sailed on the server's own ship code (39
+     min out, column of 8 on dry land, all five ships home, units back, the transport never on land), escorts going home (nearest
+     port / own port / fallen port / spawn point / none / switch off), the joiner, ship_ports, the wrapped select (bytes from the
+     live log: handled, reply = the inner frame; switch off = the old echo; the ExitEvent form still swallowed), the website.
+     Tests brought in line: test_10w (head shared by the ship suites: SEA_LAND_FROM_MAP off there, default 'auto'), test_10w_web,
+     test_11j (Korea: known limit), by _scratch/fix_tests_11p.py and in place. Regression all pass: 11o 30, 11n 56, 11l 21, 11k 46,
+     11j 21, 11i 54, 11g 22, 11f 39, 11e 82, 11d 19, 11c 15, 11b 15, 10z 21, 10w 150, 10w_web 8, 10v 9, 10u 17, 10t 37, 10r 72,
+     10q 34, 10n 35, 10k 71, 10h 47, 10e 8, 10a 10, 9w 25, 9x 17, 9y 21, 9n 19.
+     NOT RUN: a client. Not seen on a client: a beach landing (where the game's own coast lies against the map's 128 m cells, the
+     column forming on the sand), escorts going home, a sinking ship appearing for a joiner, the select reply on a real new account.
+  DEPLOY / VERIFY: server.py + web_server.py, restart.
+     (a) `sea plan 63 1 102` on the local server: '... land at beach the beach <grid> (no friendly port within 30 km of the target
+         - a beach); N km by sea ..., then 1.8 km to drive'. Room 63 has 'beach' stored - same answer; set the arena to the default
+         to get the rule.
+     (b) trigger the same port: 'AI: 8 tanks embarking at Port 55,BW ... landing at the beach <grid>'; SEA line with 'km by sea';
+         at the arrival 'column N (8 tank(s)) landed at (x,y)'.
+     (c) a new account's first pilot: the lobby opens at once after the select; log 'PILOT account X: select of "N" right after
+         a create ... answered as a pilot select'.
+  DECIDED (Alon 12-06 11:04, on 'the column drives the straight line from the beach'): "lets leave it as is and if we encounter
+     problems we'll change it" - the tank driver stays as it is (objects, not water); a beach is only taken when the straight
+     line to the target is dry. Revisit only on a report of a column in the water.
+
+==================================================================================================
+v968f11q  U-BOATS ARE HUNTED: ASDIC, THE DATUM, DEPTH CHARGES, FORCED TO THE SURFACE   2026-12-06   (Alon 12:17 on 'nothing hunts
+          a U-boat': "now we need this"; Korea: "didn't test this map yet. leave open"; the Hap_Hazard account question: "ignore")
+==================================================================================================
+  NOT DEPLOYED, NOT BANKED. server.py only (web_server.py of v968f11p unchanged). Base v968f11p (_scratch/server.py.bak_v968f11p_pre11q).
+  BEFORE: a boat under water was safe from everything - the guns do not reach her (SHIP_GUN_UNDER_M), the enemy clients do not hold
+     her, the escorts sailed on.
+  WHO HUNTS: cruisers (ASW_FAMILIES - the game's only escort) of any other side that are on station in a screen or lying idle;
+     never a ship sailing a route of her own or one others keep station on. At most ASW_HUNTERS (2) per boat and never more than
+     half of a group's escorts (a sea run, a task group): the convoy keeps its screen.
+  WHAT GIVES THE BOAT AWAY (asw_datum): she fires (torpedo tracks); she is seen diving by a warship or by an enemy pilot; ASDIC - a
+     submerged boat within ASW_SONAR_M (1,400 m) of such a cruiser, ASW_SONAR_PCT (70 %) per sweep of 5 s. A cruiser within
+     ASW_DATUM_M (5 km) of the place takes up the hunt.
+  THE HUNT (asw_tick, 1 Hz): the hunter leaves her station, runs for the datum at ASW_HUNT_MPS (9); with contact the datum is the
+     boat, without it she searches the circle the boat can have reached. At her nearest point to a boat she holds (inside
+     ASW_DC_RADIUS_M 150) she drops ASW_PATTERN (6) of her ASW_CHARGES (48): ASW_DC_PCT (50 %) of one hull box at ASW_DC_CORE_M
+     (40 m) or nearer, falling to nothing at ASW_DC_REACH_M (150), x luck 0.3 .. 1.0 - booked by ship_apply_hit, the ordinary
+     hull model. She runs on (deaf for ASW_BLIND_S 45), comes round, not before ASW_ATTACK_GAP_S (90).
+  THE BOAT (uboat_tick): hunted, she breaks off her attack, stays down and creeps away, turning every minute. A hull box at state
+     ASW_FORCE_UP_STATE (3 = half gone) forces her up for good - the guns and the pilots can finish her there. A box destroyed
+     sinks her.
+  THE END: boat destroyed; no contact for ASW_LOST_S (480); ASW_HUNT_MAX_S (1500); charges spent; the convoy gives its escort a new
+     order (she obeys). The hunter goes back to her slot in the convoy, her station, the convoy's waiting point, home if her leader
+     was lost meanwhile (v968f11p), or to where she lay.
+  LINES TO THE ARENA (no depth-charge animation exists; ASW_SAY all | results | off): '<side> cruiser is hunting a <side> submarine
+     at <grid>.' once per hunt; '... has depth-charged a <side> submarine to the surface at <grid>.'; '... has depth-charged and sunk
+     the <side> submarine at <grid>.' in place of the ordinary kill line. No pilot is credited.
+  CONSOLE: `sea asw`, `sea asw on|off`, `sea asw say ..`, `sea asw set <figure> <value>`. The `sea` usage line now names asw and
+     plan (Alon's local run of 12:08: five 'usage' answers - `sea plan` was not in it).
+  HOW IT COMES OUT (24 duels on the server's own ship code, one cruiser + a cargo ship against one boat starting 1.2 km off, guns
+     and torpedoes on, default figures): boat sunk 10 (9 of them after being forced up), cruiser torpedoed and sunk 7, boat got
+     away 7; 1 - 8 patterns, 7 - 30 minutes.
+  SEEN IN THE LOCAL LOG run_20261206_114830 (v968f11p): 12:07 a GE lift from Calais to an English beach, '8 tank(s) ... to beach the
+     beach at 50,BX (25 km by sea, 25 km straight; 2.4 km to drive; mode beach)', beaches found in 2 ms. No error.
+  FILES: server.py (VERSION v968f11q, sha1 0011708aa400, 3,163,641 B), MODERATION.md (`sea asw` row). Backup of this build:
+     _scratch/server.py.bak_v968f11q. Patch _scratch/patch_11q.py (+ the drop-at-the-nearest-point edit).
+  TEST: _scratch/test_11q.py - 43 PASS (no warship near / 3 km off: nothing; ASDIC at 1 km; own side and cargo ships do not hunt;
+     the line; the first pattern at the nearest point; the gap; a hunt to its end; forced up, cannot dive again, sunk, the kill
+     text; `say results`; two of four escorts leave and return to their own slots; the screen keeps half; a leader lost
+     meanwhile -> home; a sea run's escorts leave and take their slots again; a hunter given a new order by her convoy obeys;
+     seen diving by a pilot; `sea asw` / set / off / on). The ship suites sharing the head of test_10w run with the hunt off
+     (_scratch/fix_tests_11q.py) - test_11f's two U-boat checks assume a cruiser that stays put.
+     Regression all pass: 11p 77, 11o 30, 11n 56, 11l 21, 11k 46, 11j 21, 11i 54, 11g 22, 11f 39, 11e 82, 11d 19, 11c 15, 11b 15,
+     10z 21, 10w 150, 10w_web 8, 10v 9, 10u 17, 10t 37, 10r 72, 10q 34, 10n 35, 10k 71, 10h 47, 10e 8, 10a 10, 9w 25, 9x 17,
+     9y 21, 9n 19. NOT RUN: a client - nothing of this has been seen from a cockpit.
+  OPEN: a pilot cannot hurt a boat under water (his client does not hold her) - only once she is forced up; KOREA left open (Alon:
+     not tested yet); the figures are a first guess - `sea asw set`.
+  VERIFY: restart, `sea battle <room>`: within a minute 'ASW ... takes up the hunt of U-boat ...', the AI line 'cruiser is hunting a
+     ... submarine at ..', then 'drops 6 depth charges ...' lines every few minutes; `sea asw` shows the hunt.
+
+==================================================================================================
+v968f11r  CREATE ARENA: 'TIMEOUT' AFTER A LONG CONNECTION, AND THE ARENA THAT NO LIST KNEW   2026-12-06   (Alon 12:36: "I created
+          arenas and got a timeout, was connected for a long time to the local test server. got in the arenas but they didn't list
+          in the arena list after I left the arena or reconnected to the server. reconnection ... allowed creating arenas with no
+          timeout")
+==================================================================================================
+  NOT DEPLOYED, NOT BANKED. server.py only. Base v968f11q.
+  THE LOCAL LOG (run_20261206_114830, v968f11p, one pilot):
+     12:29:05  the create (msg 220 / 0xdc + creator + GAME_DEF, 802 B) is answered 'echo type=0xe2' - the blind echo. No ROOM-ECHO,
+               no room in the DB.
+     12:29:10  'AC2E_Bigalon^CO -> room None slot ...' + JoinToGameAnswer 201: he joins the arena his own client drew from the echo;
+               its GameIndex matches no room, the join is granted with room None. He flies there (12:29:52), leaves 12:30:18; again
+               12:31:11 - 12:31:35. The arena list has the same five arenas throughout.
+     12:31:41  reconnect.   12:33:35  the same create arrives as '0000 3112 | 31e20000 dc..' = inside the client's time wrapper ->
+               handle_compound -> 'new room db_id=65' -> 'CREATE-JOIN 201 GRANT on creator 0x43 poll (room 65)'.
+  CAUSE: bytes 2-3 of the client's time wrapper run with its time index (v882f5). When they read 00 00 the counter-unwrap strips the
+     wrapper and the frame reaches the direct handlers unwrapped. The direct fallback for a create asked for 'type' 0x92 - but that
+     byte is the frame's LENGTH (low nibble 2, high nibble = length mod 16); this GAME_DEF gives 0xe2 (the compound handler already
+     notes 'inner_type varies per session'). So: blind echo, no room, no '_await_create_entry' -> the creator's 0x43 poll is never
+     granted -> the client's own timeout. The old fallback, even when it matched, never armed the entry either.
+  FIX (handle_post_auth): an unwrapped create - low nibble 2, sub 0xdc, longer than 33 B, pilot not in an arena - is handed to
+     handle_compound, the handler of the wrapped form: same room, same reply, the entry armed. One INFO line 'ROOM <pilot>:
+     create-arena request arrived unwrapped (type 0x.., N B) -> handled as a room creation'. CREATE_UNWRAPPED_FIX = False = before.
+  LEFT AS IT IS, WRITTEN DOWN: a join (msg 200) whose GameIndex matches no open room is still granted with room None ('(no room)',
+     an old rule). With the create fixed the client no longer has a home-made arena to join; refusing such a join needs the client's
+     refusal form checked first.
+  FILES: server.py (VERSION v968f11r, sha1 ec5ac37ca465, 3,165,494 B). Backup of this build: _scratch/server.py.bak_v968f11r; of the
+     base: .bak_v968f11q. Fixture: _scratch/create_arena_frame_20261206.hex (the create of 12:33:35 as logged).
+  TEST: _scratch/test_11r.py - 9 PASS with the logged frame: wrapped = room made (before and now); UNWRAPPED = the same room, slot,
+     creator, GAME_DEF length, entry armed, the create reply (on v968f11q: no room, 'echo type=0xe2'); in an arena: nothing; switch
+     off = old; a create of the '0x92' length now arms the entry too. Regression: all pass except ONE check of test_11c that reads
+     the local DATABASE ('no stored arena has the rule on today'): the arena created today (room 65) has the navy-only carrier bit
+     set - a fact about the stored arenas, not about the code. NOT RUN: a client 40 minutes into a connection.
+  VERIFY: stay connected well over half an hour, create an arena: it opens at once, the log has 'create-arena request arrived
+     unwrapped' (or the wrapped 'new room db_id=N' when the wrapper is still there), and the arena is in the list after leaving.
+
+==================================================================================================
+v968f11s  WATER IS A WALL FOR TANKS (BRIDGES ARE THE CROSSINGS), SEA ROOM FOR A WAITING SHIP, A DEFENCE FORMS WHERE THE TANKS
+          ARE, STARTER FLEET SCRIPTS FOR EVERY MAP WITH A SEA   2026-12-06   (Alon 12:57: "1 escort ship landed on land / tanks
+          rolled off and drove to target over water even though there was a bridge, so we need water awareness for tanks, we can
+          treat water as a wall or obstacle"; 13:10: "GE offensive tanks ... went to attack a GB scene, an anti aircraft site, no
+          production or storage, when they attacked, it caused GB tanks to spawn on site. this shouldn't happen ... this scene
+          shouldn't be able to spawn tanks as there is 0 storage for them"; "yes this is a good idea [fleet scripts for all
+          maps]. note the number of possible teams for the map")
+==================================================================================================
+  NOT DEPLOYED, NOT BANKED. server.py + mapdata/fleets_trnNN.json (22 files) + fa_fleets.py (new tool). Base v968f11r.
+  THE LOCAL LOG (run_20261206_114830, v968f11p, room 63, Channel): GE lift from Calais (port 102) to "the beach at 50,BX" for scene
+     34 "Anti-Aircraft" (GB, at 20906,29243). Transport stopped at (23295,29513), column 1 of 8 formed at (23296,30102) 12:51:27.
+  1. TANKS THROUGH THE RIVER. Cause: the column driver plans round OBJECTS (houses, trees) on a 6 m grid; it never knew water. The
+     straight line beach -> target crosses about 190 m of river (exact surface map); the beach was accepted because a beach was
+     allowed to ford up to 200 m (SEA_BEACH_FORD_M); the railway bridge (two spans, objects 3322/3323 'RailRoadBridge' at
+     (21032,29649) and (21073,29804)) stands 300 m beside that line.
+     NOW ([LAND WAY]): a tank that drives on its own (a column's leader, a single tank, a tank on a perimeter; followers follow)
+     checks the straight line to its goal on the water map's 128 m cells. Wet -> it asks for the WAY OVER LAND: an A* over the dry
+     cells (water = wall, 8 neighbours, no cutting of a corner of water), the terrain's BRIDGES as crossings, the result pulled to
+     as few corner points as dry straight legs allow. The tank steers at the corner points one after the other; the object
+     planner works on every leg as before, except on a bridge, which is driven dead straight (the bridge's own objects would be
+     obstacles to the planner; followers inside the bridge's 30 m corridor skip the planner too).
+     BRIDGES come from the terrain tables: objects whose type name contains 'Bridge' (Channel: 'RailRoadBridge' 42, 'Bridge' 92,
+     'Tower Bridge' 93; 75 objects). The object record's tail holds the axis (floats 2 and 3: checked - walking the stored axis
+     reaches dry ground on both sides for all 43 objects that stand over water). Objects on one line within 400 m are one bridge
+     (railway spans stand 160 m apart, road spans 40 m); its ends run 48 m in on the banks. Channel: 32 crossings, 3 bridges over
+     ground the 128 m map calls dry (streams under a cell wide - the map does not know them, tanks cross them anywhere).
+     PIECES OF DRY GROUND: the dry cells joined by their sides are numbered once per terrain (50 ms on the Channel); two points in
+     pieces that no chain of bridges joins have no way - known without a search.
+     LIMITS: a way longer than 2 x the straight line + 8 km is no way (LAND_DETOUR_MAX / LAND_DETOUR_ADD_M); the search stops after
+     60,000 cells. NO WAY -> THE TANK DRIVES THE STRAIGHT LINE AS BEFORE, said once in the log ('no way over land .. drives the
+     straight line as before'). That is deliberately the old behaviour: on Kursk 89 of 384 factory -> enemy scene pairs within
+     60 km have no way inside those limits (rivers with far bridges) and TC must not stall there. Alon to decide whether such a
+     column should rather not be sent.
+     THE SEARCH NEVER RUNS IN THE DRIVER'S THREAD: thread 'land-way' works the requests off; the tank stands until the answer is
+     there (LAND_ASYNC). Measured on the real maps, factory -> enemy scene within 60 km: Channel 266 pairs - 67 straight dry, 191
+     a way (125 over a bridge, longest 1.5 x the straight line), 8 another land; worst search 0.3 s. Germany 344: 259 a way (239
+     over a bridge). Mediterrain 560: 553 straight dry. Kursk 384: 236 a way, 89 none; worst 0.4 s. Results are kept per
+     (start cell, goal cell).
+     A BEACH IS CHOSEN BY THE WAY OVER LAND: no fording any more. A shore is a beach only when there is a way over land from the
+     sand to the target (at most 1.5 x the straight line + 2 km, LAND_BEACH_DETOUR); 'km to drive' is that way's length. Cost of
+     a choice (in the caller's thread, kept afterwards): Channel mean 40 ms, worst 163 ms (was 2 ms); at most 8 searches of 3,000
+     cells per choice, none for a shore further than 20 km whose line is wet.
+     NOT KNOWN: how the client draws a tank on a bridge. It clamps tanks to the ground itself; if it clamps to the river bed under
+     the deck the column will be seen wading under the bridge. `sea landway bridges off` then makes water a wall everywhere (the
+     column of 12-06 would go 10.5 km round the river instead of 2.9 km over the bridge).
+     Console: sea landway on|off | bridges on|off | <room> | <room> <x,y> <x,y>. Log tags LAND and TANK.
+  2. THE ESCORT ON THE SAND. Cause: (a) a ship's waiting point was tested as ONE point on the 128 m map, and water_wet's last
+     resort (10 % of the way out from the rendezvous) was taken untested: 0x0114 was sent to (23134,27315), a LAND cell; 0x0111
+     to (22451,29022), water on the map with land inside 300 m. (b) The root: the screen's waiting ring (2,000 yd) was laid round
+     the point 'straight off the beach' - here the far shore of an inlet 1.3 km wide.
+     NOW ([SEA ROOM]): water_clear(terrain, x, y, r) = no land cell within r. water_berth() replaces water_wet for every waiting
+     and turning point of an escort: 300 m of water all round (SHIP_BERTH_ROOM_M) and a wet straight line from the rendezvous,
+     else the nearest such point on the line back. The escorts sail to their points by the water way (water_route), not one
+     straight leg. For a BEACH landing the rendezvous is 'straight off the sand' only when the whole ring has water there; else
+     it is the nearest point of the transports' own way in where it has (sea_rdv_open, SEA_RDV_OPEN_WATER) - the screen waits
+     there, the transports go on to the sand alone and come out the same way (log: 'no room for the screen straight off the
+     beach .. the transports go in alone'). For the landing of 12-06: (25779,26697), 3.8 km from the sand, all four stations
+     clear. A station of a moving screen (500 m and more from its leader) needs 200 m of water round it (SHIP_STATION_ROOM_M),
+     else the escort closes in on the leader as before; ships in column astern (harbours) are tested as before.
+  3. TANKS OUT OF NOTHING AT THE ANTI-AIRCRAFT SITE. Log 12:54:56: 'scene 34 damage 81% >= 80% - raising the defence', 'column 2 =
+     8 x class 131 camp 1 at (20906,29243) .. (TC defend of scene 34, at the scene)', 'defend scene 34 from Tank Factory 1 86
+     (43593 m away)'. Not a bug of that hour: TC_DEFEND_AT_TARGET (v585f5, September) formed every defending column AT the
+     threatened scene, the units being taken from the camp's nearest tank producer - here 43.6 km away.
+     NOW: TC_DEFEND_AT_TARGET = 'stock' - a defending column forms at the threatened scene only when that scene itself holds the
+     tanks (the threatened scene IS the producer chosen); otherwise it forms where the tanks are and drives to the scene (or
+     sails, the tank lift's rules apply to a defence now as to an attack). 'always' = v585f5, 'never' = always at the holder.
+     Console: tc defendat stock|always|never (shown in `tc status`). The small scene itself (5 objects: one Flak battery = 37 %,
+     81 % after four kills) is as the terrain tables have it; the trigger percentages were not touched.
+     CONSEQUENCE TO KNOW: a defence that has 40 km to drive arrives late or after the capture.
+  4. FLEET SCRIPTS. The game files hold no fleets (what was looked at is in fa_fleets.py's head). CORRECTION of an earlier note:
+     the GameDefs configs and scripts ARE readable - the scramble is vv.cfg's (fa_watermap._unscramble); 53 files written to
+     _scratch/gamescripts/. The stock arenas all say 'Script none'; ships are raised by script in the training missions only
+     (Unit("carrier-us", 1, org) on a 5 km square, Unit("cargo-jp", 3, org) on 2.5 km). The configs' 'Camps' line: Islands
+     Combat (terrain 3) '0-4', the others '0-1-2-3-4'.
+     fa_fleets.py (new, in the server folder) writes mapdata/fleets_trnNN.json from the water map: one task group per TEAM
+     (carrier + cruiser + battleship in a ring, the Channel Force make-up) on a closed square in open sea off that team's own
+     scenes - nearer to them than to another team's where there is such water, 2.5 km of sea all round, 25 km from the next
+     group (10 where the sea is small). Every group "enabled": false. "teams"/"camps" + a _help line carry the number of possible
+     teams = the camps that own scenes in the terrain's scene table:
+       2 teams: trn03 Two Islands, trn10 Guadalcanal, trn12 Midway (US/JP)     3: trn16 North Cape (GB/SU/GE), [trn39 KOTS US/GE/JP]
+       4 teams: trn17 Western Desert, trn23 Western Desert II, trn29 NAW (US/GB/SU/GE)      1: [trn09 Canyon SU]
+       5 teams: trn02, 04, 06, 11, 15, 19, 22, 24, 38, 45, 49, 50, 51, 60, 61 [and 05, 07, 08, 13, 14, 30, 48 - no sea]
+     Written: 21 new files (02 03 04 10 11 12 15 16 17 19 22 23 24 29 38 45 49 50 51 60 61). trn06: the hand-made file MERGED -
+     Channel Force untouched, groups for US/SU/GE/JP added (disabled), the team note added; the old file is
+     _scratch/fleets_trn06.json.bak_20261206_111836. No group: US on trn11/17/23 (no open sea within 60 km of its scenes). No file:
+     terrains without 150 km2 of open sea (05 07 08 09 13 14 30 39 48) and trn01 Ocean (no scene table, no teams known).
+  FILES: server.py (VERSION v968f11s, sha1 e34a60954da9, 3,203,932 B). Backup of this build: _scratch/server.py.bak_v968f11s; of
+     the base: .bak_v968f11r_pre11s. fa_fleets.py. mapdata/fleets_trn*.json (22). _scratch/patch_11s.py + land_11s.py (the
+     change), survey_11s.py / survey3_11s.py (the measurements above), gamescripts/ (the unscrambled game scripts).
+  TEST: _scratch/test_11s.py - 63 PASS: the way over land on a map made by hand (round a river's head, over a bridge both ways,
+     three spans = one bridge, no slipping through a diagonal river, the limits, another land, no map); what a tank steers at
+     (follower, short move, bridge ends, goal moved, no way, the thread); the REAL map: the way from the beach of 12-06 takes the
+     railway bridge, and the server's own driver loop takes a column of four over it with every position over water inside the
+     bridge's corridor (with the rule off the same column is in the river); the cruiser's point of 12-06 is no berth, the
+     rendezvous for that beach has room for the ring, open coast unchanged; beaches have ways over land; the defence forms at the
+     holder / at the scene when it holds the tanks / the two other modes; every fleet script (team count = the scene table's,
+     every point and leg on water with 250 m to spare, classes exist, all disabled, Channel Force untouched, the loader reads it).
+     test_10w.py: its 'a defence still forms at the threatened scene' check now sets 'always' for itself. Regression: all pass
+     except the ONE check of test_11c that reads the local database (as before).
+     NOT RUN: the server itself (the local test server was up on v968f11p); a client watching a column on a bridge.
+  VERIFY: (1) `sea landway 63 23296,30102 20906,29243` -> the way with '<- on to the bridge' / '<- off the bridge'. Repeat the
+     lift to 50,BX: the log has 'takes the way over land .. over 1 bridge(s)' and 'over the bridge at (21000,29525)'; watch how
+     the tanks look on the deck. (2) the same lift: 'no room for the screen straight off the beach' and four escorts waiting in
+     open water; none on the sand. (3) trigger the Anti-Aircraft site to 80 %: 'column N .. (TC defend of scene 34)' at the Tank
+     Factory, not at the scene. (4) `navy list` / set "enabled": true on a group of a new script, `navy reload`.
+
+==================================================================================================
+v968f11t  CREATE ARENA 'TIMEOUT' AGAIN: THE UNWRAPPED CREATE WAS TESTED BELOW THE SIZE-SHAPED BLOCKS   2026-12-06   (Alon 14:36:
+          "got a timeout on arena creation")
+==================================================================================================
+  NOT DEPLOYED, NOT BANKED. server.py only. Base v968f11s. A hole in the fix of v968f11r, not a fault of v968f11s' own changes.
+  THE LOCAL LOG (run_20261206_142754, v968f11s): 14:31:47 into room 65, flew, 14:35:14 back to the lobby (msg 64). 14:35:16 arena 65
+     selected (0xd4 + 0xd5). Then NOTHING at INFO until 14:36:04 '0xd5 .. 00030041 ec1a0042 ..', 14:36:06 the pilot list (the
+     client's timeout). No room was made (the next one, after the reconnect, is db_id 66 at 14:37:41: 'PREFIXED sub=0xdc
+     type=0x22 len=810'). The DEBUG lines of 14:35 were only in the web console's ring of 2,000 lines and were gone (file level
+     INFO; he flew again from 14:38) - so the frame itself was NOT SEEN. What is certain:
+       - an unwrapped create whose 'type' byte is 0x22 is echoed verbatim by v968f11s and makes no room (reproduced:
+         test_11r.py against _scratch/server.py.bak_v968f11s -> '<- echo 0xe2');
+       - the create he sent 97 s later with the same dialog was 810 B = 'type' 0x22;
+       - the client's 0xd5 of 14:36:04 asks about arena '00 03 00 41' - exactly bytes 6-9 of a create frame ('dc 23 | 00 03 00
+         41 ..'): it had read an arena id out of its own echoed request.
+  CAUSE: v968f11r handed the unwrapped create (time wrapper reading 00 00, stripped by the counter-unwrap) to the room handler,
+     but its test stood near the END of the cmd == 0 dispatch. Above it stand the size-shaped blocks, and the create's 'type' is
+     only its length (high nibble = length mod 16): tb 0x12 (catch-all: swallowed, silent), tb 0x22 (pilot create; default =
+     verbatim echo '<- echo 0xe2'), tb 0x42 (pilot delete/rename; default 'echo type=0x42'). The create of 12:29 was 0xe2 long
+     and got through; today's GAME_DEF made it 0x22. Three lengths in sixteen never reached the fix.
+     ALSO CORRECTED: 'after a long connection' (v968f11r's title) does not fit today - 4 minutes connected. What the failures
+     of 12:29, 12:31 and 14:35 share is that the pilot had BEEN IN AN ARENA on that connection; every create that worked came
+     after a fresh pilot select. Not proven (no DEBUG lines), noted as the likelier trigger of the 00 00 wrapper.
+  NOW: the create is recognised at the TOP of the cmd == 0 dispatch, before any size-shaped block: sub 0xdc, type low nibble 2,
+     longer than 33 B, exact length arithmetic (4 + bc*16 + (type >> 4) == length), pilot not inside an arena -> the same room
+     handler as the wrapped form. Log (INFO): 'ROOM <pilot>: create-arena request arrived unwrapped (type 0x22, 810 B) -> handled
+     as a room creation'. CREATE_UNWRAPPED_FIX = False = before v968f11r.
+  FILES: server.py (VERSION v968f11t, sha1 a19143be7bed, 3,205,457 B). Backup of this build: _scratch/server.py.bak_v968f11t; of the
+     base: .bak_v968f11s. _scratch/patch_11t.py.
+  TEST: _scratch/test_11r.py - 12 PASS: an unwrapped create of EVERY one of the 16 lengths (type 0x02 .. 0xf2) makes the room with
+     the entry armed; inside an arena none; a frame whose length does not fit its header none. Against the v968f11s build the
+     same test names the three lengths that fail (0x12, 0x22, 0x42). Regression: all pass except the one database check of
+     test_11c (as before). NOT RUN: a client.
+  VERIFY: enter an arena, fly, back to the lobby, create an arena WITHOUT reconnecting: it opens; the log has 'create-arena request
+     arrived unwrapped (type 0x.., N B)'. For the next such hunt: `loglevel file DEBUG` before the test keeps the frames on disk.
+
+==================================================================================================
+v968f11u  TASK GROUPS ON BY DEFAULT AND STATIONED AT THE FRONT; CARRIERS IN THE COMBAT ACTION BOX   2026-12-06   (Alon 14:49:
+          "please set the naval task force spawn to on by default ... carriers spawned too far behind, they should be closer to
+          the front lines"; 14:51: "add to the combat action a tally of active carriers on arenas with active naval task forces")
+==================================================================================================
+  NOT DEPLOYED, NOT BANKED. server.py + mapdata/fleets_trnNN.json (22, rewritten) + fa_fleets.py. Base v968f11t.
+  THE LOCAL LOG (run_20261206_142754, room 66 Solomon Islands, `navy spawn 66 all` 14:41:05): the arena deals the territories
+     [0, 0, 4, 4, 4] = US 14 scenes, JP 21. 'US Task Group' raised at (55400,-104040), 'JP Task Group' at (-116632,94616) - the
+     squares the generator had put off territory 0's and territory 4's scenes of the TERRAIN TABLE: 83 km and 201 km from the
+     nearest enemy scene. The groups of camps 1, 2, 3: 'spawn refused - camp N is not active in room 66'.
+  1. ON BY DEFAULT: fa_fleets.py writes "enabled": true; all 22 files rewritten (the 21 generated ones anew; trn06 merged - the
+     hand-made Channel Force keeps its patrol and is switched ON too, the four generated groups made anew). The scheduler
+     (ensure_fleets, in the supply pass, arenas with an economy only, while a pilot is in the arena) raises every group that is
+     not switched off. NEW in ensure_fleets: the group of a camp that is not active in the arena is passed over - the scripts
+     carry one group per team of the MAP, and spawn_ship would have refused such a group with a log line on every pass.
+     To have NO task groups in one arena: its setting 'Naval task groups' (web, TC tab) = {"groups": []}; or "enabled": false
+     in the file for a whole map. The copies of the 11s files (all disabled) are in _scratch/fleets_bak_11s/.
+  2. AT THE FRONT: a static square cannot know the front - the arena deals the territories out and scenes change hands. Now the
+     files carry "stations": squares of open sea on a 6 km lattice within 80 km of a scene, each checked on the water map like a
+     patrol (12,159 in the 22 files), and the generated groups say "station": "front". When such a group is raised
+     (fleet_spawn -> fleet_front_station) it takes the station NEAREST AN ENEMY SCENE that is on its own side of the line (no
+     further from an own scene than from an enemy one; 1.5 x when there is none), at least 15 km from every enemy scene
+     (FLEET_FRONT_MIN_M), at most 80 km from an own one, 12 km from the task groups already at sea in the room - by the scene
+     owners IN THAT ROOM at that moment (enemy = scenes of the other camps active in the arena). The patrol is that square.
+     None fits / no "stations": the patrol written in the script. A group without "station" (Channel Force) is never moved.
+     A group stays on its station until it is lost and raised again (respawn_min).
+     Room 66 as dealt on 12-06: US (23808,-43776) 15 km from the nearest JP scene (was 83), JP (23808,-25344) 16 km (was 201);
+     18 km between the two squares - ships' guns reach 2.4 km at most.
+     Console: navy front | navy front on|off | navy front min <km> | navy front <room> <camp> (shows the station).
+  3. COMBAT ACTION BOX (msg 213 rows, _arena_action_build): in an arena that has a task group at sea one more row - 'Carriers at
+     sea: US 1, JP 1.' (carriers afloat, not sinking, per team; 'Naval task forces at sea - no carrier afloat.' when all are
+     lost). No row in an arena without task groups.
+  4. NOT CHANGED, AS ALON SAID: a carrier raised while a pilot sits in the menu is no spawn point for him until his client has
+     the ship (14:41:05 raised while he flew; selectable at 14:44:39, not at 14:41:29).
+  A FAULT OF MINE ON THE WAY: the first v968f11u put on disk (sha1 5a0163eac0aa, about three minutes) had a backslash inside an
+     f-string expression - legal on the Python 3.12 the patch was written with, a SyntaxError on 3.10 (py_compile on the device
+     caught it; the tests would not load). Replaced at once; no backup was taken of it. The build is now compiled with 3.10 on
+     the device after every change, and the source is scanned for that construct.
+  FILES: server.py (VERSION v968f11u, sha1 c9e8035ffbb5, 3,212,917 B). Backup of this build: _scratch/server.py.bak_v968f11u; of
+     the base: .bak_v968f11t. fa_fleets.py. mapdata/fleets_trn*.json. _scratch/patch_11u.py.
+  TEST: _scratch/test_11u.py - 28 PASS: the station (own side, 15 km, the nearest to the enemy of all that fit, the second group
+     12 km off, follows the owners when scenes change hands), fleet_spawn on the station's square without changing the script,
+     a group without "station" not moved, the switches and fallbacks, the console; the scheduler raises what is not switched
+     off and passes over an inactive camp without a word; the Combat Action row (counted, sinking not counted, all lost, none);
+     the 22 files (every station's square on water with 250 m to spare, every group ON); Solomon Islands dealt [0,0,4,4,4].
+     test_11s.py: its 'every group disabled' check now expects ON. Regression: all pass except the one database check of
+     test_11c (as before). NOT RUN: the server, a client.
+  VERIFY: restart, enter a TC arena on a map with a sea: within one supply pass the log has 'group .. takes station at the front:
+     .. N km from the nearest enemy scene' and 'task group .. raised'; `navy front <room> <camp>`; the lobby's Combat Action box
+     shows 'Carriers at sea: ..' for that arena.
+
+==================================================================================================
+v968f11v  TASK GROUPS RAISED AT THE ARENA ENTRY, WITHOUT A COMMAND, IN EVERY ARENA WHOSE MAP HAS A FLEET SCRIPT   2026-12-06
+          (Alon 15:09: "but I still need to manually spawn using navy spawn command, have that enabled by default on all maps
+          with fleets")
+==================================================================================================
+  NOT DEPLOYED, NOT BANKED. server.py only. Base v968f11u.
+  THE LOCAL LOG (run_20261206_150201, v968f11u): room 66 - in at 15:02:43, the supply pass raised US + JP at 15:03:01 (18 s later,
+     '(script: mapdata/fleets_trn19.json)', both on their front stations); `navy spawn 66 all` typed at 15:03:22 then raised a
+     SECOND US and a second JP group (gids 3, 4). Room 63 - in at 15:04:16, `navy spawn 63 all` at 15:04:38, before the pass had
+     come round. So v968f11u did raise them by itself, but only from the SUPPLY pass: in arenas with an economy, and up to a
+     pass after the first pilot came in - which reads as 'nothing happens'.
+  NOW: the groups are raised AT THE ENTRY. send_scene_snapshot_42_to (every entry path sends it) calls fleets_on_entry right
+     after apply_room_territories - the room's scene owners and active camps are known there, and the client has not asked for
+     the ship list yet (msg 65 came 0.4 s after the slot in the log), so a carrier raised here is in the pilot's FIRST airfield
+     menu. The raising runs in a thread of its own ('fleets-entry'; picking the front stations is a few tens of ms per group and
+     is kept out of the receive thread); no thread when nothing is due. Not tied to the economy any more: EVERY arena whose map
+     has a fleet script (22 maps) gets its groups - a dogfight arena on such a map too.
+     A lost group is raised again after respawn_min by the supply pass (economy arenas) or at the next entry.
+     One lock (_FLEET_ENSURE_LOCK): the entry and the supply pass never raise the same group twice.
+     Active camps: by the arena's names, else (not known yet) the camps that hold scenes in the room (_fleet_room_camps).
+  CONSOLE: navy auto [on|off] (FLEET_AUTO; off = navy spawn only). `navy spawn` no longer raises a group that is at sea in that
+     room ('already at sea, not raised again: .. (gid N) - navy del <gid> first'). An unknown navy verb answers with the usage
+     line (15:03:03-12: three times 'navy: unknown verb' and nothing else).
+  TO HAVE NONE in one arena: its setting 'Naval task groups' = {"groups": []}; for a map: "enabled": false in the file; for the
+     server: navy auto off.
+  FILES: server.py (VERSION v968f11v, sha1 88995528e804, 3,217,264 B). Backup of this build: _scratch/server.py.bak_v968f11v; of
+     the base: .bak_v968f11u. _scratch/patch_11v.py. Since this build a new server.py goes to the disk under another name first
+     and is compiled there with the device's Python 3.10 before it replaces server.py.
+  TEST: _scratch/test_11v.py - 16 PASS: at an entry into an arena without economy and with nobody inside the groups of the camps
+     in the arena are raised in their thread; the next entry starts nothing; the hook sits between the territories and the
+     snapshot; camps not known by name -> the holders of scenes; a lost group is noted and comes back after respawn_min; the
+     lock; the supply pass alone raises nothing in an empty arena; navy auto; navy spawn does not double; the usage line.
+     Regression: all pass except the one database check of test_11c (as before). NOT RUN: the server, a client.
+  VERIFY: restart, enter an arena on a map with a sea and type nothing: the log has 'takes station at the front' and 'task group ..
+     raised .. (script: mapdata/fleets_trnNN.json)' in the same second as the entry, and the carrier is in the first airfield menu.
+
+==================================================================================================
+v968f11w  A MAP WITHOUT A RAILWAY SAYS SO ONCE AND IS LEFT ALONE   2026-12-06   (Alon 16:14: "arenas with no rail lines have their
+          own production means. Since we have convoys working then we need not worry. just have arenas with no rails not
+          complain about it in the log and also save on calculation times for trying to spawn the trains")
+==================================================================================================
+  NOT DEPLOYED, NOT BANKED. server.py only. Base v968f11v.
+  THE LOG (run_20261206_142754, Solomon Islands): every minute 'terrain 19: no rail stations yet (scene tables not loaded?) - will
+     recompute' and the same for the room's own ownership key ('terrain 66019: ..'), plus once 'no rail map for terrain 19
+     (..rails_trn19.json): [Errno 2] ..'.
+  CAUSE: rail_stations() never keeps an EMPTY answer (v730f5: it can be asked before the scene tables are loaded) - so on a map
+     that has no railway at all it was worked out and reported again on every supply pass (the per-minute split 'rail stations to
+     the trains, every other scene the per-minute delivery' asks it), once per terrain key.
+  NOW: no rails file, or one without roads -> the empty answer is KEPT, the scene tables are not looked at, nothing is said by
+     rail_stations. rails_for says it once per map and run, as a fact: 'terrain 19: no railway on this map (no rails_trn19.json) -
+     no trains; its scenes get the per-minute deliveries and road convoys' (a file that cannot be READ still gets the old
+     complaint). A railway whose scene tables are not loaded yet: asked again as before, but said at most every ten minutes. A
+     railway with tables loaded and no supplied scene within the station radius: kept, said once.
+     WHAT IS SAVED: the recomputation and the line. The train scheduler itself (ensure_camp_trains) already returned at once on
+     such a map (a dictionary lookup) - there was no train spawning being tried; nothing else changed in the supply of these
+     maps (per-minute deliveries to every scene, convoys on low stock / on schedule).
+     Maps with a railway (rails_trnNN.json): 02 03 04 06 08 11 17 23 38 49 50 51 60 61. Without: all the others.
+  FILES: server.py (VERSION v968f11w, sha1 468bbb5a8b98, 3,219,103 B). Backup of this build: _scratch/server.py.bak_v968f11w; of the
+     base: .bak_v968f11v. _scratch/patch_11w.py.
+  TEST: _scratch/test_11w.py - 11 PASS: asked 12 times under two keys = one plain line and no table read; a file without roads;
+     tables not loaded = not kept, one line per ten minutes; stations found and kept once the tables are there; a railway with
+     no scene near = kept, one line; ensure_camp_trains on a map without a railway asks nothing and logs nothing.
+     Regression: all pass except the one database check of test_11c (as before). NOT RUN: the server.
+  VERIFY: restart, enter the Solomon Islands arena: ONE 'no railway on this map' line at the first pass, no 'no rail stations yet'
+     line afterwards.
+
+==================================================================================================
+v968f11x  'NO TASK GROUPS IN THIS ARENA': SAID ON THE WEB PAGE, ACTS AT ONCE; {"enabled": false} UNDERSTOOD   2026-12-06
+          (Alon 16:28: "add a comment for that in the web server. I set: {"groups": [], "enabled": false} to disable the naval
+          groups on the BOB test arena. didn't work. channel task force spawned anyway.")
+==================================================================================================
+  NOT DEPLOYED, NOT BANKED. server.py + web_server.py. Base v968f11w.
+  WHAT THE LOG AND THE DATABASE SAY (run_20261206_161921, v968f11w): 16:24:27 'Admin admin edited arena 49: name='Territorial
+     Combat 1' .. 'fleet_script': '{"groups": [], "enabled": false}''. rooms.settings_json: room 49 fleet_script = that text; room
+     63 (BOB test) = none. 16:25:58 he entered room 49: no FLEET line - there the setting WORKED. 16:26:09 he entered room 63:
+     'task group Channel Force .. raised (script: mapdata/fleets_trn06.json)' - room 63 has no setting. The setting was saved on
+     arena 49 (Territorial Combat 1, Mediterrain), not on BOB test. Nothing was wrong in the server; the page did not make it
+     plain enough which arena it belongs to, nor what to type.
+  NOW:
+   - web_server.py: the box's label says '{"groups": []} = no task groups in this arena', and a paragraph under the box: task
+     groups are on by default; how to switch them off for THIS arena, for a map, for the server; that the setting belongs to the
+     arena whose page it is ('check the arena name at the top before saving'); `navy script <room>` shows what an arena uses.
+     {"enabled": false} alone (no "groups") is accepted and stored as {"enabled": false, "groups": []}.
+   - server.py: a script whose top level says "enabled": false is off as a whole, whatever groups it lists (fleet_groups_on) -
+     in an arena setting and in a map file alike. Saving an arena on the web (arena_changed -> fleets_on_settings_changed) acts
+     AT ONCE: task groups the server raised by itself (FLEETS[..]['auto']) that the arena's script no longer has are taken off
+     the sea (log: 'settings saved - N task group(s) taken off the sea .. the arena has NO task groups now'), their respawn
+     timers are dropped; a script that has groups is raised at once when a pilot is inside. Groups raised by `navy spawn` are
+     the operator's and stay. `navy script <room>` answers 'NO task groups in this arena - the fleet script from arena setting
+     ..' for such an arena.
+  LEFT AS IT IS: room 49 still carries the setting he saved there (no task groups on Territorial Combat 1) - his to keep or to
+     empty.
+  FILES: server.py (VERSION v968f11x, sha1 36a3430ff255, 3,221,602 B), web_server.py (sha1 6cc2adf7c4c1, 370,401 B). Backups of this
+     build: _scratch/server.py.bak_v968f11x, web_server.py.bak_v968f11x; of the bases: server.py.bak_v968f11w,
+     web_server.py.bak_pre11x. _scratch/patch_11x.py, patch_11x_web.py. Both compiled with the device's Python 3.10 before they
+     replaced the files.
+  TEST: _scratch/test_11x.py - 15 PASS: the forms of 'off'; the arena setting as he wrote it raises nothing at an entry; navy script
+     says so; an arena without the setting gets the map's groups (marked as raised by the server); saving 'none' takes those two
+     groups (6 ships) off the sea and leaves the operator's group; none comes back; emptying the box with a pilot inside raises
+     them again at once; a script with one group less removes only that group; the page's text and the {"enabled": false} form.
+     Regression: all pass except the one database check of test_11c (as before). NOT RUN: the server, the page in a browser.
+  VERIFY: restart (server and web). Open BOB test's settings page (the URL has room_id=63), put {"groups": []} in the Naval task
+     groups box, save: the log has 'room 63: settings saved - .. taken off the sea' (or '.. no task groups in this arena' when
+     none were out); enter: no 'task group .. raised'. `navy script 63` -> 'NO task groups in this arena'.
+
+BANKED: v968f11x-stable   (user 12-06 16:35 local: "good bank!")   previous bank: v968f11j-stable (12-05 00:12)
+  SNAPSHOT: _scratch/bank/server.py.v968f11x (3221609 B, sha1 4cf78972827a...) + web_server.py.v968f11x (370401 B, sha1 6cc2adf7c4c1...)
+    + fa_fleets.py (new) / fa_mapdata.py / fa_watermap.py / fa_logging.py / MODERATION.md / EVENTS.md / fa_ship_watch.py /
+    sealanes_trn06.json .v968f11x + the 22 fleet scripts in _scratch/bank/mapdata.v968f11x\ (fleets_trn*.json, 385 KB). The other
+    generated map data (109 files: tables, profiles, rails, water maps, terrains.json) is byte-identical to
+    _scratch/bank/mapdata.v968f11j\ (compared) and was not copied again. Byte-identical to the working files; the VERSION string
+    v968f11x -> v968f11x-stable is the only difference to the build Alon ran. Also _scratch/server.py.bak_v968f11x-stable.
+  IN THIS BANK (since the v968f11j bank):
+    v968f11k  pilot bug round: kill-line scores, the invisible column, the CTD logs read
+    v968f11l  a building kill line carries its points (every plane); ordnance release log
+    v968f11m  FW-190F-8 booked as a fighter
+    v968f11n  scene types on the maps outside fa_scenes.json (Classic II / III: units, tanks in range, production)
+    v968f11o  the terrain tables decide what a scene is on every map; arena list pushed on a create (no 0xdc poll flood)
+    v968f11p  the tank lift planned on the water map (sea distance, beaches from the map, landing rule 'auto'); lands from the
+              map; escorts go home when the flagship is lost; the pilot select right after a create (new accounts)
+    v968f11q  U-boats are hunted (ASDIC, datum, depth charges, forced to the surface)
+    v968f11r  arena create that arrives without the time wrapper
+    v968f11s  water is a wall for tanks, bridges are the crossings; sea room for a waiting ship, the screen of a beach landing
+              waits in open water; a defence forms where the tanks are; fleet scripts for every map with a sea (fa_fleets.py)
+    v968f11t  the unwrapped create of every length (0x12 / 0x22 / 0x42 were eaten by the size-shaped blocks)
+    v968f11u  task groups on by default, stationed at the front by the room's scene owners; carriers in the Combat Action box
+    v968f11v  task groups raised at the arena entry, in every arena whose map has a fleet script; navy spawn does not double
+    v968f11w  a map without a railway says so once
+    v968f11x  'no task groups in this arena' on the web page, acts at once; {"enabled": false}
+  SEEN BY ALON (local test server, builds v968f11p / 11s / 11u / 11v / 11w / 11x; the live server runs v968f11o since 12-05 18:25
+    UTC): the tank lift to a beach and the column on land (11p - which showed the river and the escort on the sand, fixed in
+    11s); arena creation after the 11t fix; task groups by themselves at the front on Solomon Islands, the Channel and Terra Nova
+    (11v/11w logs: raised in the second of the entry); the arena switch (16:34:28 'room 63: settings saved - no task groups in
+    this arena'). NOT SEEN on a client as far as the logs tell: a column crossing a bridge (11s), the screen waiting in open
+    water (11s), a defence driving in from its factory (11s), the U-boat hunt (11q), the Combat Action carrier row (11u).
+  KNOWN AT THE BANK (ships): see the list under 'OPEN WITH SHIPS' below.
+  OPEN WITH SHIPS AT THIS BANK (asked by Alon 16:35: 'what have left open with ships?')
+    never seen on a client: U-boat hunt and its figures (first guesses, `sea asw set`); the screen of a beach landing waiting
+      off the inlet; tanks on a bridge deck (may draw under it - `sea landway bridges off`).
+    limits written down: KOREA (60/61) - the water search gives up between the east and west coasts (7 of 15 port pairs): no
+      lift or supply run between them (Alon: 'leave open'); North Cape ports 13, 17, 18, 21 in fjords under 512 m - the leg to
+      the open sea is a straight line and may cross land; a rendezvous off a PORT is still 'straight off the berth' (only beach
+      landings got the open-water search); every ship class sinks on the cargo ship's damage curves; a pilot cannot hurt a
+      U-boat under water (his client does not hold her); no torpedo to look at (parked 11-30); nothing at sea survives a
+      restart (Alon: fine, as all AI units).
+    task groups: a group keeps its front station until it is lost (the front may have moved); a carrier raised while a pilot
+      sits in the menu is no spawn point for him until his client has the ship (Alon: known limitation); the 15 km / 12 km
+      figures of the front station are a first choice (`navy front min`); US has no group on trn11 / 17 / 23 (no sea in reach);
+      an arena's own script has no "stations" (its groups sail the patrol written in it).
+    Alon to decide: a column with no way over land inside 2 x + 8 km still drives straight through the water (Kursk: 89 of 384
+      factory -> enemy scene pairs) - or should it not be sent; a defence that has far to drive arrives late (`tc defendat`).
+
+==================================================================================================
+v968f11y  NO WAY OVER LAND = NO COLUMN; A DEFENCE FORMS AT THE SCENE WHEN ITS OWN STORES CAN EQUIP TANKS   2026-12-06
+          (Alon 16:43 on the three open points of the bank: North Cape fjord ports - "add to todo list to inspect and probably
+          make a flight recorder to map the sea paths"; a column with no land way - "dont send"; the defence - "defending tanks
+          can spawn if the target is over triggered but with enough resources to spawn tanks. if not nearest scene with
+          tanks/resources spawns and they drive")
+==================================================================================================
+  NOT DEPLOYED, NOT BANKED (the bank is v968f11x-stable). server.py + mapdata/landways_trnNN.json (31 new files, 44 KB). Base
+     v968f11x-stable.
+  1. TODO: the North Cape fjord ports 13, 17, 18, 21 are on the todo list at the head of server.py ('inspect; then probably a
+     flight recorder: fly the fjord, the server samples the track and writes it as the port's approach / a sea lane'). Not built.
+  2. NO WAY OVER LAND = NO COLUMN. Until now a column whose leader found no way over land drove the straight line through the
+     water (v968f11s, on purpose). Now the DISPATCH asks before it sends tanks to drive: land_link_ok(terrain, from scene, to
+     scene) for every factory tc_raise_column considers (a factory without a way is passed over and the next one asked - the
+     v833f5 fall-through), for the forward staging base, for a port a lift would land at (sea_lift_plan); land_point_link_ok
+     for an idle column that would be re-tasked. When every factory with tanks is without a way: no column, nothing taken, one
+     AI line to the camp 'AI: No tanks sent to attack <scene> at <grid> - no way over land from the Tank Factory at <grid>'.
+     A column that SAILS (tank lift) is not asked; a beach was already chosen by its way over land.
+     THE ANSWER COMES FROM A TABLE, not from a search in the thread a trigger arrives in: mapdata/landways_trnNN.json = the
+     pairs of scenes within tank range (60 km) between which there is no way by the driver's own rules. Made with the server's
+     own search (land_table_build; _scratch/make_landways.py for all maps, console `sea landway table <room>` for one, in the
+     background in 2 s slices). 31 tables; pairs without a way: Kursk 526 of 2390, Solomon Islands 134, Two Islands II 138,
+     Volcano 75, Channel 54, NAW 37, Two Islands 30, Guadalcanal 30, North Cape 22, Western Desert II 10, Western Desert 8;
+     none on the other 20 maps. A pair the table does not cover (no table, made under other rules - the file carries them -,
+     bridges switched off, beyond 60 km, a column standing in the field) gets a short search of 8,000 cells (LAND_DISPATCH_ASTAR,
+     about 50 ms at worst): what that does not find is not sent.
+     WHAT IT MEANS IN PLAY (terrain tables, each camp against each enemy scene that has one of its tank factories in range):
+     Kursk - 205 cases, in 24 NO factory has a way (no column at all), in 17 only some factories have (the column comes from
+     further away); Channel 7 of 89 and Two Islands 15 of 15 (across the sea: there the tank lift sails); Volcano 4 of 304.
+     LAND_ASTAR_MAX 60,000 -> 250,000 cells: on Kursk 11 of 40 sampled 'no way' pairs did have a way inside the detour limit
+     (2 x the straight line + 8 km) that 60,000 cells did not reach (0.3 - 1.2 s of search). The limit bounds the search, the
+     number is only the stop. The search still never runs in the driver's or a receive thread (thread 'land-way'; the tables).
+     LEFT: a tank already under way whose own search finds no way still drives the straight line (said in the log) - with the
+     dispatch asking first that should be rare; the switch `sea landway nosend off` gives the behaviour of v968f11s back.
+     Console: sea landway nosend on|off | link <room> <scene> <scene> | table <room>.
+  3. THE DEFENCE (TC_DEFEND_AT_TARGET = 'supplied', the default; 'stock' of v968f11s reads as it):
+     - the threatened scene has in ITS OWN stores the ammunition and fuel for at least one tank (tc_scene_can_equip) -> the
+       defence forms AT the scene, as many tanks as those stores equip (at most the 8 asked for and what the producer holds);
+       the scene's stores pay (log: 'scene N equips its own defence: K tank(s), -..kg ammo -..kg fuel from its stores'); the
+       tank units come from the camp's tank producer, as since v585f5;
+     - it has not (the Anti-Aircraft site of 12:54 holds nothing) -> the column forms at the nearest supplied own scene that is
+       materially nearer than the producer (the forward staging rule of v740f5, until now for attacks only) or else at the
+       producer, and DRIVES to the scene - with a way over land (2.), by ship across water.
+     `tc defendat supplied|always|never` ('always' = v585f5: at the scene whatever it holds, loaded from the producer).
+     The raising itself is unchanged: once, when the scene's damage reaches the defend percentage (80).
+  FILES: server.py (VERSION v968f11y, sha1 938c73bdf8fe, 3,235,369 B). Backup of this build: _scratch/server.py.bak_v968f11y; of the
+     base: .bak_v968f11x-stable. mapdata/landways_trn*.json (31). _scratch/patch_11y.py, make_landways.py. A test left
+     _scratch/_to_delete/landways_trn977.json (the shell may not delete) - to be removed by hand.
+  TEST: _scratch/test_11y.py - 27 PASS: the defence (at the scene with its own stores paying; nothing there = at the producer and
+     drives; the staging base; short of one tank; never / always; no units); no way = no column (the table, either direction;
+     nothing taken and one AI line; the next factory sends; a staging base without a way is not used; the switch; a table
+     under other rules is not believed; the short search; from a point); the table made by the server's search, in slices,
+     written and read back; the 31 tables complete and made under the present rules. test_11s.py: its defence section now
+     points to test_11y. The head shared by the ship suites (test_10w.py) switches the rule off (their made-up scenes stand
+     in the water). Regression: all pass except the one database check of test_11c (as before). NOT RUN: the server, a client.
+  VERIFY: `sea landway link <room> <factory scene> <target scene>` -> 'a column may be sent' / 'NO way over land - no column is
+     sent (the table)'. On Kursk trigger a scene across a river from the nearest factory: the log has 'sends no column to scene N
+     - .. no way over land' or the column comes from another factory. Damage a supplied scene to 80 %: 'scene N equips its own
+     defence'; the Anti-Aircraft site: the column forms at a supplied scene or the factory and drives.
+
+==================================================================================================
+v968f11z  TAURUS'S FREEZE ON LEAVING CLASSIC III READ (cause not found) + A LEAVE WATCH FOR THE NEXT ONE   2026-12-06
+          (Alon 17:21, Taurus: "Client froze. I was leaving Classic III arena, and froze with nothing in the window other than
+          the background." + messages28.log)
+==================================================================================================
+  NOT DEPLOYED, NOT BANKED. server.py only. Base v968f11y. The freeze happened on the LIVE build v968f11o (started 12-05 18:25
+     UTC) - none of today's builds was involved.
+  WHAT THE TWO LOGS SAY (client clock = server clock + about 8 s; times below are the server's, UTC):
+     15:01:02.8  Taurus@HQ (account Sinistarr) enters room 241 'TC Classic III', alone in the arena.
+     15:01:42.0  'Admin Sinistarr edited arena 241' (web) -> 'The host changed this arena's settings ..'.
+     15:01:57.1  'ARENA RESET by web:Sinistarr - winner camp None' -> countdown -> he is put out (in 87, his msg 64 15:02:01.8),
+                 lobby opened 15:02:06.9 (5.1 s after the leave), enters again 15:02:09.0.
+     15:02:27.6  'ARENA RESET by web:Sinistarr - winner camp 0' -> 'United States has won!', random team rotation
+                 ([3, 2, 4, 1, 0]) -> put out 15:02:34.4, lobby opened 15:02:37.6 (3.1 s), GAME_DEF served with the rotated
+                 table 15:02:39.2, enters a third time 15:02:40.4 (msg 42 x80, chat cleared 15:02:41.5).
+     15:02:55.8  'pressed back-to-lobby (msg 64)' - his own leave this time, 15.4 s after entering, never having flown.
+                 LEAVE / SLOT / PLAYER63 as at the two leaves before. THEN NOTHING FROM HIS GAME: no squadron list request, no
+                 arena list, no 'lobby opened'. His transport still answered until about 15:03:34.
+     15:04:39.2  'reaped idle session .. no inbound for 65s'. 15:05:10 he logs in again.
+     The CLIENT log ends at its 15:02:48.985 = 15:02:41 ours, in the middle of a line, among the 40 blank chat lines of the
+     third entry: its last 15 seconds were in a buffer that was never written out. It does not reach the leave.
+  WHAT IT IS NOT: no stall of the server (PERF 15:02:55.6: rx thread 0.1 % busy, dispatch 0.40 ms at most, 2 sessions); not a
+     pattern of this run (4 idle reaps since 12-05 18:25; this is the only one that follows a leave); not the freeze watch's
+     kind (that looks at a plane in flight - there was none, so no FREEZE line and no recorder dump).
+  WHAT IS NOT KNOWN: the cause. The DEBUG lines of 15:02 lived only in the web console's ring (it reached back to 15:23 when
+     read at 15:25), the client's last lines were not flushed. Unusual in that minute: three entries in 100 s, two web resets
+     of the arena he sat in, the second with a team rotation; the freeze came at his first OWN leave, from the freshly rotated
+     arena. His freeze of 00:44:30 (Five Towers, 5 s after a spawn, 25 s after leaving Classic III) also came right after an
+     arena change - two cases, no proof of a link.
+  NOW (log-only): [LEAVE WATCH] _leave_watch(), run by the STATUS heartbeat for every session. handle_leave_arena notes the
+     time, the room and how long he was in; 'lobby opened' clears it. A client that left an arena LEAVE_WATCH_S (15 s) ago, has
+     not opened its lobby and still answers on the transport gets: FREEZE '<pilot>: left room N .. s ago and has NOT opened his
+     lobby .. -> CLIENT STALLED ON THE WAY OUT', the reliable sends and receipts of the 20 s before and everything after the
+     leave (and the unreliables within 2 s of it), a recorder dump in logs/flightrec, and one more line when the transport
+     stops. Nothing is sent to the pilot, nothing changes for him. `freezewatch off` switches it off with the freeze watch.
+  FILES: server.py (VERSION v968f11z, sha1 d51f4228e605, 3,239,112 B). Backup of this build: _scratch/server.py.bak_v968f11z; of the base:
+     .bak_v968f11y. _scratch/patch_11z.py. The live log of the hour: _scratch/logs1206b/run_live.log.
+  TEST: _scratch/test_11z.py - 17 PASS (nothing before 15 s; the alarm with its tail and one dump; once; the transport line; a
+     lobby opened after the leave / a new entry clear it; a lobby opened before does not; a silent transport, a closing
+     session, the switch; the two hooks). Regression: all pass except the one database check of test_11c (as before). NOT RUN: the server.
+  VERIFY: cannot be provoked at will. A normal leave must NOT raise it: leave an arena, the log has 'lobby opened' and no FREEZE
+     line. For the next freeze on the way out: the FREEZE lines and the dump name what went to the client last. And for a
+     client log that reaches the end: none of ours to give - the client writes it.
