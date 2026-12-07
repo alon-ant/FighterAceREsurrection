@@ -30,7 +30,8 @@
 //     next to the exe; on DocumentComplete of such a page, an EMPTY first text
 //     input is prefilled with it and focus moves to the password field. Purely
 //     DOM-side (mshtml.h), no server change, works with any login page markup
-//     that has one text + one password input. The password is never stored.
+//     that has one text + one password input. The password is never stored
+//     by L-FIX-2 (L-FIX-15 below adds an OPTIONAL encrypted store).
 //     Falsify by: second run of the launcher shows an empty username field.
 //     Revert by: delete the L-FIX-2 blocks (helpers + 2 call sites).
 //   L-FIX-3 (spaces in the game path): CreateProcess itself was fine with the
@@ -360,6 +361,83 @@
 //     Falsify by: a reachable plain-http mirror serving the ISO being
 //     rejected by the probe, or a stage log without a V: first line.
 //     Revert by: restore the unconditional flag; drop the Stage banner.
+// 2026-11-03: launcher v5.5 - L-FIX-13: Debug mode checkbox + local-folder
+//     client choice. A native checkbox 'Debug mode (launch FA42D.EXE instead
+//     of FA42R.EXE)' sits in a 26 px strip under the browser (window grows by
+//     the strip, the page area is unchanged); its state is DebugMode=1/0 in
+//     launcher.ini (generic SaveIniValues writer, SaveInstallToIni now uses
+//     it). LaunchGame picks the exe from the LOCAL game folder (GameDir, or
+//     InstallTarget when setup wrote only that): debug -> FA42D.EXE, else the
+//     release client (FA42R.EXE, FA.EXE, ClientExe). The website's stored
+//     client path (X-Game-Client-Path) is only the legacy fallback when no
+//     local client exists; the website no longer shows or saves it.
+//     Falsify by: the box ticked and FA42R.EXE starting, or launcher.ini not
+//     carrying DebugMode after a click, or the login page losing 26 px.
+//     Revert by: delete the L-FIX-13 blocks (checkbox, STRIP_H, candidate
+//     list) and restore the single iniClient line.
+// 2026-11-03: launcher v5.6 - L-FIX-14: self-update from the web. At startup
+//     (right after the V: banner, before any download offer) the launcher
+//     fetches a tiny key=value manifest (UpdateUrl in launcher.ini, default
+//     the GitHub raw launcher_version.txt), compares its version= against
+//     the compiled LAUNCHER_VERSION and, when the published one is newer,
+//     downloads url= into fa_launcher_new.exe next to itself, validates it
+//     (MZ/PE header, Content-Length, optional sha256=), renames the running
+//     exe to fa_launcher_old.exe, moves the new one into place, tells the
+//     pilot, and restarts itself with the same arguments plus /updated (the
+//     fresh process skips the check once and deletes fa_launcher_old.exe).
+//     Every failure is fail-open: a U: stage line and the current exe runs
+//     on unchanged. AutoUpdate=0 in the ini or /noupdate on the command line
+//     disables it. launcher.ini, lastuser.txt and the game are never touched.
+//     Falsify by: a newer manifest version not producing a swapped exe and a
+//     'V: launcher v<new>' line on the next run, a corrupt/short download
+//     being installed, or any update failure stopping the launcher from
+//     reaching the login page.
+//     Revert by: delete the L-FIX-14 block + the wWinMain call; the
+//     manifest file on GitHub is then simply ignored.
+// 2026-12-05: launcher v5.7 - L-FIX-15: optional saved password. A second
+//     native checkbox 'Save password' (off by default, SavePassword=1/0 in
+//     launcher.ini) sits above the Debug mode box; the strip grows from 26
+//     to 48 px. With the box ticked, the account name + password typed on the
+//     login form are held IN MEMORY at submit and written to
+//     savedlogin.dat next to the exe only when the server answers with a
+//     ticket (so a mistyped password is never stored). The file holds
+//     'FALOGIN1' + the hex of a Windows DPAPI blob (CryptProtectData, user
+//     scope, UI forbidden) with a second secret mixed in: a fixed tag + this
+//     PC's MachineGuid. Decryption therefore needs the SAME Windows user
+//     account on the SAME Windows installation; a copied file is useless on
+//     another computer or to another Windows user. On DocumentComplete of
+//     the login form the password box is filled in when the account name in
+//     the form equals the stored one. Unticking the box deletes the file at
+//     once. An attempt that comes back to the login form without a ticket
+//     stops the fill-in for the rest of the run (stale password).
+//     NOT protected against: a program already running as the same Windows
+//     user on the same PC (it can ask Windows for the same decryption); the
+//     login itself still travels as the page sends it (http today).
+//     The password is never written to launcher_stage.txt.
+//     Falsify by: box ticked + a successful login, and the next start not
+//     showing the password filled in; savedlogin.dat containing the password
+//     in readable form; the file copied to another PC / Windows user still
+//     filling the box; the box unticked and savedlogin.dat still there; a
+//     wrong password ending up in the file.
+//     Revert by: delete the L-FIX-15 blocks (helpers, checkbox, the three
+//     call sites) and put STRIP_H back to 26.
+// 2026-12-06: launcher v5.8 - L-FIX-16: the setup's own files win over the
+//     disc. The copy-install copies the whole game folder of the ISO into the
+//     game root with 'overwrite without asking', so a file the setup had put
+//     there before (the modified vcncnet.ini, the d3d8/d3d9 wrappers) was
+//     replaced by the disc's file of the same name. The Explorer copy cannot
+//     leave single files out, so the rule is enforced right after it: every
+//     file that lies directly in <launcher>\redist (the setup keeps a pristine
+//     copy of each of its game-root files there) is copied over the game root
+//     again - also when the copy failed or was cancelled half way, so the
+//     disc's version never stays. A read-only / hidden flag the disc's file
+//     brought along is cleared first. No redist folder (an install made by an
+//     older setup) = nothing is done. Only at install time: a pilot's later
+//     edit of such a file is never touched by a normal start.
+//     Falsify by: a fresh install whose vcncnet.ini in the game root is the
+//     disc's and not the one in launcher\redist; launcher_stage.txt without
+//     'I: kept over the disc copy: vcncnet.ini' after an install.
+//     Revert by: delete ReassertRedist and its one call in DoCopyInstall.
 // ============================================================================
 
 #ifndef UNICODE
@@ -396,7 +474,9 @@
 #include <fstream>
 #include <sstream>
 #include <algorithm>
+#include <cwctype>      // L-FIX-14: iswdigit
 #include <bcrypt.h>       // L-FIX-12: AES-128-CTR for Mega downloads
+#include <wincrypt.h>     // L-FIX-15: DATA_BLOB + CryptProtectData / CryptUnprotectData (DPAPI)
 #ifndef NT_SUCCESS
 #define NT_SUCCESS(s) (((NTSTATUS)(s)) >= 0)
 #endif
@@ -434,8 +514,24 @@ struct Config {
     // launcher.ini by provisioning); the install step copies the ISO contents
     // here WITHOUT asking again.
     std::wstring installTarget;
+    // L-FIX-13: 'Debug mode' checkbox state - launch FA42D.EXE instead of the
+    // release client. Persisted as DebugMode=1/0 in launcher.ini.
+    bool debugMode = false;
+    // L-FIX-15: 'Save password' checkbox state. Persisted as SavePassword=1/0
+    // in launcher.ini; the password itself lives encrypted in savedlogin.dat.
+    bool savePassword = false;
+    // L-FIX-14: self-update. UpdateUrl points at a key=value manifest
+    // (version=, url=, optional sha256= and notes=). AutoUpdate=0 disables.
+    std::wstring updateUrl =
+        L"https://raw.githubusercontent.com/alon-ant/FighterAceREsurrection/main/falauncher/launcher_version.txt";
+    bool autoUpdate = true;
 };
+// L-FIX-14: the compiled version - the ONLY place to bump on a release. The
+// manifest's version= is compared against this numerically (dotted parts).
+static const wchar_t* LAUNCHER_VERSION = L"5.8";
+static const wchar_t* LAUNCHER_FIXTAG  = L"L-FIX-16";
 static std::wstring MakeAbsolute(const std::wstring& url);   // fwd (L-FIX-5 uses it early)
+static bool GameExeExistsIn(const std::wstring& dir);        // fwd (L-FIX-13 uses it in LaunchGame)
 
 static std::wstring Trim(const std::wstring& s) {
     const wchar_t* ws = L" \t\r\n";
@@ -511,6 +607,22 @@ static bool LoadConfig(const std::wstring& ini, Config& cfg, std::wstring& err) 
         else if (lk == L"isogamefolder") cfg.isoGameFolder = v;
         else if (lk == L"installsubdir") cfg.installSubdir = v;
         else if (lk == L"installtarget") cfg.installTarget = v;
+        else if (lk == L"updateurl")  cfg.updateUrl = v;    // L-FIX-14
+        else if (lk == L"autoupdate") {                     // L-FIX-14
+            std::wstring lv = v;
+            std::transform(lv.begin(), lv.end(), lv.begin(), ::towlower);
+            cfg.autoUpdate = !(lv == L"false" || lv == L"0" || lv == L"no" || lv == L"off");
+        }
+        else if (lk == L"debugmode") {                      // L-FIX-13
+            std::wstring lv = v;
+            std::transform(lv.begin(), lv.end(), lv.begin(), ::towlower);
+            cfg.debugMode = (lv == L"true" || lv == L"1" || lv == L"yes");
+        }
+        else if (lk == L"savepassword") {                   // L-FIX-15
+            std::wstring lv = v;
+            std::transform(lv.begin(), lv.end(), lv.begin(), ::towlower);
+            cfg.savePassword = (lv == L"true" || lv == L"1" || lv == L"yes");
+        }
         else if (lk == L"gameinstalled") {
             std::wstring lv = v;
             std::transform(lv.begin(), lv.end(), lv.begin(), ::towlower);
@@ -534,6 +646,16 @@ static std::wstring  g_pendingUrl;         // url to fetch, handed to the main t
 // L-FIX-1: the control's active object; every message is offered to its
 // TranslateAccelerator so TAB/arrows/Ctrl+A work inside the hosted page.
 static IOleInPlaceActiveObject* g_ipao = nullptr;
+// L-FIX-13: the Debug mode checkbox - a native control in a strip under the
+// browser. STRIP_H pixels are added to the window height so the page area is
+// unchanged.
+static HWND          g_debugChk = nullptr;
+#define IDC_DEBUGMODE  2001
+// L-FIX-15: the strip now has two rows - 'Save password' above 'Debug mode'.
+static HWND          g_savePwChk = nullptr;
+#define IDC_SAVEPW     2002
+#define STRIP_ROW      22
+#define STRIP_H        48
 #define WM_DO_DOWNLOAD (WM_APP + 1)
 #define WM_DO_NAVIGATE (WM_APP + 2)
 #define NAV_RETRY_TIMER 1001
@@ -567,10 +689,14 @@ static void SaveLastUser(const std::wstring& user) {
 // the "has a password field" test is what makes this the LOGIN page and not
 // some other page with a random text box. Any of the outputs may be null.
 static void FindLoginFields(IHTMLInputElement** userField,
-                            IHTMLElement** passElem, bool* hasPassword) {
+                            IHTMLElement** passElem, bool* hasPassword,
+                            IHTMLInputElement** passInput = nullptr,   // L-FIX-15
+                            int* passCount = nullptr) {                // L-FIX-15
     if (userField) *userField = nullptr;
     if (passElem)  *passElem  = nullptr;
     if (hasPassword) *hasPassword = false;
+    if (passInput) *passInput = nullptr;
+    if (passCount) *passCount = 0;
     if (!g_web) return;
 
     IDispatch* docDisp = nullptr;
@@ -597,6 +723,8 @@ static void FindLoginFields(IHTMLInputElement** userField,
                     std::transform(t.begin(), t.end(), t.begin(), ::towlower);
                     if (t == L"password") {
                         if (hasPassword) *hasPassword = true;
+                        if (passCount) ++*passCount;                                   // L-FIX-15
+                        if (passInput && !*passInput) { *passInput = inp; inp->AddRef(); }
                         if (passElem && !*passElem)
                             elDisp->QueryInterface(IID_IHTMLElement, (void**)passElem);
                     } else if (t == L"text" || t.empty()) {
@@ -660,6 +788,262 @@ static void CaptureLastUser() {
         }
         user->Release();
     }
+}
+
+// ----------------------------------------------------------------------------
+//  L-FIX-15: optional saved password (savedlogin.dat next to the exe).
+//
+//  The file is a Windows DPAPI blob: Windows encrypts it with a key that only
+//  the logged-in Windows user on this installation can use, and the launcher
+//  mixes in this PC's MachineGuid as a second secret. The password is kept in
+//  memory from the form submit until the server hands out a ticket, and only
+//  then written - so what is on disk is always a password that worked.
+//  Nothing here ever goes into launcher_stage.txt except P0..P4 status lines.
+// ----------------------------------------------------------------------------
+static std::wstring g_pendUser, g_pendPw;      // the pair of the last submit - memory only
+static bool         g_pendPost = false;        // that submit was a real form POST
+static bool         g_skipPwPrefill = false;   // a submitted attempt came back to the form
+static bool         g_pwPrefilled = false;     // the box on the page was filled by us
+
+static void WipeW(std::wstring& s) {
+    if (!s.empty()) SecureZeroMemory(&s[0], s.size() * sizeof(wchar_t));
+    s.clear();
+}
+static void WipeA(std::string& s) {
+    if (!s.empty()) SecureZeroMemory(&s[0], s.size());
+    s.clear();
+}
+static std::wstring LowerW(std::wstring s) {
+    std::transform(s.begin(), s.end(), s.begin(), ::towlower);
+    return s;
+}
+
+static std::wstring SavedLoginPath() { return ExeDir() + L"\\savedlogin.dat"; }
+
+// Second secret for DPAPI: a fixed tag + the MachineGuid of this Windows
+// installation. If the GUID cannot be read the tag alone is used (DPAPI's own
+// binding to the Windows user still holds).
+static std::string LoginEntropy() {
+    std::string e = "FighterAceREsurrection.launcher.savedlogin.v1|";
+    HKEY k = nullptr;
+    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, L"SOFTWARE\\Microsoft\\Cryptography", 0,
+                      KEY_QUERY_VALUE | KEY_WOW64_64KEY, &k) == ERROR_SUCCESS) {
+        wchar_t buf[128]; ZeroMemory(buf, sizeof buf);
+        DWORD cb = sizeof buf - sizeof(wchar_t), type = 0;
+        if (RegQueryValueExW(k, L"MachineGuid", nullptr, &type, (LPBYTE)buf, &cb) == ERROR_SUCCESS &&
+            type == REG_SZ)
+            e += WideToUtf8(buf);
+        RegCloseKey(k);
+    }
+    return e;
+}
+
+static bool SaveLoginEncrypted(const std::wstring& user, const std::wstring& pw) {
+    std::string p8 = WideToUtf8(pw);
+    std::string plain = WideToUtf8(user) + "\n" + p8;
+    WipeA(p8);
+    std::string ent = LoginEntropy();
+    DATA_BLOB in, e, out;
+    in.pbData = (BYTE*)&plain[0];  in.cbData = (DWORD)plain.size();
+    e.pbData  = (BYTE*)&ent[0];    e.cbData  = (DWORD)ent.size();
+    out.pbData = nullptr;          out.cbData = 0;
+    BOOL ok = CryptProtectData(&in, L"Fighter Ace launcher - saved login", &e, nullptr, nullptr,
+                               CRYPTPROTECT_UI_FORBIDDEN, &out);
+    WipeA(plain);
+    if (!ok || !out.pbData || !out.cbData) return false;
+    static const char* hx = "0123456789abcdef";
+    std::string text = "FALOGIN1\r\n";
+    for (DWORD i = 0; i < out.cbData; ++i) {
+        text += hx[out.pbData[i] >> 4]; text += hx[out.pbData[i] & 15];
+        if ((i & 31) == 31) text += "\r\n";
+    }
+    text += "\r\n";
+    LocalFree(out.pbData);
+    // write beside, then swap in - a crash mid-write must not leave half a blob
+    std::wstring dst = SavedLoginPath(), tmp = dst + L".tmp";
+    HANDLE h = CreateFileW(tmp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
+                           FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return false;
+    DWORD wr = 0;
+    BOOL wok = WriteFile(h, text.data(), (DWORD)text.size(), &wr, nullptr) && wr == text.size();
+    CloseHandle(h);
+    if (!wok || !MoveFileExW(tmp.c_str(), dst.c_str(), MOVEFILE_REPLACE_EXISTING)) {
+        DeleteFileW(tmp.c_str());
+        return false;
+    }
+    return true;
+}
+
+static bool LoadLoginEncrypted(std::wstring& user, std::wstring& pw) {
+    user.clear(); pw.clear();
+    std::ifstream f(SavedLoginPath().c_str(), std::ios::binary);
+    if (!f) return false;
+    std::string text; { std::stringstream ss; ss << f.rdbuf(); text = ss.str(); }
+    if (text.size() > 65536 || text.compare(0, 8, "FALOGIN1") != 0) return false;
+    std::string blob;
+    int hi = -1;
+    for (size_t i = 8; i < text.size(); ++i) {
+        char c = text[i]; int v;
+        if      (c >= '0' && c <= '9') v = c - '0';
+        else if (c >= 'a' && c <= 'f') v = c - 'a' + 10;
+        else if (c >= 'A' && c <= 'F') v = c - 'A' + 10;
+        else continue;
+        if (hi < 0) hi = v; else { blob += (char)((hi << 4) | v); hi = -1; }
+    }
+    if (blob.empty()) return false;
+    std::string ent = LoginEntropy();
+    DATA_BLOB in, e, out;
+    in.pbData = (BYTE*)&blob[0];  in.cbData = (DWORD)blob.size();
+    e.pbData  = (BYTE*)&ent[0];   e.cbData  = (DWORD)ent.size();
+    out.pbData = nullptr;         out.cbData = 0;
+    if (!CryptUnprotectData(&in, nullptr, &e, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &out) ||
+        !out.pbData)
+        return false;                       // other PC, other Windows user, or a damaged file
+    std::string plain((const char*)out.pbData, out.cbData);
+    SecureZeroMemory(out.pbData, out.cbData);
+    LocalFree(out.pbData);
+    size_t nl = plain.find('\n');
+    bool ok = false;
+    if (nl != std::string::npos && nl > 0 && nl + 1 < plain.size()) {
+        std::string p8 = plain.substr(nl + 1);
+        user = Utf8ToWide(plain.substr(0, nl));
+        pw   = Utf8ToWide(p8);
+        WipeA(p8);
+        ok = !user.empty() && !pw.empty();
+    }
+    WipeA(plain);
+    return ok;
+}
+
+static std::wstring InputValue(IHTMLInputElement* inp, bool secret) {
+    std::wstring r; BSTR v = nullptr;
+    if (inp && SUCCEEDED(inp->get_value(&v)) && v) {
+        r.assign(v, SysStringLen(v));
+        if (secret) SecureZeroMemory(v, SysStringByteLen(v));
+        SysFreeString(v);
+    }
+    return r;
+}
+static void SetInputValue(IHTMLInputElement* inp, const std::wstring& s, bool secret) {
+    if (!inp) return;
+    BSTR v = SysAllocStringLen(s.data(), (UINT)s.size());
+    if (!v) return;
+    inp->put_value(v);
+    if (secret) SecureZeroMemory(v, SysStringByteLen(v));
+    SysFreeString(v);
+}
+static bool OnRegisterPage() {
+    if (!g_web) return false;
+    BSTR loc = nullptr; bool reg = false;
+    if (SUCCEEDED(g_web->get_LocationURL(&loc)) && loc) {
+        reg = LowerW(loc).find(L"register") != std::wstring::npos;
+        SysFreeString(loc);
+    }
+    return reg;
+}
+// The login / register form has ONE password box, named 'password'; the admin
+// page's boxes are several or named otherwise - those are never touched.
+static bool IsLoginPwBox(IHTMLInputElement* pwIn) {
+    std::wstring name; BSTR nm = nullptr;
+    if (pwIn && SUCCEEDED(pwIn->get_name(&nm)) && nm) { name = LowerW(nm); SysFreeString(nm); }
+    return pwIn && (name.empty() || name == L"password");
+}
+static void DropPendingLogin() {
+    WipeW(g_pendPw); g_pendUser.clear(); g_pendPost = false;
+}
+
+// DocumentComplete, after PrefillLastUser: on the login form, fill the password
+// box from savedlogin.dat when the account name in the form is the stored one.
+static void PrefillSavedPassword() {
+    IHTMLInputElement* user = nullptr; IHTMLInputElement* pwIn = nullptr;
+    bool hasPw = false; int pwCount = 0;
+    FindLoginFields(&user, nullptr, &hasPw, &pwIn, &pwCount);
+    if (user && pwIn && pwCount == 1 && IsLoginPwBox(pwIn)) {
+        g_pwPrefilled = false;
+        // A pair is still pending and we are looking at a login form again:
+        // that attempt did not end in a ticket.
+        if (!g_pendPw.empty()) {
+            if (g_pendPost && !g_skipPwPrefill) {
+                g_skipPwPrefill = true;
+                Stage(L"P4: the last login came back to the login form - the saved password is not filled in again this run");
+            }
+            DropPendingLogin();
+        }
+        if (g_cfg.savePassword && !g_skipPwPrefill && !OnRegisterPage()) {
+            std::wstring su, sp;
+            if (LoadLoginEncrypted(su, sp)) {
+                std::wstring cur = Trim(InputValue(user, false));
+                if (cur.empty()) { SetInputValue(user, su, false); cur = su; }
+                if (LowerW(cur) != LowerW(Trim(su)))
+                    Stage(L"P1: the saved password belongs to another account name - not filled in");
+                else if (InputValue(pwIn, true).empty()) {
+                    SetInputValue(pwIn, sp, true);
+                    g_pwPrefilled = true;
+                    Stage(L"P1: saved password filled in");
+                }
+            } else if (FileExists(SavedLoginPath())) {
+                Stage(L"P0: savedlogin.dat cannot be decrypted by this Windows user on this computer - type the password once to store it again");
+            }
+            WipeW(sp);
+        }
+    }
+    if (user) user->Release();
+    if (pwIn) pwIn->Release();
+}
+
+// BeforeNavigate2, after CaptureLastUser: with the box ticked, remember what was
+// typed on the login form. Memory only. The register form is left out: the
+// server sends a new account back to the login form, where it is typed again.
+static void CaptureLoginAttempt(bool isPost) {
+    if (!g_cfg.savePassword || OnRegisterPage()) return;
+    IHTMLInputElement* user = nullptr; IHTMLInputElement* pwIn = nullptr;
+    bool hasPw = false; int pwCount = 0;
+    FindLoginFields(&user, nullptr, &hasPw, &pwIn, &pwCount);
+    if (user && pwIn && pwCount == 1) {
+        if (IsLoginPwBox(pwIn)) {
+            std::wstring u = Trim(InputValue(user, false));
+            std::wstring p = InputValue(pwIn, true);
+            if (!u.empty() && !p.empty()) {
+                bool same = (u == g_pendUser && p == g_pendPw);
+                bool post = isPost || (same && g_pendPost);
+                WipeW(g_pendPw);
+                g_pendUser = u; g_pendPw = p; g_pendPost = post;
+                Stage(post ? L"P2: login submitted - password held in memory until the server sends a ticket"
+                           : L"P2: leaving the login form - typed password held in memory only");
+            }
+            WipeW(p);
+        }
+    }
+    if (user) user->Release();
+    if (pwIn) pwIn->Release();
+}
+
+// The server sent a ticket: the pending pair is good - store it (box ticked).
+static void CommitSavedLogin() {
+    if (g_cfg.savePassword && !g_pendUser.empty() && !g_pendPw.empty()) {
+        if (SaveLoginEncrypted(g_pendUser, g_pendPw))
+            Stage(L"P3: password saved in savedlogin.dat - encrypted for this Windows user on this computer");
+        else
+            Stage(L"P3: password NOT saved - Windows could not encrypt or write it");
+    }
+    DropPendingLogin();
+}
+
+// The box was unticked: forget everything, at once.
+static void ForgetSavedLogin() {
+    bool had = FileExists(SavedLoginPath());
+    DeleteFileW(SavedLoginPath().c_str());
+    DeleteFileW((SavedLoginPath() + L".tmp").c_str());
+    DropPendingLogin();
+    if (g_pwPrefilled) {                       // take our fill-in back out of the page
+        IHTMLInputElement* pwIn = nullptr; bool hasPw = false; int pwCount = 0;
+        FindLoginFields(nullptr, nullptr, &hasPw, &pwIn, &pwCount);
+        if (pwIn) { SetInputValue(pwIn, L"", false); pwIn->Release(); }
+        g_pwPrefilled = false;
+    }
+    Stage(FileExists(SavedLoginPath()) ? L"C: save password off - savedlogin.dat could NOT be deleted"
+          : had ? L"C: save password off - stored password deleted"
+                : L"C: save password off");
 }
 
 // ----------------------------------------------------------------------------
@@ -954,10 +1338,11 @@ static void ClearReadOnlyTree(const std::wstring& dir, int& cleared, int& failed
     FindClose(h);
 }
 
-// Persist GameDir=, ClientExe= and GameInstalled=true into launcher.ini,
-// preserving everything else (BOM, comments, key order). Each key's first
-// ACTIVE line is replaced; missing keys are appended at the end.
-static bool SaveInstallToIni(const std::wstring& dir, const std::wstring& exeName) {
+// L-FIX-13: generic launcher.ini writer. Each key's first ACTIVE line is
+// replaced in place (BOM, comments and key order preserved); missing keys are
+// appended under `header`. SaveInstallToIni is the install-time user of it.
+struct IniKV { const wchar_t* key; std::wstring value; };
+static bool SaveIniValues(const std::vector<IniKV>& kvsIn, const wchar_t* header) {
     std::wstring ini = ExeDir() + L"\\launcher.ini";
     std::ifstream f(ini.c_str(), std::ios::binary);
     std::string bytes;
@@ -974,11 +1359,13 @@ static bool SaveInstallToIni(const std::wstring& dir, const std::wstring& exeNam
     { std::wstringstream ls(text); std::wstring line;
       while (std::getline(ls, line)) lines.push_back(line); }
 
-    struct KV { const wchar_t* key; std::wstring value; bool done; };
-    KV kvs[] = { { L"gamedir",       dir,      false },
-                 { L"clientexe",     exeName,  false },
-                 { L"gameinstalled", L"true",  false } };
-    const wchar_t* names[] = { L"GameDir", L"ClientExe", L"GameInstalled" };
+    std::vector<bool> done(kvsIn.size(), false);
+    std::vector<std::wstring> lowkeys;
+    for (auto& kv : kvsIn) {
+        std::wstring lk = kv.key;
+        std::transform(lk.begin(), lk.end(), lk.begin(), ::towlower);
+        lowkeys.push_back(lk);
+    }
     for (auto& line : lines) {
         std::wstring t = Trim(line);
         if (t.empty() || t[0] == L';' || t[0] == L'#' || t[0] == L'[') continue;
@@ -986,21 +1373,21 @@ static bool SaveInstallToIni(const std::wstring& dir, const std::wstring& exeNam
         if (eq == std::wstring::npos) continue;
         std::wstring low = Trim(t.substr(0, eq));
         std::transform(low.begin(), low.end(), low.begin(), ::towlower);
-        for (size_t k = 0; k < 3; ++k)
-            if (!kvs[k].done && low == kvs[k].key) {
-                line = std::wstring(names[k]) + L"=" + kvs[k].value;
-                kvs[k].done = true;
+        for (size_t k = 0; k < kvsIn.size(); ++k)
+            if (!done[k] && low == lowkeys[k]) {
+                line = std::wstring(kvsIn[k].key) + L"=" + kvsIn[k].value;
+                done[k] = true;
             }
     }
     bool appendedHeader = false;
-    for (size_t k = 0; k < 3; ++k) {
-        if (kvs[k].done) continue;
+    for (size_t k = 0; k < kvsIn.size(); ++k) {
+        if (done[k]) continue;
         if (!appendedHeader) {
             lines.push_back(L"");
-            lines.push_back(L"; Written by the launcher after installing from the ISO:");
+            if (header && *header) lines.push_back(header);
             appendedHeader = true;
         }
-        lines.push_back(std::wstring(names[k]) + L"=" + kvs[k].value);
+        lines.push_back(std::wstring(kvsIn[k].key) + L"=" + kvsIn[k].value);
         endsWithNl = true;
     }
 
@@ -1014,6 +1401,14 @@ static bool SaveInstallToIni(const std::wstring& dir, const std::wstring& exeNam
     if (hadBom) o.write("\xEF\xBB\xBF", 3);
     std::string u8 = WideToUtf8(outw);
     o.write(u8.data(), (std::streamsize)u8.size());
+    return true;
+}
+
+// Persist GameDir=, ClientExe= and GameInstalled=true into launcher.ini,
+// preserving everything else (BOM, comments, key order).
+static bool SaveInstallToIni(const std::wstring& dir, const std::wstring& exeName) {
+    std::vector<IniKV> kvs = { { L"GameDir", dir }, { L"ClientExe", exeName }, { L"GameInstalled", L"true" } };
+    if (!SaveIniValues(kvs, L"; Written by the launcher after installing from the ISO:")) return false;
     g_cfg.gameDir = dir;
     return true;
 }
@@ -1152,6 +1547,43 @@ static bool IsIsoFileValid(const std::wstring& path, std::wstring* why = nullptr
     return true;
 }
 
+// L-FIX-16: the files the setup keeps in <launcher>\redist (vcncnet.ini,
+// d3d8.dll, d3d9.dll) are ours and win over a disc file of the same name:
+// copy each of them over the game root again. Called right after the ISO copy.
+static void ReassertRedist(const std::wstring& target) {
+    std::wstring dir = ExeDir() + L"\\redist";
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileW((dir + L"\\*").c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) {
+        Stage(L"I: no redist folder - nothing to keep over the disc files");
+        return;
+    }
+    int kept = 0, failed = 0;
+    do {
+        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
+        std::wstring name = fd.cFileName;
+        std::wstring src = dir + L"\\" + name;
+        std::wstring dst = target + L"\\" + name;
+        // The disc's file arrives read-only (and CopyFile refuses a hidden or
+        // read-only destination) - make it an ordinary file first.
+        DWORD a = GetFileAttributesW(dst.c_str());
+        if (a != INVALID_FILE_ATTRIBUTES &&
+            (a & (FILE_ATTRIBUTE_READONLY | FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM)))
+            SetFileAttributesW(dst.c_str(), FILE_ATTRIBUTE_NORMAL);
+        if (CopyFileW(src.c_str(), dst.c_str(), FALSE)) {
+            ++kept;
+            Stage((L"I: kept over the disc copy: " + name).c_str());
+        } else {
+            ++failed;
+            Stage((L"I: could NOT put back " + name + L" (error " +
+                   std::to_wstring(GetLastError()) + L")").c_str());
+        }
+    } while (FindNextFileW(h, &fd));
+    FindClose(h);
+    Stage((L"I: redist files put back: " + std::to_wstring(kept) +
+           L", failed: " + std::to_wstring(failed)).c_str());
+}
+
 static void DoCopyInstall(const std::wstring& target) {
     std::wstring iso = g_cfg.downloadDir + L"\\" + g_cfg.isoName;
     g_instState = INST_RUNNING;
@@ -1195,6 +1627,9 @@ static void DoCopyInstall(const std::wstring& target) {
     op.fFlags = FOF_NOCONFIRMATION | FOF_NOCONFIRMMKDIR;
     int rc = SHFileOperationW(&op);
     DismountIso();
+    // L-FIX-16: whatever the copy did (finished, failed, cancelled half way),
+    // the setup's own game-root files go back over the disc's versions.
+    ReassertRedist(target);
     if (rc != 0 || op.fAnyOperationsAborted) {
         g_instState = INST_FAIL;
         g_instMsg = op.fAnyOperationsAborted
@@ -1405,6 +1840,201 @@ static std::string WinInetGet(const std::wstring& url, DWORD maxBytes,
     }
     InternetCloseHandle(hNet);
     return out;
+}
+
+// ----------------------------------------------------------------------------
+//  L-FIX-14: launcher self-update from the web.
+//
+//  Manifest (UpdateUrl, plain text, key=value per line, '#'/';' comments):
+//      version=5.6
+//      url=https://raw.githubusercontent.com/.../falauncher/compiled/fa_launcher.exe
+//      sha256=<64 hex chars>          (optional - checked when present)
+//      notes=one line shown to the pilot (optional)
+//
+//  Flow: fetch manifest -> compare version= with LAUNCHER_VERSION -> download
+//  exe into fa_launcher_new.exe -> validate (size, MZ/PE, Content-Length,
+//  sha256) -> rename running exe to fa_launcher_old.exe (Windows allows
+//  renaming a mapped image) -> move new exe into place -> relaunch with the
+//  original arguments + /updated -> exit. The relaunched process skips the
+//  check once and deletes fa_launcher_old.exe. All failures are fail-open.
+// ----------------------------------------------------------------------------
+static std::wstring SelfExePath() {
+    std::vector<wchar_t> buf(MAX_PATH);
+    for (;;) {
+        DWORD n = GetModuleFileNameW(nullptr, buf.data(), (DWORD)buf.size());
+        if (!n) return L"";
+        if (n < buf.size() - 1) break;
+        buf.resize(buf.size() * 2);
+    }
+    return std::wstring(buf.data());
+}
+
+// Numeric dotted compare: "5.6" vs "5.10" -> -1; non-digit tails end a side.
+static int CompareVersions(const std::wstring& a, const std::wstring& b) {
+    size_t ia = 0, ib = 0;
+    while (ia < a.size() || ib < b.size()) {
+        unsigned long long na = 0, nb = 0;
+        while (ia < a.size() && iswdigit(a[ia])) na = na * 10 + (a[ia++] - L'0');
+        while (ib < b.size() && iswdigit(b[ib])) nb = nb * 10 + (b[ib++] - L'0');
+        if (na != nb) return na < nb ? -1 : 1;
+        if (ia < a.size() && a[ia] == L'.') ++ia; else ia = a.size();
+        if (ib < b.size() && b[ib] == L'.') ++ib; else ib = b.size();
+    }
+    return 0;
+}
+
+static std::string Sha256Hex(const std::string& data) {
+    std::string hex;
+    BCRYPT_ALG_HANDLE alg = nullptr; BCRYPT_HASH_HANDLE h = nullptr;
+    if (!NT_SUCCESS(BCryptOpenAlgorithmProvider(&alg, BCRYPT_SHA256_ALGORITHM, nullptr, 0)))
+        return hex;
+    DWORD objLen = 0, cb = 0;
+    if (NT_SUCCESS(BCryptGetProperty(alg, BCRYPT_OBJECT_LENGTH, (PUCHAR)&objLen,
+                                     sizeof objLen, &cb, 0))) {
+        std::vector<BYTE> obj(objLen);
+        if (NT_SUCCESS(BCryptCreateHash(alg, &h, obj.data(), objLen, nullptr, 0, 0))) {
+            BYTE dig[32];
+            if (NT_SUCCESS(BCryptHashData(h, (PUCHAR)data.data(), (ULONG)data.size(), 0)) &&
+                NT_SUCCESS(BCryptFinishHash(h, dig, sizeof dig, 0))) {
+                static const char* hx = "0123456789abcdef";
+                for (BYTE x : dig) { hex += hx[x >> 4]; hex += hx[x & 15]; }
+            }
+            BCryptDestroyHash(h);
+        }
+    }
+    BCryptCloseAlgorithmProvider(alg, 0);
+    return hex;
+}
+
+static std::wstring LastErrText(const wchar_t* what) {
+    return std::wstring(what) + L" failed (error " + std::to_wstring(GetLastError()) + L")";
+}
+
+// Returns true when this process must exit (new exe relaunched, or the swap
+// happened but the relaunch did not and the pilot was told to restart).
+static bool CheckForLauncherUpdate(PWSTR argsOnly) {
+    std::wstring dir    = ExeDir();
+    std::wstring self   = SelfExePath();
+    std::wstring oldExe = dir + L"\\fa_launcher_old.exe";
+    std::wstring newExe = dir + L"\\fa_launcher_new.exe";
+    std::wstring args   = argsOnly ? argsOnly : L"";
+    std::wstring argsLo = args;
+    std::transform(argsLo.begin(), argsLo.end(), argsLo.begin(), ::towlower);
+
+    // Housekeeping from a previous update: the old image may still be mapped
+    // for a moment while the parent process finishes exiting.
+    if (FileExists(oldExe)) {
+        for (int i = 0; i < 15 && !DeleteFileW(oldExe.c_str()); ++i) Sleep(200);
+        Stage(FileExists(oldExe) ? L"U: previous exe still locked - will retry next run"
+                                 : L"U: removed previous launcher exe");
+    }
+    if (FileExists(newExe)) DeleteFileW(newExe.c_str());
+
+    if (!g_cfg.autoUpdate)        { Stage(L"U: auto-update disabled (AutoUpdate=0)"); return false; }
+    if (argsLo.find(L"/noupdate") != std::wstring::npos) { Stage(L"U: /noupdate - check skipped"); return false; }
+    if (argsLo.find(L"/updated")  != std::wstring::npos) { Stage(L"U: fresh after update - check skipped this run"); return false; }
+    if (g_cfg.updateUrl.empty() || self.empty()) return false;
+
+    std::string man = WinInetGet(g_cfg.updateUrl, 65536, nullptr);
+    if (man.empty()) { Stage(L"U: manifest not reachable - running current version"); return false; }
+
+    std::wstring ver, url, sha, notes;
+    {
+        std::wstringstream lines(Utf8ToWide(man)); std::wstring line;
+        while (std::getline(lines, line)) {
+            std::wstring t = Trim(line);
+            if (t.empty() || t[0] == L'#' || t[0] == L';') continue;
+            size_t eq = t.find(L'=');
+            if (eq == std::wstring::npos) {               // bare "5.6" line
+                if (ver.empty() && iswdigit(t[0])) ver = t;
+                continue;
+            }
+            std::wstring k = Trim(t.substr(0, eq)), v = Trim(t.substr(eq + 1));
+            std::transform(k.begin(), k.end(), k.begin(), ::towlower);
+            if      (k == L"version") ver = v;
+            else if (k == L"url")     url = v;
+            else if (k == L"sha256")  { sha = v; std::transform(sha.begin(), sha.end(), sha.begin(), ::towlower); }
+            else if (k == L"notes")   notes = v;
+        }
+    }
+    if (!ver.empty() && (ver[0] == L'v' || ver[0] == L'V')) ver.erase(0, 1);   // "v5.7" -> "5.7"
+    if (ver.empty()) { Stage(L"U: manifest has no version= line"); return false; }
+    if (CompareVersions(ver, LAUNCHER_VERSION) <= 0) {
+        Stage((L"U: up to date (installed " + std::wstring(LAUNCHER_VERSION) +
+               L", published " + ver + L")").c_str());
+        return false;
+    }
+    if (url.empty()) { Stage(L"U: newer version published but manifest has no url="); return false; }
+    Stage((L"U: update " + std::wstring(LAUNCHER_VERSION) + L" -> " + ver + L" from " + url).c_str());
+
+    unsigned long long clen = 0;
+    std::string exe = WinInetGet(url, 64u * 1024u * 1024u, nullptr, &clen);
+    if (exe.size() < 65536)                      { Stage(L"U: download too short / failed - keeping current exe"); return false; }
+    if (clen && clen != exe.size())              { Stage(L"U: download truncated (Content-Length mismatch) - keeping current exe"); return false; }
+    if (exe[0] != 'M' || exe[1] != 'Z')          { Stage(L"U: download is not an exe (no MZ) - keeping current exe"); return false; }
+    {
+        unsigned long peOff = *(const unsigned long*)(exe.data() + 0x3c);
+        if (peOff + 4 > exe.size() || exe.compare(peOff, 4, "PE\0\0", 4) != 0) {
+            Stage(L"U: download has no PE header - keeping current exe"); return false;
+        }
+    }
+    if (!sha.empty()) {
+        std::string got = Sha256Hex(exe);
+        if (got.empty() || Utf8ToWide(got) != sha) {
+            Stage((L"U: sha256 mismatch (got " + Utf8ToWide(got) + L") - keeping current exe").c_str());
+            return false;
+        }
+        Stage(L"U: sha256 verified");
+    }
+
+    // Write fa_launcher_new.exe (a plain CreateFile write carries no
+    // mark-of-the-web, so no SmartScreen prompt on the relaunch).
+    {
+        HANDLE h = CreateFileW(newExe.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
+                               FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (h == INVALID_HANDLE_VALUE) { Stage((L"U: " + LastErrText(L"create new exe")).c_str()); return false; }
+        DWORD wr = 0;
+        BOOL ok = WriteFile(h, exe.data(), (DWORD)exe.size(), &wr, nullptr);
+        FlushFileBuffers(h); CloseHandle(h);
+        if (!ok || wr != exe.size()) { Stage(L"U: write of new exe failed - keeping current exe"); DeleteFileW(newExe.c_str()); return false; }
+    }
+
+    // Swap: rename the running image away, move the new one into its place.
+    if (!MoveFileExW(self.c_str(), oldExe.c_str(), MOVEFILE_REPLACE_EXISTING)) {
+        Stage((L"U: " + LastErrText(L"rename running exe") + L" - keeping current exe").c_str());
+        DeleteFileW(newExe.c_str());
+        return false;
+    }
+    if (!MoveFileExW(newExe.c_str(), self.c_str(), MOVEFILE_REPLACE_EXISTING)) {
+        Stage((L"U: " + LastErrText(L"move new exe into place") + L" - rolled back").c_str());
+        MoveFileExW(oldExe.c_str(), self.c_str(), MOVEFILE_REPLACE_EXISTING);
+        DeleteFileW(newExe.c_str());
+        return false;
+    }
+    Stage((L"U: installed v" + ver + L" - restarting").c_str());
+
+    std::wstring msg = L"The launcher has been updated to version " + ver + L".";
+    if (!notes.empty()) msg += L"\n\n" + notes;
+    msg += L"\n\nIt will now restart.";
+    MessageBoxW(nullptr, msg.c_str(), L"FA Secure Launcher", MB_OK | MB_ICONINFORMATION);
+
+    std::wstring cmd = L"\"" + self + L"\"";
+    if (!Trim(args).empty()) cmd += L" " + Trim(args);
+    cmd += L" /updated";
+    std::vector<wchar_t> buf(cmd.begin(), cmd.end()); buf.push_back(L'\0');
+    STARTUPINFOW si; ZeroMemory(&si, sizeof si); si.cb = sizeof si;
+    PROCESS_INFORMATION pi; ZeroMemory(&pi, sizeof pi);
+    if (CreateProcessW(self.c_str(), buf.data(), nullptr, nullptr, FALSE, 0, nullptr,
+                       dir.c_str(), &si, &pi)) {
+        CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
+        Stage(L"U: new launcher started");
+    } else {
+        Stage((L"U: " + LastErrText(L"relaunch")).c_str());
+        MessageBoxW(nullptr, L"The update was installed but the launcher could not "
+                             L"restart itself.\n\nPlease start the launcher again.",
+                    L"FA Secure Launcher", MB_OK | MB_ICONWARNING);
+    }
+    return true;
 }
 
 // ----------------------------------------------------------------------------
@@ -1972,11 +2602,30 @@ static bool LaunchGame(const std::wstring& pid, std::wstring& err,
     // server header is only a fallback for legacy pilots whose ini has no
     // valid local install.
     std::wstring client, workDir;
-    std::wstring iniClient = g_cfg.gameDir + L"\\" + g_cfg.clientExe;
+    // L-FIX-13: the game folder is the ini's GameDir, or InstallTarget when the
+    // install step never wrote GameDir (setup-provisioned inis carry only
+    // InstallTarget). The exe is chosen by the Debug mode checkbox: FA42D.EXE
+    // when ticked, otherwise the release client (FA42R.EXE, then FA.EXE /
+    // ClientExe). The website's stored path no longer drives this.
+    std::wstring gameDir = g_cfg.gameDir;
+    if (!GameExeExistsIn(gameDir) && !g_cfg.installTarget.empty() && GameExeExistsIn(g_cfg.installTarget))
+        gameDir = g_cfg.installTarget;
+    std::wstring iniClient;
+    {
+        std::vector<std::wstring> cands;
+        if (g_cfg.debugMode) cands = { L"FA42D.EXE", g_cfg.clientExe, L"FA42R.EXE", L"FA.EXE" };
+        else                 cands = { (g_cfg.clientExe == L"FA42D.EXE" ? L"FA42R.EXE" : g_cfg.clientExe), L"FA42R.EXE", L"FA.EXE", L"FA42B.EXE" };
+        for (auto& c : cands) {
+            if (c.empty()) continue;
+            if (FileExists(gameDir + L"\\" + c)) { iniClient = gameDir + L"\\" + c; break; }
+        }
+        if (iniClient.empty()) iniClient = gameDir + L"\\" + g_cfg.clientExe;
+    }
     if (FileExists(iniClient)) {
         client = iniClient;
-        workDir = g_cfg.gameDir;
-        Stage(L"L2: using ini client path");
+        workDir = gameDir;
+        Stage(g_cfg.debugMode ? L"L2: DEBUG MODE - using FA42D.EXE / debug client from the local folder"
+                              : L"L2: using local game folder (release client)");
     } else if (!serverClientPath.empty()) {
         client = serverClientPath;
         size_t slash = client.find_last_of(L"\\/");
@@ -2123,6 +2772,8 @@ static void DownloadTicketAndLaunch(const std::wstring& rawUrl) {
     // install (GameDir\ClientExe exists) wins; the server's path is only a
     // fallback for legacy pilots without one.
     std::wstring serverClientPath, gameDir = g_cfg.gameDir;
+    if (!GameExeExistsIn(gameDir) && !g_cfg.installTarget.empty() && GameExeExistsIn(g_cfg.installTarget))
+        gameDir = g_cfg.installTarget;                       // L-FIX-13: same folder rule as LaunchGame
     {
         wchar_t hv[1024] = L""; DWORD hl = sizeof(hv);
         // HTTP_QUERY_CUSTOM: put the header name in the buffer first.
@@ -2136,8 +2787,7 @@ static void DownloadTicketAndLaunch(const std::wstring& rawUrl) {
                 serverClientPath.back() == L'"')
                 serverClientPath = serverClientPath.substr(1, serverClientPath.size() - 2);
             size_t slash = serverClientPath.find_last_of(L"\\/");
-            if (slash != std::wstring::npos &&
-                !FileExists(g_cfg.gameDir + L"\\" + g_cfg.clientExe)) {
+            if (slash != std::wstring::npos && !GameExeExistsIn(gameDir)) {   // L-FIX-13: any local client wins
                 gameDir = serverClientPath.substr(0, slash);
                 Stage(L"D0: ticket dir from server path");
             } else {
@@ -2172,6 +2822,7 @@ static void DownloadTicketAndLaunch(const std::wstring& rawUrl) {
                   L"server's Content-Disposition header.\n\nThe game was not launched.");
         g_handling = false; return;
     }
+    CommitSavedLogin();   // L-FIX-15: a ticket with a pid = the typed login was accepted
 
     std::wstring err;
     if (!LaunchGame(pid, err, serverClientPath)) { ShowError(err); g_handling = false; return; }
@@ -2383,7 +3034,7 @@ public:
             g_docLoaded = true;
             Stage(L"L: DocumentComplete");
             // L-FIX-2: if this is the login page, prefill the remembered username.
-            if (!g_launched) PrefillLastUser();
+            if (!g_launched) { PrefillLastUser(); PrefillSavedPassword(); }   // L-FIX-15: + password
             return S_OK;
         }
 
@@ -2393,6 +3044,19 @@ public:
             // from a page that has a password field) - the old DOM is still alive
             // here, so this is the last moment to read the username box.
             if (!g_launched) CaptureLastUser();
+            if (!g_launched) {
+                // L-FIX-15: PostData (rgvarg[2]) is a byte array on a form POST and
+                // empty on a link - only used to tell a failed LOGIN from a click
+                // on 'Create New Account'.
+                bool isPost = false;
+                VARIANT* pd = &p->rgvarg[2];
+                if (pd->vt == (VT_BYREF | VT_VARIANT) && pd->pvarVal) pd = pd->pvarVal;
+                SAFEARRAY* sa = nullptr;
+                if ((pd->vt & VT_ARRAY) && (pd->vt & VT_BYREF)) sa = pd->pparray ? *pd->pparray : nullptr;
+                else if (pd->vt & VT_ARRAY)                     sa = pd->parray;
+                if (sa && sa->cDims >= 1 && sa->rgsabound[0].cElements > 0) isPost = true;
+                CaptureLoginAttempt(isPost);
+            }
             // The URL is normally rgvarg[5] as VT_BYREF|VT_BSTR, but depending on how the
             // navigation was initiated it can be a plain BSTR, or a VARIANT* wrapping one.
             // Resolve all of those, and if index 5 is empty, scan the other args for a BSTR
@@ -2548,7 +3212,7 @@ static bool CreateBrowser(HWND hwnd) {
     Stage(L"8: size control");
     g_web->put_Left(0); g_web->put_Top(0);
     g_web->put_Width(rc.right - rc.left);
-    g_web->put_Height(rc.bottom - rc.top);
+    g_web->put_Height(std::max(0, (int)(rc.bottom - rc.top) - STRIP_H));   // L-FIX-13: strip for the checkbox
 
     Stage(L"9: Navigate");
     {
@@ -2615,12 +3279,44 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         StartPermissionsFix();
         return 0;
     case WM_SIZE:
-        if (g_web) { g_web->put_Width(LOWORD(lp)); g_web->put_Height(HIWORD(lp)); }
+        if (g_web) { g_web->put_Width(LOWORD(lp)); g_web->put_Height(std::max(0, (int)HIWORD(lp) - STRIP_H)); }
+        if (g_savePwChk) MoveWindow(g_savePwChk, 8, (int)HIWORD(lp) - STRIP_H + 3, LOWORD(lp) - 16, STRIP_ROW - 2, TRUE);   // L-FIX-15
+        if (g_debugChk) MoveWindow(g_debugChk, 8, (int)HIWORD(lp) - STRIP_H + 3 + STRIP_ROW, LOWORD(lp) - 16, STRIP_ROW - 2, TRUE);
+        return 0;
+    case WM_COMMAND:
+        if (LOWORD(wp) == IDC_SAVEPW && HIWORD(wp) == BN_CLICKED) {
+            // L-FIX-15: remember the choice; unticking deletes the stored password now
+            g_cfg.savePassword = (SendMessageW(g_savePwChk, BM_GETCHECK, 0, 0) == BST_CHECKED);
+            SaveIniValues({ { L"SavePassword", g_cfg.savePassword ? L"1" : L"0" } },
+                          L"; Save password checkbox (1 = keep the login password in savedlogin.dat, encrypted for this Windows user on this computer):");
+            if (g_cfg.savePassword) Stage(L"C: save password ON - stored after the next successful login");
+            else                    ForgetSavedLogin();
+            if (g_web) {                                     // give the focus back to the page
+                IOleWindow* ow = nullptr;
+                if (SUCCEEDED(g_web->QueryInterface(IID_IOleWindow, (void**)&ow)) && ow) {
+                    HWND hb = nullptr; ow->GetWindow(&hb); if (hb) SetFocus(hb); ow->Release();
+                }
+            }
+        }
+        if (LOWORD(wp) == IDC_DEBUGMODE && HIWORD(wp) == BN_CLICKED) {
+            // L-FIX-13: remember the choice in launcher.ini and log it
+            g_cfg.debugMode = (SendMessageW(g_debugChk, BM_GETCHECK, 0, 0) == BST_CHECKED);
+            SaveIniValues({ { L"DebugMode", g_cfg.debugMode ? L"1" : L"0" } },
+                          L"; Debug mode checkbox (1 = launch FA42D.EXE instead of the release client):");
+            Stage(g_cfg.debugMode ? L"C: debug mode ON (FA42D.EXE)" : L"C: debug mode off (release client)");
+            if (g_web) {                                     // give the focus back to the page
+                IOleWindow* ow = nullptr;
+                if (SUCCEEDED(g_web->QueryInterface(IID_IOleWindow, (void**)&ow)) && ow) {
+                    HWND hb = nullptr; ow->GetWindow(&hb); if (hb) SetFocus(hb); ow->Release();
+                }
+            }
+        }
         return 0;
     case WM_DESTROY:
         // L-FIX-4c: the launcher now supervises the whole session (it hides
         // instead of exiting while the game runs), so aria2 always stops here.
         StopAria2(1500);
+        DropPendingLogin();   // L-FIX-15: nothing typed stays in memory past the window
         // L-FIX-5: don't yank the disc out from under a running installer.
         if (g_instState != INST_RUNNING) DismountIso();
         DestroyBrowser();
@@ -2664,7 +3360,7 @@ static LONG WINAPI StartupVEH(EXCEPTION_POINTERS* ep) {
     return EXCEPTION_CONTINUE_SEARCH;   // let normal termination proceed after the box
 }
 
-int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR, int nCmd) {
+int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR lpCmdLine, int nCmd) {
     HRESULT co = OleInitialize(nullptr);
     if (FAILED(co)) { ShowError(L"OLE initialisation failed."); return 1; }
 
@@ -2676,7 +3372,10 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR, int nCmd) {
     }
     // L-FIX-12b: version banner as the first stage line of every run, so a
     // stale exe is visible at a glance in launcher_stage.txt.
-    Stage(L"V: launcher v5.4b (L-FIX-12b)");
+    Stage((std::wstring(L"V: launcher v") + LAUNCHER_VERSION + L" (" + LAUNCHER_FIXTAG + L")").c_str());
+    // L-FIX-14: self-update check. Returns true when a newer exe was installed
+    // and relaunched (or the pilot must restart by hand) - this process exits.
+    if (CheckForLauncherUpdate(lpCmdLine)) { OleUninitialize(); return 0; }
     // NOTE: we deliberately do NOT hard-fail here if GameDir is missing. The real
     // client path normally arrives from the server (X-Game-Client-Path header) at
     // launch time; GameDir/ClientExe in the ini are only a fallback. Validating the
@@ -2757,13 +3456,35 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR, int nCmd) {
     wc.lpszClassName = L"FALauncherWnd";
     RegisterClassW(&wc);
 
-    int W = g_cfg.windowW, H = g_cfg.windowH;
+    int W = g_cfg.windowW, H = g_cfg.windowH + STRIP_H;   // L-FIX-13/15: room for the two-row checkbox strip
     int sx = (GetSystemMetrics(SM_CXSCREEN) - W) / 2;
     int sy = (GetSystemMetrics(SM_CYSCREEN) - H) / 2;
     g_mainWnd = CreateWindowW(L"FALauncherWnd", L"FA Secure Launcher",
                               WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
                               sx, sy, W, H, nullptr, nullptr, hInst, nullptr);
     if (!g_mainWnd) { ShowError(L"Could not create the launcher window."); OleUninitialize(); return 1; }
+    {   // L-FIX-13: Debug mode checkbox in the strip under the browser
+        RECT rc; GetClientRect(g_mainWnd, &rc);
+        g_debugChk = CreateWindowW(L"BUTTON", L"Debug mode  (launch FA42D.EXE instead of FA42R.EXE)",
+                                   WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_AUTOCHECKBOX,
+                                   8, rc.bottom - STRIP_H + 3 + STRIP_ROW, rc.right - 16, STRIP_ROW - 2,
+                                   g_mainWnd, (HMENU)IDC_DEBUGMODE, hInst, nullptr);
+        if (g_debugChk) {
+            SendMessageW(g_debugChk, WM_SETFONT, (WPARAM)GetStockObject(DEFAULT_GUI_FONT), TRUE);
+            SendMessageW(g_debugChk, BM_SETCHECK, g_cfg.debugMode ? BST_CHECKED : BST_UNCHECKED, 0);
+        }
+        Stage(g_cfg.debugMode ? L"C: debug mode ON from ini (FA42D.EXE)" : L"C: debug mode off (release client)");
+        // L-FIX-15: 'Save password' checkbox, first row of the strip
+        g_savePwChk = CreateWindowW(L"BUTTON", L"Save password  (stored encrypted, for this computer only)",
+                                    WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_AUTOCHECKBOX,
+                                    8, rc.bottom - STRIP_H + 3, rc.right - 16, STRIP_ROW - 2,
+                                    g_mainWnd, (HMENU)IDC_SAVEPW, hInst, nullptr);
+        if (g_savePwChk) {
+            SendMessageW(g_savePwChk, WM_SETFONT, (WPARAM)GetStockObject(DEFAULT_GUI_FONT), TRUE);
+            SendMessageW(g_savePwChk, BM_SETCHECK, g_cfg.savePassword ? BST_CHECKED : BST_UNCHECKED, 0);
+        }
+        Stage(g_cfg.savePassword ? L"C: save password ON from ini" : L"C: save password off");
+    }
 
     // Realise the window BEFORE hosting the control: the WebBrowser control's
     // in-place activation needs a shown window with a valid client rect, or it
@@ -2782,7 +3503,7 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR, int nCmd) {
 
     // Window is already shown; make sure the freshly-hosted control gets sized.
     { RECT rc; GetClientRect(g_mainWnd, &rc);
-      if (g_web) { g_web->put_Width(rc.right - rc.left); g_web->put_Height(rc.bottom - rc.top); } }
+      if (g_web) { g_web->put_Width(rc.right - rc.left); g_web->put_Height(std::max(0, (int)(rc.bottom - rc.top) - STRIP_H)); } }
 
     // L-FIX-4: spin up the transfer engine.
     if (g_downloadMode) {

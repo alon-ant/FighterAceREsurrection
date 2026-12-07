@@ -8,11 +8,31 @@
 ;  once the launcher copy-installs the game into the same folder, fixing the
 ;  full-screen bugs. Pristine copies are also kept in launcher\redist so a
 ;  hand-repair is always possible.
-;  Build:  makensis installer.nsi   (needs fa_launcher.exe + payload\ beside
-;  it; payload\ must now also contain d3d8.dll and d3d9.dll)
+;  L-FIX-16: payload\vcncnet.ini (the project's modified copy) goes to the
+;  GAME ROOT as well, and a pristine copy to launcher\redist. The disc has a
+;  vcncnet.ini of its own; launcher v5.8+ puts every launcher\redist file back
+;  over the game root right after it copied the disc, so ours is the one that
+;  stays. The launcher packed is the RELEASED one, compiled\fa_launcher.exe,
+;  and the build stops when that is older than v5.8 (it would let the disc's
+;  file win).
+;  Build:  makensis installer.nsi   (needs compiled\fa_launcher.exe + payload\
+;  beside it; payload\ holds aria2c.exe, aria2-COPYING.txt, launcher.ini,
+;  d3d8.dll, d3d9.dll and vcncnet.ini)
 ; ============================================================================
 Unicode true
 !include "MUI2.nsh"
+
+; L-FIX-16: refuse to pack a launcher that lets the disc overwrite our files.
+!getdllversion /noerrors "compiled\fa_launcher.exe" LV_
+!ifndef LV_1
+  !error "compiled\fa_launcher.exe is missing or carries no version resource - release launcher v5.8 or later first"
+!endif
+!define /math LV_NUM ${LV_1} * 100
+!define /redef /math LV_NUM ${LV_NUM} + ${LV_2}
+!if ${LV_NUM} < 508
+  !error "compiled\fa_launcher.exe carries version ${LV_1}.${LV_2} (every launcher before v5.8 says 4.1) - the setup needs launcher v5.8 or later: release_launcher.bat 5.8 ... first"
+!endif
+!echo "packing launcher v${LV_1}.${LV_2}"
 
 Name "Fighter Ace 4.2"
 OutFile "FighterAce42_Setup.exe"
@@ -52,9 +72,15 @@ Section "Install"
   SetOutPath "$INSTDIR"
   File "payload\d3d8.dll"
   File "payload\d3d9.dll"
+  ; L-FIX-16: the project's modified vcncnet.ini, into the GAME ROOT, always
+  ; (a reinstall brings the current one). The disc's own vcncnet.ini would
+  ; replace it during the copy-install: the launcher puts this one back from
+  ; launcher\redist right after that copy.
+  File "payload\vcncnet.ini"
 
   SetOutPath "$INSTDIR\launcher"
-  File "fa_launcher.exe"
+  ; L-FIX-16: the released launcher (signed, the one the self-update serves).
+  File "/oname=fa_launcher.exe" "compiled\fa_launcher.exe"
   File "payload\aria2c.exe"
   File "payload\aria2-COPYING.txt"
   ; L-FIX-8c: pristine copies for manual repair / re-assertion if anything
@@ -62,6 +88,9 @@ Section "Install"
   SetOutPath "$INSTDIR\launcher\redist"
   File "payload\d3d8.dll"
   File "payload\d3d9.dll"
+  ; L-FIX-16: every file in redist is put back over the game root by the
+  ; launcher after the disc was copied - this is what keeps OUR vcncnet.ini.
+  File "payload\vcncnet.ini"
   SetOutPath "$INSTDIR\launcher"
   ; Never clobber a pilot's settings on reinstall/upgrade.
   IfFileExists "$INSTDIR\launcher\launcher.ini" +2 0
