@@ -19043,3 +19043,142 @@ v968f11z  TAURUS'S FREEZE ON LEAVING CLASSIC III READ (cause not found) + A LEAV
   VERIFY: cannot be provoked at will. A normal leave must NOT raise it: leave an arena, the log has 'lobby opened' and no FREEZE
      line. For the next freeze on the way out: the FREEZE lines and the dump name what went to the client last. And for a
      client log that reaches the end: none of ours to give - the client writes it.
+
+
+LAUNCHER v5.7  SIGN + RELEASE IN ONE STEP   (2026-12-06 21:36 local, Alon: "ok we can sign the launcher, it works well.")
+  STATE: PREPARED, NOT SIGNED, NOT PUBLISHED. compiled\fa_launcher.exe and launcher_version.txt are still v5.6; no exe was changed.
+  WHY NOT SIGNED FROM THE SESSION: (1) the signature needs an RFC3161 timestamp from timestamp.digicert.com and neither shell of
+     the session reaches that host (403 / no answer) - an untimestamped signature dies with the certificate on 2027-03-09;
+     (2) the signing tool in the folder (osslsigncode 2.14) is a Windows program; (3) the private key stays on this PC - it was
+     not read, copied or staged.
+  NEW: falauncher\release_launcher.bat <version> "notes" [nosign]
+     signs fa_launcher_v<version>.exe -> fa_launcher_v<version>_signed.exe (osslsigncode, SHA-256, DigiCert timestamp, program
+     name "Fighter Ace REsurrection Launcher"), copies it to compiled\fa_launcher.exe and compiled\fa_launcher_v<version>.exe,
+     then calls make_manifest.bat so launcher_version.txt carries the sha256 of the SIGNED file. A failed signing changes
+     nothing in compiled\ and leaves the manifest alone. Certificate: SIGN_PFX (code-signing .pfx, password asked), or
+     SIGN_CERT + SIGN_KEY, or by default ..\fa-re-srv_ddns_net.pem + ..\privateKey.key.
+  WHAT THE DEFAULT CERTIFICATE IS: the signature of 2026-09-09 (fa_launcher_signed.exe = v5.4b, FighterAce42_Setup.exe) was made
+     with the web server's TLS certificate - CN=fa-re-srv.ddns.net, issuer No-IP TLS ICA, valid 2026-08-23 .. 2027-03-09,
+     extended key usage: server authentication ONLY. Windows lists such a signature but reports the certificate as not valid
+     for code signing, so it gives no SmartScreen / Defender standing. The script repeats that signature unless SIGN_PFX names
+     a code-signing certificate.
+  README.md (falauncher): section "Releasing a launcher build (sign, publish, manifest)".
+  NOT TESTED: the .bat was not run (no Windows in the session; wine does not start there). Read through line by line only.
+  RUN (Windows, in C:\games\FA Server\falauncher):
+     release_launcher.bat 5.7 "Optional Save password checkbox - the password is stored encrypted for this computer only."
+  VERIFY: the tool prints "Succeeded"; launcher_version.txt shows version=5.7 and a new sha256; compiled\fa_launcher.exe is
+     about 10 KB larger than fa_launcher_v5.7.exe (1,216,000 B); Properties - Digital Signatures lists fa-re-srv.ddns.net with a
+     timestamp. Then commit + push compiled\fa_launcher.exe and launcher_version.txt; a v5.6 launcher offers the update at its
+     next start. Notes must not contain ( ) & | % - make_manifest.bat writes them inside a bracketed block.
+  SEEN ON THE WAY: compiled\FighterAce42_Setup.exe is of 2026-08-28 and fa_launcher.exe beside installer.nsi is v5.4b, which has
+     no self-update - a fresh install may start on a launcher that never offers v5.6/5.7. Not changed.
+
+
+LAUNCHER v5.8 (L-FIX-16) + SETUP  OUR vcncnet.ini WINS OVER THE DISC'S   (2026-12-06 22:31 local, Alon: "i've added a file to the
+     payload vcncnet.ini that has been modified and it has to overwrite the iso files version ... it needs to be copied to the game
+     root folder and the copying of the files from the ISO must NOT overwrite this version of the file")
+  BEFORE THIS: v5.7 was signed and published by Alon at 21:44-21:47 with release_launcher.bat (it ran as written: signed exe
+     1,227,104 B, launcher_version.txt version=5.7 sha256 a978c9a4..., repo commit 950e953; his own launcher updated itself to 5.7).
+  WHY IT WAS OVERWRITTEN: the setup runs first and the launcher's copy-install second. DoCopyInstall copies <ISO>\<game folder>\*
+     into the game root with SHFileOperation FO_COPY + FOF_NOCONFIRMATION = overwrite without asking; whatever the setup had put
+     into the game root under a name the disc also has is replaced. (The d3d8/d3d9 wrappers were open to the same thing.)
+     installer.nsi as it was had no line for vcncnet.ini at all.
+  WHAT CHANGED
+   installer.nsi: payload\vcncnet.ini -> $INSTDIR (game root, always overwrites) and -> $INSTDIR\launcher\redist (pristine copy).
+     The launcher packed is now compiled\fa_launcher.exe (the released, signed one) instead of fa_launcher.exe beside the script
+     (that file is v5.4b: no self-update, no L-FIX-16). Build guard: !getdllversion on compiled\fa_launcher.exe, stop below 5.8.
+   fa_launcher.cpp v5.8: ReassertRedist(target), called in DoCopyInstall right after the ISO copy and the dismount, before the
+     result is looked at (so also after a failed / cancelled copy): every file directly in <launcher>\redist is copied over the
+     game root; a read-only / hidden / system flag on the destination (the disc's files arrive read-only) is cleared first.
+     Stage lines: "I: kept over the disc copy: <name>", "I: could NOT put back <name> (error n)", "I: redist files put back: k,
+     failed: f", or "I: no redist folder - nothing to keep over the disc files" (install made by an older setup).
+     Install time only - a normal start does not touch these files (a pilot's own edit, e.g. client logging, stays).
+   fa_launcher.rc: version resource 4.1.2.0 -> 5.8.0.0 (it had never been raised; the setup's guard reads it).
+  FILES: falauncher\fa_launcher.cpp, fa_launcher.rc, installer.nsi (backups _scratch_fa_launcher.cpp.bak_v57,
+     _scratch_fa_launcher.rc.bak_v57, _scratch_installer.nsi.bak_pre_v58), fa_launcher_v5.8.exe (1,218,048 B, UNSIGNED, sha256
+     11cde30db1f8...), README.md (two sections). NOT changed: compiled\, launcher_version.txt, payload\.
+  NOT THERE: payload\vcncnet.ini is in no folder the session can see (not in C:\games\FA Server\falauncher\payload, not in the
+     GitHub repo); the only vcncnet.ini found is the game client's own C:\games\FA\vcncNet.ini (not copied, not changed).
+  TESTED: the v5.7 source rebuilt with the same command gives the published v5.7 byte for byte except the 6 time-stamp/checksum
+     bytes, so v5.8 is the same build + this change. installer.nsi compiled with makensis 3.09 and a stand-in vcncnet.ini; the
+     setup unpacked: vcncnet.ini in the root and in launcher\redist, launcher\fa_launcher.exe = v5.8. Guard: stops on the v5.7
+     exe, on a missing exe, on a missing payload\vcncnet.ini. NOT RUN: the launcher itself and the ISO copy (no Windows here).
+  ORDER TO SHIP: 1) put vcncnet.ini into falauncher\payload\  2) try fa_launcher_v5.8.exe  3) release_launcher.bat 5.8 "..."
+     4) makensis installer.nsi  5) sign FighterAce42_Setup.exe  6) push compiled\ + launcher_version.txt + payload\ + the sources.
+  VERIFY: install into an empty folder with the new setup; after the game was copied, <game root>\vcncnet.ini is byte-equal to
+     launcher\redist\vcncnet.ini and launcher\launcher_stage.txt has "I: kept over the disc copy: vcncnet.ini".
+  LIMIT: a pilot who is already installed gets v5.8 by self-update but NOT the file - only the setup carries it.
+
+
+v968f12a  TROOPS BOOKED ABOARD = TROOPS IN THE PLANE   (2026-12-07 07:37 local, Alon relays _Ajax_: "Paratroopers deployed over a base
+     at around 700 agl and less than 200 indicated airspeed  saw chutes deployed in the air but no messages showed and they never
+     showed on my screen"; client log messages20.log attached)
+  WHERE IT IS IN THE LOGS: not in messages20.log - that file is his NEXT session (22:35 - 23:41 UTC 12-06, FW-190D-9 only, three
+     pilot chutes of other planes). The drop is in the session before it, live run_20261205_182552.log (v968f11o), room 241:
+       21:42:35.028 _Ajax_ asks 10 paratroops from scene 61 -> given 10            (standing on the ground, plane 0x06bd)
+       21:42:35.649 returns 10 (refund)
+       21:42:35.954 "repeat ask for 10 ... within 0.9s - answered 10 again, no second debit"
+       21:42:36.289 returns 10 (refund)
+       21:42:36.808 "repeat ask ... within 1.8s - answered 10 again, no second debit"
+       21:58:16-20  4 chutes, 22:00:31-32  2 chutes, 22:03:05-07  4 chutes  (created on the peers, each ~35-46 s in the air)
+       each: "chute 0x07xx landed with no troops aboard -> cargo chute (msg 105 will credit it)"; no soldier, no AI line.
+  CAUSE (server): the v807f5 retry guard - a second identical troop request within 3 s is the client's re-send, answer it again
+     and book nothing - did not look whether a RETURN had come in between. He switched the troop load on, off, on, off, on inside
+     two seconds: his client ended with 10 troops, our ledger with 0 (the return had emptied it, the "repeat" did not fill it).
+     The landing code tells troop chutes from cargo chutes ONLY by that ledger (they are the same object on the wire), so his
+     ten troopers were taken for supply chutes. Nothing to do with height or speed: all ten chutes opened and landed.
+     Rare: the only 2 "repeat ask" lines and the only 10 "no troops aboard" landings in that 36-hour run, beside 433 good ones.
+  FIX
+   (a) a return ends the retry window (_para_ask_last cleared): the ask after it is a new load - booked aboard and debited from
+       the field. The client's true re-send (same ask, no return between) is still answered without a second debit.
+   (b) the ledger belongs to one plane: para_new_plane(s, ident) at every out-4 with a NEW spawn ident sets it to 0 (PARA line
+       "N paratrooper(s) still booked aboard the previous one are written off" when it was not 0). Before, troops that went down
+       with a plane stayed booked for the rest of the session (seen: 22:11:19 he loaded 10 at scene 62, that flight ended 22:20:40 (exit MEC 6)
+       without a drop - 10 stayed booked until he logged off), and that pilot's next SUPPLY chutes from a transport would have
+       come down as soldiers. Checked against the run: 54 troop loads, every one came AFTER its plane's out-4 (0.1 s - minutes),
+       none had a spawn between the load and the drop. Switch: `tc troopsaboard reset off`.
+   (c) the PARA lines for ask / return / repeat now end with the ledger ("aboard now N"); the cargo-chute line says "[ledger 0;
+       last troop ask ...]"; console `tc troopsaboard` lists the booked troops of every pilot in an arena.
+  NOT CHANGED: nothing on the wire - the msg-114 answers are the same; soldiers, sticks, AI lines, capture as before.
+  FILES: server.py v968f12a (sha1 03cc57a31763, 3,243,485 B; backup _scratch\server.py.bak_v968f11z_pre12a), MODERATION.md (row),
+     _scratch\test_12a.py, patch_12a.py, patch_12a_b.py. NOT DEPLOYED (live runs v968f11o), NOT BANKED.
+  TESTS: test_12a.py 23 PASS (his sequence of 21:42:35 replayed: 10 aboard, field 30; the 180 ms re-send still caught; a different
+     later ask adds; same spawn ident twice = ledger stands; new ident = 0 + one line; switch; console). Regression: all pass
+     except the one database check of test_11c (as before). NOT RUN: the server; a real drop.
+  VERIFY (transport, own field): on the ground switch the troop load on - off - on quickly, take off, drop. Log: the last PARA line
+     before take-off ends "aboard now 10" and is an "asks", not a "repeat ask"; each chute gives "paratroop landed at ... stick
+     now N"; the AI line "paratroops (N) landed at ..." follows. `tc troopsaboard` at any time shows the number.
+     Second check: load troops, get shot down, take a transport with supplies: the first PARA line is "... written off" and the
+     supply chutes land as cargo.
+
+
+LOCAL TEST of v968f12a (Alon 12-07 07:59 local: "tested on local server. verify from logs and bank") - logs/run_20261207_074922.log
+  (v968f12a, started 05:49:22 UTC), room 49, AC2E_Bigalon^CO in a GB transport on scene 38:
+    07:55:12 - 07:56:28  the troop load switched on and off 49 times: 50 "asks 14 ... given 14", 49 "returns 14 (refund)".
+       EVERY ask ends "aboard now 14", every return "aboard now 0"; the gaps between an ask and the one before it go down to 0.2 s
+       (the window in which v968f11o booked nothing). NOT ONE "repeat ask" line. The field's stock reads 26 after each of the 50
+       asks (40 - 14): no double debit and no leak either way.
+    07:57:49 - 07:58:06  14 chutes in three groups (6 + 6 + 2), each 28 - 43 s in the air.
+    07:58:17 - 07:58:50  14 x "paratroop landed at 77,CM / 76,CL - stick 1 now 1..14 (defend scene 38)", one NetSoldier each.
+    07:59:10  "stick 1 = 14 GB soldiers (14 objects)" + the AI line "GB paratroops (14) landed at 76,CM dropped by AC2E_Bigalon^CO,
+       moving to defend GB Bomber Airfield at 77,CM".
+    No "landed with no troops aboard", no exception, no traceback in the run.
+  => part (a) of v968f12a is CONFIRMED on a client. NOT EXERCISED in this run: part (b) (troops written off with a lost plane - no
+     second plane was taken) and the console command `tc troopsaboard`.
+
+BANKED: v968f12a-stable   (user 12-07 07:59 local: "verify from logs and bank")   previous bank: v968f11x-stable (12-06 16:35)
+  SNAPSHOT: _scratch/bank/server.py.v968f12a (3243492 B, sha1 b4152db7e84e...) + web_server.py.v968f12a (370401 B, sha1 6cc2adf7c4c1...,
+    unchanged since the v968f11x bank) + fa_fleets.py / fa_mapdata.py / fa_watermap.py / fa_logging.py / EVENTS.md / fa_ship_watch.py
+    (all unchanged) / MODERATION.md .v968f12a + _scratch/bank/mapdata.v968f12a\ = the 31 land-way tables (landways_trn*.json, new
+    since the last bank) and the 22 fleet scripts (unchanged). The other generated map data is as in mapdata.v968f11j\.
+    The VERSION string v968f12a -> v968f12a-stable is the only difference to the build Alon ran (compiled with Python 3.10; test_12a
+    and test_11z pass on it). Also _scratch/server.py.bak_v968f12a-stable. server.py, web_server.py and mapdata\ belong together.
+  IN THIS BANK (since the v968f11x bank):
+    v968f11y  no land way = no column; a defence forms at the threatened scene when it can equip tanks, else at the nearest
+              scene that can, and drives (TC_DEFEND_AT_TARGET 'supplied'); land-way tables per map
+    v968f11z  leave watch: a client that left an arena and never opened its lobby (log + recorder dump only)
+    v968f12a  troops booked aboard = troops in the plane (Ajax's ten troopers taken for supply chutes)
+  SEEN ON A CLIENT: v968f12a part (a), this morning. NOT YET SEEN: v968f11y (a refused column, a defence that drives in),
+    v968f11z (needs a real freeze on the way out), v968f12a part (b). Still open from the v968f11x list: the ship items.
+  LIVE: v968f11o (run_20261205_182552) - nothing since it is deployed. NOT IN THE BANK: the launcher work (v5.7 published,
+    v5.8 + setup prepared) - falauncher\ is its own thing.

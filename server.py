@@ -359,7 +359,7 @@ for _stream in (sys.stdout, sys.stderr):
 # what a session log is read against when reconstructing which code served a run - so it must never
 # drift from the docstring again. v286 shipped with the banner still hardcoded to 'v285', which made
 # a live log claim the wrong build and sent a diagnosis down the wrong path. Bump VERSION only.
-VERSION = 'v968f11z'
+VERSION = 'v968f12a-stable'
 
 HOST = "0.0.0.0"; PORT = 38999
 FA_EPOCH = 0x7C558180; STATUS_INDEX = 0x1FF
@@ -10342,6 +10342,12 @@ def console_handler():
                     log('CONSOLE', f'tc troopsplanes = {"ON" if SOLDIERS_VS_PARKED_PLANES else "off"}: on = a soldier within {SOLDIER_GUN_RANGE:.0f} m of an '
                                    f'enemy plane standing still on the ground turns and fires on it (v968f10d default; the hits are booked by the pilot\'s own client). '
                                    f'Planes judged parked right now: {", ".join(_pk10b) or "none"}. `tc troopsplanes on|off`; test stick: `tc paradrop here [n] [camp]`')
+                elif _a[0] == 'troopsaboard':
+                    # v968f12a: tc troopsaboard [reset on|off] - the troop ledger of every pilot in an arena
+                    global PARA_RESET_ON_SPAWN
+                    if len(_a) > 2 and _a[1].lower() == 'reset':
+                        PARA_RESET_ON_SPAWN = _a[2].lower() in ('on', '1', 'true', 'yes')
+                    log('CONSOLE', para_ledger_text())
                 elif _a[0] == 'paradrop':
                     # v588f5 TEST: tc paradrop <scene> [n] [camp] - announce a stick of n soldiers of
                     # <camp> (default: the first in-game pilot's side) beside the scene via msg 112, as
@@ -28791,6 +28797,62 @@ STICKS = {}                     # stick_id -> {'room','camp','pos','n','target',
 # are the ones where this matters.
 MSG_PARA_REQUEST_113 = 0x71
 PARA_ASK_DEDUP_S = 3.0     # v807f5: a repeated identical troop request within this is the client's retry
+# --- v968f12a [TROOPS BOOKED ABOARD = TROOPS IN THE PLANE] -----------------------------------------
+# _Ajax_ 12-06 (live v968f11o), Ju-52 from scene 61: 'Paratroopers deployed over a base ... saw chutes
+# deployed in the air but no messages showed and they never showed on my screen.' Log 21:42:35 UTC:
+#   .028 asks 10 -> given 10        (aboard 10)
+#   .649 returns 10 (refund)        (aboard 0)
+#   .954 asks 10 again, 0.9 s later -> 'repeat ask ... answered 10 again, no second debit'  (aboard STAYS 0)
+#   then once more return + ask, the same way.
+# The v807f5 retry guard took the second ask for the client's re-send of the first, although a RETURN
+# stood between them: his client had 10 troops, our ledger none. His ten chutes (21:58 - 22:03, three
+# passes of 4 + 2 + 4) were therefore read as cargo chutes ('landed with no troops aboard'): no soldier,
+# no AI line, nothing. The only ten such landings and the only two 'repeat ask' lines in that 36-hour
+# run, beside 433 troop landings that went right.
+#   (a) a RETURN ends the retry window: the ask after it is a new load and is booked (and debited).
+#   (b) the ledger belongs to ONE plane: a new spawn (a new out-4 ident) starts it at zero. Before, troops
+#       that went down with a plane stayed booked for the rest of the session, and the pilot's next
+#       SUPPLY chutes from a transport would have come down as soldiers.
+# `tc troopsaboard` on the console shows every pilot's booked troops; `tc troopsaboard reset off` = (b) off.
+PARA_RESET_ON_SPAWN = True
+
+def para_ledger_text():
+    rows = []
+    try:
+        with sl:
+            ss = list(sids.values())
+    except Exception:
+        ss = []
+    for p in ss:
+        if not getattr(p, 'entered_game', False) or getattr(p, 'closing', False):
+            continue
+        d = p.__dict__
+        rows.append(f'{getattr(p, "current_pilot", "?")}: {int(d.get("_troops_aboard", 0) or 0)} aboard '
+                    f'(spawn ident {d.get("_troops_spawn_ident", "-")}, transport: {"yes" if is_transport_plane(getattr(p, "plane_type", None)) else "no"})')
+    return (f'tc troopsaboard - troops booked per pilot (a chute from a transport with 0 booked is read as a cargo chute); '
+            f'ledger reset at a new plane: {"ON" if PARA_RESET_ON_SPAWN else "off"} (`tc troopsaboard reset on|off`). '
+            + ('; '.join(rows) if rows else 'nobody in an arena'))
+
+def para_new_plane(s, ident):
+    """v968f12a: called for every out-4 (own plane created). A NEW spawn ident = a new plane = nobody aboard yet."""
+    try:
+        if not PARA_RESET_ON_SPAWN or ident is None:
+            return False
+        d = s.__dict__
+        if d.get('_troops_spawn_ident') == ident:
+            return False                      # the same spawn seen again (a re-sent out-4): the ledger stands
+        first = '_troops_spawn_ident' not in d
+        d['_troops_spawn_ident'] = ident
+        ta = int(d.get('_troops_aboard', 0) or 0)
+        d['_troops_aboard'] = 0
+        d['_para_ask_last'] = None
+        if ta > 0 and not first:
+            log('PARA', f'{getattr(s, "current_pilot", "?")}: new plane (spawn ident {ident}) - {ta} paratrooper(s) still booked aboard '
+                        f'the previous one are written off (they went with it) [v968f12a]')
+        return True
+    except Exception:
+        logx('PARA', 'new-plane ledger reset failed')
+        return False
 MSG_PARA_ANSWER_114  = 0x72
 PARA_SCENE_STOCK     = 40
 PARA_REGEN_PER_MIN   = 2.0
@@ -28832,7 +28894,8 @@ def _handle_para_request_113(s, pl):
             if _last and _last[0] == int(sidx) and _last[1] == count and time.time() - _last[2] < PARA_ASK_DEDUP_S:
                 given = _last[3]
                 log('PARA', f'{s.current_pilot}: repeat ask for {count} paratroops from scene {sidx} within '
-                            f'{time.time() - _last[2]:.1f}s - answered {given} again, no second debit')
+                            f'{time.time() - _last[2]:.1f}s - answered {given} again, no second debit '
+                            f'(aboard {int(s.__dict__.get("_troops_aboard", 0) or 0)})')
             else:
                 if scamp is not None and scamp == getattr(s, 'nation', None):
                     given = min(count, para_scene_avail(rid, sidx))
@@ -28841,14 +28904,16 @@ def _handle_para_request_113(s, pl):
                 s._troops_aboard = int(s.__dict__.get('_troops_aboard', 0) or 0) + given     # v609f5
                 s.__dict__['_para_ask_last'] = (int(sidx), count, time.time(), given)
                 log('PARA', f'{s.current_pilot}: asks {count} paratroops from scene {sidx} (camp {scamp}) -> given {given} '
-                            f'(stock left {para_scene_avail(rid, sidx) if rid is not None else "?"})')
+                            f'(stock left {para_scene_avail(rid, sidx) if rid is not None else "?"}; aboard now {int(s._troops_aboard)})')
         elif count < 0:
             s._troops_aboard = max(0, int(s.__dict__.get('_troops_aboard', 0) or 0) + count)   # v609f5 (count < 0)
+            s.__dict__['_para_ask_last'] = None      # v968f12a: after a return the next ask is a NEW load, never a retry
             if refund and rid is not None:
                 st = _PARA_STOCK.get((rid, int(sidx)))
                 if st is not None:
                     st['taken'] = max(0, st['taken'] + count)      # count is negative
-            log('PARA', f'{s.current_pilot}: returns {-count} paratroops to scene {sidx}{" (refund)" if refund else ""}')
+            log('PARA', f'{s.current_pilot}: returns {-count} paratroops to scene {sidx}{" (refund)" if refund else ""} '
+                        f'(aboard now {int(s._troops_aboard)})')
         pkt = build_ingame_pkt(bytes([MSG_PARA_ANSWER_114]) + struct.pack('<Hb', ident, given))
         _submit_send(send_rel, s, pkt, f'<- PARA_ANSWER 114 ident={ident} given={given}', to=3.0)
     except Exception:
@@ -32694,7 +32759,8 @@ def tc_para_landed(s, onum, ent):
     # v609f5: troop chutes and CARGO chutes are the same Type-2 objects - what tells them apart is
     # whether the plane has troops aboard (msg 113/114). No troops -> it's cargo (msg 105 follows).
     if int(s.__dict__.get('_troops_aboard', 0) or 0) <= 0:
-        log('PARA', f'{s.current_pilot}: chute 0x{onum:04x} landed with no troops aboard -> cargo chute (msg 105 will credit it)')
+        log('PARA', f'{s.current_pilot}: chute 0x{onum:04x} landed with no troops aboard -> cargo chute (msg 105 will credit it) '
+                    f'[ledger 0; last troop ask {"none this plane" if not s.__dict__.get("_para_ask_last") else "booked"}]')
         return
     s._troops_aboard = int(s._troops_aboard) - 1
     pos = ent.get('pos')
@@ -47563,6 +47629,7 @@ def handle_post_auth(s, cmd, pl):
                 return
             if s.entered_game and sub == 0x04:
                 _ident = struct.unpack_from('<H', pl, 5)[0] if len(pl) >= 7 else None   # v198: client's ident
+                para_new_plane(s, _ident)                                               # v968f12a: troops are booked per plane
                 # v201: PLANE TYPE. The client's out-4 spawn carries its selected plane's
                 # index at payload byte[8] (the ordinal into the nation's plane list -
                 # F4F-3=0, P-39D=1, P-40C=2, ...). CONFIRMED from a 2-player capture where
