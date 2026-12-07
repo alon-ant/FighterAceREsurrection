@@ -19182,3 +19182,47 @@ BANKED: v968f12a-stable   (user 12-07 07:59 local: "verify from logs and bank") 
     v968f11z (needs a real freeze on the way out), v968f12a part (b). Still open from the v968f11x list: the ship items.
   LIVE: v968f11o (run_20261205_182552) - nothing since it is deployed. NOT IN THE BANK: the launcher work (v5.7 published,
     v5.8 + setup prepared) - falauncher\ is its own thing.
+
+
+v968f12b  RADAR STATIONS SHOW THEIR DAMAGE; THE TROOPS' MAP BOX   (2026-12-07 18:28 local, Alon relays Bama, client logs messages22 +
+     messages23; live run_20261207_091353.log = v968f12a-stable, deployed 09:13:53 UTC, room 241 TC Classic III)
+  1) "radar site are not showing any damage. They are triggering but still show 0 %"  (log 22)   -> BUG, FIXED
+     LOG 15:23:13 - 15:24:33 UTC: scene 43 "Radar Station" (JP): Flak battery, Big Radar, 5 AA batteries, a house destroyed, each
+       one sent to his client (msg 36; his log: "You have destroyed JPN Big Radar"), then "TRIGGERED by Bama (damage 64% >= 60%)".
+     CAUSE: the % a pilot reads on a scene is the byte of the msg-69 answer (the scene's DAMAGE percent, v423f5). The answer took
+       the damage only for a scene with a supply profile. A scene with no storage and no production has none (scene_profile ->
+       None: Classic III's 5 Radar Stations, caps 0/0/0; AA sites, villages, substations on other maps) and went down the
+       "unknown scene" branch, which always wrote 0. The damage was booked all along (SCENE_HP; triggers, repairs, tanks read it).
+     FIX: scene_damage_pct(room, scene) = 100 - efficiency for EVERY scene; both branches of the msg-69 answer use it.
+  2) "No troops box"  (log 23)   -> BUG, FIXED
+     LOG: two drops by Bama - stick 1 (15:43, 14 men, Fighter Airfield 96,AU, scene 40) and stick 2 (15:57, 14 men, Caldwell Air
+       Base, scene 38). The group records went out (his log: in 26 of 141 - 197 B at every map poll).
+     CAUSE (FA.exe FUN_004f0e50, read again in Ghidra today, + FUN_0068d930): a kind-5 record binds a soldier when class == uc,
+       camp == camp and the soldier's group id (soldier+0x330 = the s16 of his create record = our stick id) == the record's last
+       word (w6). Every stick record carried w6 = 1 (older than the v941f5 finding for tanks), so only stick 1 of a run was ever
+       bound; every later stick bound nothing = an icon, no box.
+     FIX: w6 = the stick's own id. Sticks that share a record (same camp / purpose / objective within 1500 m, v817f5) keep the
+       one record and the combined count; the box is bound to the largest of them. Switch `tc stickbox on|off`.
+  3) "Troops also only saw 6 on the ground"   -> NOT A FAULT: the field's AA shot them
+     LOG stick 1: 14 chutes, 14 soldiers 15:43:41-44, "US paratroops (14) landed at 96,AU dropped by Bama". Then one line each:
+       "soldier ... KILLED by ? (scene defence AA battery)" 15:44:16, 15:44:47, 15:45:32, 15:46:03, 15:46:49, 15:47:48, :49, :51
+       -> 6 alive at 15:47:52, 5 at 15:48:22; "Bama: re-created 5 soldier(s) (back in range)" at 15:49:07 (he came back and was
+       sent the five still alive). Meanwhile they destroyed the fuel tanks, a Flak battery and two AA batteries (his score).
+       Stick 2: 14 landed, 10 alive when he was back in range at 16:01:09. A trooper's death is not announced to the pilot.
+  4) "Dropped 1000 pound bomb right next to a hanger didn't destroy it. Half the crater was inside the hanger."   -> AS SET, a
+     tuning question
+     LOG 16:02:56.4: "Bama: first hit on object 954 "Large Hangar" (scene 38) - damage counts, 3977 of 7600 so far" (B-17G, the
+       wing bomb released 16:02:37 from 1,860 m, 19 s of fall). His client measured 3977 for that near miss; a DIRECT hit reads 10910 (same day: 1051, 844, 895).
+       A Large Hangar needs 7600 = its class life 3800 x OBJ_HP_LIFE_MULT 2.0 (v707f5, set when pilots called the raw class life
+       too soft: a factory died to one 250 lb bomb). At the raw 2009 life this bomb would have destroyed it (3977 >= 3800).
+       The 3977 stayed on the hangar: CHARGER's bomb finished it at 16:05:12. Hangars 895 and 953 got splash under 1500 from the
+       same stick, which a hard target ignores as gunfire (v708f5). The crater is drawn at one size - it is not the blast radius.
+       NOT CHANGED. `repair hp <mult>` sets the multiplier live (2.0 now; 1.0 = the 2009 class life).
+  FILES: server.py v968f12b (sha1 ec56d9921395, 3,247,362 B; base v968f12a-stable = _scratch\bank\server.py.v968f12a), MODERATION.md
+     (row tc stickbox), _scratch\test_12b.py, patch_12b.py. NOT DEPLOYED (live: v968f12a-stable), NOT BANKED.
+  TESTS: test_12b.py 18 PASS (the msg-69 answer for a scene without stores: 0 / 64 / 100 / 0 after repair, the profiled scene
+     unchanged, four records in the order asked; stick records: ids 1 and 2, merged sticks -> one record bound to the larger,
+     the switch, the 14 bytes on the wire). Regression: all pass except the one database check of test_11c. NOT RUN: the server.
+  VERIFY: 1) hit a Radar Station: its % on the map climbs with every building (64 % when it triggers) and goes back with the repairs.
+     2) drop two sticks in one run on two fields: each has its box on the map with its count; `tc stickbox` lists "group id 1",
+     "group id 2". If a box is drawn in the wrong place: `tc stickbox off` is the old behaviour.

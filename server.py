@@ -359,7 +359,7 @@ for _stream in (sys.stdout, sys.stderr):
 # what a session log is read against when reconstructing which code served a run - so it must never
 # drift from the docstring again. v286 shipped with the banner still hardcoded to 'v285', which made
 # a live log claim the wrong build and sent a diagnosis down the wrong path. Bump VERSION only.
-VERSION = 'v968f12a-stable'
+VERSION = 'v968f12b'
 
 HOST = "0.0.0.0"; PORT = 38999
 FA_EPOCH = 0x7C558180; STATUS_INDEX = 0x1FF
@@ -10342,6 +10342,18 @@ def console_handler():
                     log('CONSOLE', f'tc troopsplanes = {"ON" if SOLDIERS_VS_PARKED_PLANES else "off"}: on = a soldier within {SOLDIER_GUN_RANGE:.0f} m of an '
                                    f'enemy plane standing still on the ground turns and fires on it (v968f10d default; the hits are booked by the pilot\'s own client). '
                                    f'Planes judged parked right now: {", ".join(_pk10b) or "none"}. `tc troopsplanes on|off`; test stick: `tc paradrop here [n] [camp]`')
+                elif _a[0] == 'stickbox':
+                    # v968f12b: tc stickbox on|off - the troops' map record carries the stick id (on) or the old fixed 1 (off)
+                    global STICK_BOX_BY_ID
+                    if len(_a) > 1:
+                        STICK_BOX_BY_ID = _a[1].lower() in ('on', '1', 'true', 'yes')
+                    _sb = []
+                    for _r12 in _rooms:
+                        _sb += [f'room {_r12}: {_g["count"]} x class {_g["uc"]} camp {_g["camp"]} group id {_g["w6"]}'
+                                for _g in room_group_records(_r12) if _g.get('kind') == GROUP_KIND['soldier']]
+                    log('CONSOLE', f'tc stickbox = {"ON" if STICK_BOX_BY_ID else "off"}: on = the map record of a stick carries the stick id, so the '
+                                   f'client draws the box round its soldiers (off = the old fixed 1: a box for stick 1 only). '
+                                   f'Troop records now: {"; ".join(_sb) or "none"}')
                 elif _a[0] == 'troopsaboard':
                     # v968f12a: tc troopsaboard [reset on|off] - the troop ledger of every pilot in an arena
                     global PARA_RESET_ON_SPAWN
@@ -31505,6 +31517,8 @@ CAR_GROUP_RECORDS   = True     # v966f5: one lorry box per convoy (lead position
 BIGMAP_TRAINS       = True     # v946f5: live trains on the big map (msg 70) under their locomotive class - see the
                                #   msg-70 reply; set False if the client draws them wrong
 GROUP_STICK_MERGE_M = 1500.0   # v817f5: sticks with the same camp/purpose/objective closer than this share one map box
+STICK_BOX_BY_ID     = True     # v968f12b: a stick's map record carries the stick id (the box binds to its soldiers);
+                               #           False = the old fixed 1. Console: tc stickbox on|off
 
 def _g16(v):
     return max(-32768, min(32767, int(round(float(v) / (1024.0 * GROUP_POS_SCALE)))))
@@ -31589,18 +31603,31 @@ def room_group_records(room_id, viewer_camp=None):
         key = (st.get('camp', 0), st.get('purpose') or 'none', st.get('target', -1))
         g = next((g for g in _st_groups if g['key'] == key and math.hypot(g['sx'] / g['n'] - sx, g['sy'] / g['n'] - sy) <= GROUP_STICK_MERGE_M), None)
         if g is None:
-            g = {'key': key, 'sx': 0.0, 'sy': 0.0, 'n': 0, 'objs': []}
+            g = {'key': key, 'sx': 0.0, 'sy': 0.0, 'n': 0, 'objs': [], 'big': (0, None, None)}
             _st_groups.append(g)
         g['sx'] += sx * len(objs); g['sy'] += sy * len(objs); g['n'] += len(objs); g['objs'].extend(objs)
+        if len(objs) > g['big'][0]:
+            g['big'] = (len(objs), sid, objs[0])            # v968f12b: the stick the box is bound to
     for g in _st_groups:
         camp, purpose, tgt = g['key']
         sx, sy = g['sx'] / g['n'], g['sy'] / g['n']
         txy = tc_scene_xy(terrain, tgt) if isinstance(tgt, int) and tgt >= 0 else None
+        # v968f12b [THE TROOPS' BOX] (Bama 12-07: 'No troops box' - his second drop of the run, stick 2).
+        # w6 is the GROUP ID the client binds the box to (v941f5 for tanks). FUN_004f0e50, record kind 5:
+        # it walks the soldier list and binds a soldier when class == uc, camp == camp and the soldier's
+        # group id (soldier+0x330 = the s16 at [2] of his create record, FUN_0068d930 - our stick id)
+        # equals w6. Every stick record carried w6 = 1, so only the soldiers of stick 1 were ever bound;
+        # stick 2, 3 ... bound nothing and got an icon without a box. Now w6 = the stick's own id. Sticks
+        # that share one record (same camp / purpose / objective within GROUP_STICK_MERGE_M) keep their
+        # single record and combined count; the box is drawn round the largest of them.
+        _n_big, _sid_big, _obj_big = g.get('big') or (0, None, None)
+        _w6s = (int(_sid_big) & 0x7fff) if (STICK_BOX_BY_ID and _sid_big is not None) else 1
+        _uc_obj = _obj_big if (STICK_BOX_BY_ID and _obj_big in SOLDIERS) else g['objs'][0]
         out.append({'camp': camp, 'kind': GROUP_KIND['soldier'],
                     'strategy': GROUP_STRATEGY.get(purpose, 0), 'f3': 1,
-                    'uc': int(SOLDIERS[g['objs'][0]].get('class', 170)), 'count': min(255, g['n']),
+                    'uc': int(SOLDIERS[_uc_obj].get('class', 170)), 'count': min(255, g['n']),
                     'x': txy[0] if txy else sx, 'y': txy[1] if txy else sy,
-                    'tx': sx, 'ty': sy, 'w6': 1})
+                    'tx': sx, 'ty': sy, 'w6': _w6s})
     rails = rails_for(terrain)
     for onum, tr in (list(TRAINS.items()) if TRAIN_GROUP_RECORDS else []):
         if tr.get('room') != room_id or tr.get('dead') or not rails:
@@ -45308,6 +45335,23 @@ def broadcast_production_40(room_id, reason='', force=False, quiet=False, unrel=
     return len(sent)
 
 
+# --- v968f12b [A SCENE WITHOUT STORES TAKES DAMAGE TOO] ---------------------------------------------
+# Bama 12-07 (live v968f12a-stable, TC Classic III): 'radar site are not showing any damage. They are
+# triggering but still show 0 %'. Log 15:23 - 15:24 UTC: scene 43 'Radar Station' - Flak battery, Big
+# Radar, five AA batteries and a house destroyed, each sent to his client (msg 36), 'TRIGGERED by Bama
+# (damage 64% >= 60%)'. The % the pilot reads is the byte of the msg-69 answer (v423f5: the scene's
+# DAMAGE percent, shown as it is). That answer took the damage only for a scene that HAS a supply
+# profile; a scene with no storage and no production (the five Radar Stations of Classic III; AA sites,
+# villages, substations elsewhere) went down the 'unknown scene' branch, which always wrote 0. The
+# damage itself was booked all along (SCENE_HP is kept for every scene; triggers, repairs and tanks
+# read it) - only this one answer left it out. Both branches now take the byte from the same place.
+def scene_damage_pct(room_id, sidx):
+    """0..100: the scene's damage as the map shows it (100 - efficiency; 0 = never damaged)."""
+    try:
+        return max(0, min(100, 100 - int(round(scene_efficiency(room_id, sidx) * 100))))
+    except Exception:
+        return 0
+
 def _handle_scene_supply_query_69(s, pl):
     """v294: answer a msg-69 scene supply query.
 
@@ -45341,8 +45385,9 @@ def _handle_scene_supply_query_69(s, pl):
         if not st or not p:
             # Still emit a record - the client walks a fixed 3-byte stride and asserts on the
             # total length, so a skipped scene would shift every record after it.
-            out += struct.pack('<HB', sidx & 0xFFFF, 0)
-            parts.append(f'{sidx}:-')
+            _dv = scene_damage_pct(s.current_room, sidx)                 # v968f12b: was always 0
+            out += struct.pack('<HB', sidx & 0xFFFF, _dv & 0xFF)
+            parts.append(f'{sidx}:dmg{_dv}(no stores)' if _dv else f'{sidx}:-')
             continue
         pcts = []
         for r in ('metal', 'fuel', 'ammo'):
@@ -45365,8 +45410,7 @@ def _handle_scene_supply_query_69(s, pl):
         #     scene. Two different ~100 values, same wrong display; 0 must therefore be pristine.
         # So: damage% = 100 - efficiency%. Undamaged scenes report 0. The unknown-scene record
         # below already sends 0 = undamaged, which is now correct by construction.
-        val = 100 - int(round(scene_efficiency(s.current_room, sidx) * 100))
-        val = max(0, min(100, val))
+        val = scene_damage_pct(s.current_room, sidx)                    # v968f12b: one source for both branches
         out += struct.pack('<HB', sidx & 0xFFFF, val & 0xFF)
         parts.append(f'{sidx}:dmg{val}(sup{supply_pct})')
     pkt = build_ingame_pkt(bytes(out))
