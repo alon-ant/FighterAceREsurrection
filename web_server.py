@@ -2935,8 +2935,10 @@ class WebInterfaceHandler(BaseHTTPRequestHandler):
                 '<p class="muted" style="margin:0 0 12px; max-width:640px;">Each group is a flagship (carrier = a floating airfield pilots can '
                 'spawn on, with its take-off queue) steaming a patrol - a closed loop of open-sea points (loop true) or there and back - at '
                 '<i>speed</i> m/s, with the escorts (battle, cruiser, cargo, uboat; a type picks the team\'s own nation) holding station in a '
-                'ring, column or line at <i>spacing</i> metres. Groups are raised when pilots are in the arena and re-raised <i>respawn_min</i> '
-                'after the whole group is gone. Coordinates are world metres (x east, y north) - check them with the console: '
+                'ring, column or line at <i>spacing</i> metres. Groups are raised when pilots are in the arena. A group is lost when its '
+                'flagship is destroyed; a new one is raised after the repair time of an airfield hangar (36 min with the present repair '
+                'settings) and its team gets an AI line; an arena reset brings every group back at once. Console <code>navy respawn</code> '
+                'changes the wait (<i>respawn_min</i> counts only with <code>navy respawn script</code>). Coordinates are world metres (x east, y north) - check them with the console: '
                 '<code>ship ports &lt;room&gt;</code>, <code>navy script &lt;room&gt;</code>, <code>navy spawn &lt;room&gt; &lt;name&gt;</code>.</p>'
                 # v968f11x (Alon 12-06 16:28: 'add a comment for that in the web server')
                 '<p class="muted" style="margin:0 0 12px; max-width:640px;"><b>On by default.</b> Every map with a sea has a fleet script '

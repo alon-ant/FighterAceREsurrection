@@ -19226,3 +19226,104 @@ v968f12b  RADAR STATIONS SHOW THEIR DAMAGE; THE TROOPS' MAP BOX   (2026-12-07 18
   VERIFY: 1) hit a Radar Station: its % on the map climbs with every building (64 % when it triggers) and goes back with the repairs.
      2) drop two sticks in one run on two fields: each has its box on the map with its count; `tc stickbox` lists "group id 1",
      "group id 2". If a box is drawn in the wrong place: `tc stickbox off` is the old behaviour.
+
+
+v968f12c  SHIPS RUBBER-BANDING: THE CONTROL WORDS ARE FOR THE CLIENT'S SHIP   (2026-12-07 23:14 local, Alon: "check my local server and
+     game logs: tested ship battles, the ships seam to be rubber banding")
+  THE TEST: logs/run_20261207_230334.log (v968f12b), room 63, `sea battle` staged 23:07:23 at 64,BI - a cargo ship, a cruiser and a
+     U-boat a side; both cruisers took up the hunt of the other side's boat at 9 m/s, the boats ran at 3.9 m/s. Six short flights.
+  WHAT THE CLIENT RECEIVED: his network trace FA\vcncnet20261207210356266.log (114 MB) prints every frame as hex. The 2307 ship
+     updates decoded (_scratch\ships1207\decode_ships.py -> ships_rx.csv; analyse.py, stamps.py, inflight.py; ship_tracks_1207.png):
+     - tracks smooth, no step backwards, no frame with speed 0 between two moving ones, flags 0 throughout;
+     - every update lies within 0.2 m (5-95 %; worst 0.7 m) of where the previous update's speed and yaw words lead;
+     - while he flew, the stamps sat within 2 ticks of his clock (1208 at 0, 554 at -1, 108 at +1);
+     - updates came every 0.5 s (near, 2 Hz) and every 1 - 2 s when he was not in a plane / beyond 8 km (enemy ship 0.5 Hz).
+     So the stream is right. The fault is in what the client does BETWEEN two updates.
+  CAUSE (FA.exe Ship::Move FUN_00649a00 and the ship constructor FUN_0064cbf0, read in Ghidra today; AIUNITS\*.spi read from
+     _scratch\shipdef): the client does not coast on the speed word. Each frame it steers the ship's speed towards
+     throttle x vmax, vmax = spi[+0x24] x class[+0x40], at spi[+0x34] m/s2 (and the yaw rate towards cap x rudder). The speed and
+     yaw words of an update only set where that starts. v968f5 computed throttle = wanted speed / OUR vmax from family GUESSES
+     ("until a dump is in" - the phys dump never came; tank_tables.json has no 'phys' for ships), on the note "a wrong vmax guess
+     only costs acc x tick of drift". The game's numbers: class[+0x40] = 2.0 on all 21 ship classes (base_hex of the dump), and
+        cruiser 13.889 x 2 = 27.8 m/s, 2.78 m/s2 (guess 16.5, 0.20)      battle 27.8, 2.78 (13.9, 0.15)
+        carrier 11.111 x 2 = 22.2, 0.56 (16.0, 0.15)      cargo and uboat 8.333 x 2 = 16.7, 2.22 (5.7, 0.10 / 8.3, 0.30)
+     A cruiser at 9 m/s went out with throttle 0.545: on the client she made for 15.2 m/s at 2.78 m/s2 - 0.35 m ahead after 0.5 s,
+     1.4 m after 1 s, 5.6 m after 2 s - and the next update set her back. In a turn the rudder word asked 3.5 x the turn as well
+     (1 deg off after 2 s). A cargo ship or a boat: 1.1 m in a second. Every ship under way, with every update, since v968f5;
+     the hunting cruisers and the 1 - 2 s rates made it plain.
+  FIX (wire only; the server's ships sail exactly as before): ship_wire_controls() - the throttle and rudder words are the values
+     with which the CLIENT's ship holds the speed and yaw rate of the same update: throttle = speed / (spi vmax x scale),
+     rudder = yaw rate / min(|speed| x spi yaw-per-m/s + 0.0698, spi yaw_max). SHIP_CLIENT_SPI (five families, from the .spi files),
+     SHIP_CLIENT_SCALE per class from tank_tables.json base_hex @0x40 (ship_client_scale_load at start; 2.0 without it).
+     `ship wirehold on|off` (default on) is the A/B switch and lists the ships under way with the words sent.
+  NOT COVERED: Ship::Move subtracts the bow's pitch from the throttle - a boat going under or coming up (8 / 5 deg, 30 - 45 s) has
+     her target speed shifted by about 2 m/s; not corrected (the sign of our pitch against the model's axis is not established).
+  ALSO SEEN, NOT CHANGED: while he was NOT in a plane (hangar between flights, 23:12:08 - 23:13:40 before he left) the stamp of
+     every AI frame froze 10 s after his last telemetry (_ai_stamp projects his clock for RELAY_TICK_PROJECT_MAX_S only): 124 of
+     587 updates of the cruiser carry a stamp 10 - 100 s old, and his DebugLogs\messages12.log has 121 "Move2 <ticks>, obj 271..275"
+     lines for exactly those seconds. FUN_007e4a20 read again: at 200+ ticks the client takes the received state as it is and logs
+     Move2 - no catch-up, nothing to see (and nothing is drawn in the hangar). Left alone; it is netcode.
+  FILES: server.py v968f12c (sha1 04858dfc327c, 3,255,456 B; backup _scratch\server.py.bak_v968f12b), MODERATION.md (row ship
+     wirehold), _scratch\test_12c.py, patch_12c.py, _scratch\ships1207\. NOT DEPLOYED (live: v968f12a-stable), NOT BANKED (the bank
+     is v968f12a-stable; v968f12b is unbanked too).
+  TESTS: test_12c.py 23 PASS - Ship::Move rebuilt from the decompile and run for 0.5 / 1 / 2 s after an update: the old words
+     0.35 / 1.39 / 5.56 m ahead, the new 0.000; the turn; all five families; clamps; the switch; the scale from the dump (the real
+     tank_tables.json: 21 classes, all 2.0); the drive step (server ship unchanged, 24-byte update unchanged in form).
+     Regression: all pass. NOT RUN: the server; the client.
+  VERIFY: `sea battle 63 ...` as before, fly beside a hunting cruiser. `ship wirehold off` brings the surging back within a second,
+     `ship wirehold on` stops it - the difference should show on the same ship. `ship wirehold` alone prints, per ship under way,
+     the throttle sent against her own (cruiser at 9 m/s: 0.324 against 0.545).
+
+
+v968f12d  A LOST TASK GROUP COMES BACK: THE CLOCK, THE WAIT, THE RESET, THE LINE TO THE TEAM   (2026-12-08 07:00 local, Alon relays
+     Taurus, client log messages04; live run_20261207_210213.log = v968f12b, 'Solomon Islands Testing' = room 251 (before it 245, 249))
+  TAURUS: "Ships in Solomon Islands, once sunk do not seem to respawn quickly. I've ##resetgame, reset the arena from the admin panel,
+     and did not see any ships pop up quickly again ... finally respawned after about 15-20 min or so ... The JP ships have been sunk
+     for a while now, maybe 30 min or more, still not spawned again."
+  ALON: "naval forces defined in the json file or webserver script need to respawn after they are destroyed. not immediately, but
+     after a reasonable time give it a repair time of an airfield hanger I think. once they respawn the team should get an AI
+     message saying XX naval force has respawned with Y ships and Z carriers at AA,11"
+  WHAT THE LIVE LOG SHOWS (room 251, UTC):
+     21:42:06  US and JP Task Group raised (arena created)
+     21:48:37 - 21:50:32  the JP cruiser, carrier and battleship destroyed by Taurus@HQ; wrecks removed 21:53 - 21:55:03
+     21:55:14  "task group JP Task Group is gone - respawn in 30 min"
+     21:55:23  ##ResetGame -> the three US ships deleted "(arena reset)";  21:56:13 "task group US Task Group is gone - respawn in 30 min"
+     22:05:15, 22:11:03  two resets from the web panel: nothing raised
+     22:25:17 JP back, 22:26:17 US back (30 min after the two "is gone" lines)
+     22:29:39 - 22:31:03 the JP group destroyed again; last wreck removed 22:35:34;  22:46:36 "is gone"  ->  23:21:26 back:
+              50 minutes after the carrier was destroyed, 35 after "is gone".
+  SO: the groups DID respawn - after the script's respawn_min, 30 min - but (1) the clock started when a pass noticed, and a pass
+     ran only with the supply round of an economy arena or at an entry; (2) a group counted as there while a wreck floated or
+     escorts without a flagship sailed home; (3) an arena reset deleted the ships and left the books, so a NEW ROUND began with
+     both fleets missing for 30 min, and further resets changed nothing; (4) the only word to the team was "<group> has put to sea."
+  THE RULE ASKED FOR, IN NUMBERS: hangar repair times of the present repair model, measured in the live logs: Small Hangar 36 min
+     (16 of 16), Large Hangar 60 min (70 of 70; 26 - 58 min when a metal train / convoy rebuilt it). Both are LONGER than the 30 min
+     there was. Built on the Small Hangar: 36 min.
+  CHANGES
+   - a group is LOST when its FLAGSHIP is destroyed. fleets_mark_lost(): the record steps aside under a key of its own (escorts
+     sail home by v968f11p, the wreck sinks) and is dropped with its last ship; _FLEET_GONE_AT[key] = the time she was destroyed.
+     Log: "task group X (gid, camp) is LOST - flagship 0x.. destroyed, N escort(s) still afloat (they sail home); a new group in M min".
+   - fleets_tick() in the ship thread, every 10 s, every arena: books losses, raises what is due where a pilot is inside (thread
+     'fleets-watch'; a raise that fails is tried again after 60 s). Nobody inside = at the next entry, as before.
+   - the wait: FLEET_RESPAWN_MODE 'hangar' (default) = obj_repair_seconds of a Small Hangar (value 180) - 36 min now, follows the
+     repair settings; 'script' = the group's respawn_min; a number = minutes. Console `navy respawn [hangar|script|<minutes>]`
+     (alone: who is waiting, how long); `navy list` shows lost and waiting groups; `navy script` shows the wait in force.
+   - arena reset: fleets_forget_room() right after the ships are deleted - no record, no wait; every scripted group is raised at
+     the first entry of the new round ("has put to sea").
+   - fleet_spawn(.., respawn_after=): "AI: <group> has respawned with Y ships and Z carriers at <grid>." to the group's team only
+     (Y = the ships that are not carriers, Z = the carriers; e.g. "AI: JP Task Group has respawned with 2 ships and 1 carrier at
+     77,BX."). One line, 69 characters for the longest name in the scripts.
+   - web_server.py: the paragraph under "Naval task groups" says the same (text only).
+  NOT CHANGED: lost escorts are not replaced while the flagship lives; groups are raised only while a pilot is in the arena;
+     the scripts (respawn_min 30 stays in them, read only with `navy respawn script`).
+  FILES: server.py v968f12d (sha1 0878cfb72575, 3,266,959 B; backup _scratch\server.py.bak_v968f12c), web_server.py (sha1
+     44a578411b01; backup _scratch\web_server.py.bak_pre12d), MODERATION.md (row navy respawn), _scratch\test_12d.py, patch_12d.py,
+     test_11v.py (its respawn check follows the new rule). NOT DEPLOYED (live: v968f12b), NOT BANKED (bank: v968f12a-stable).
+  TESTS: test_12d.py 38 PASS on a simulated clock (36 min = the model's Small Hangar and follows the multiplier; loss booked within
+     10 s with the time of the destruction; nothing said at a loss; not back at 20 min nor 20 s before; back at 36 min with the
+     line to camp 4 only; nobody inside -> at the next entry; escorts sunk, carrier afloat -> no loss; reset -> both groups at
+     the first entry; another room untouched; the three modes; a failing raise once a minute; wiring). Regression: all pass.
+     NOT RUN: the server.
+  VERIFY: sink a carrier: FLEET "is LOST ... a new group in 36 min" within 10 s; `navy respawn` shows the minutes left; `navy
+     respawn 2` to try it quickly: two minutes after the kill the group is back and the team reads the respawn line; `navy respawn
+     hangar` afterwards. ##ResetGame, re-enter: both groups there at once.

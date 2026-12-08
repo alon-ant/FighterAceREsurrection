@@ -359,7 +359,7 @@ for _stream in (sys.stdout, sys.stderr):
 # what a session log is read against when reconstructing which code served a run - so it must never
 # drift from the docstring again. v286 shipped with the banner still hardcoded to 'v285', which made
 # a live log claim the wrong build and sent a diagnosis down the wrong path. Bump VERSION only.
-VERSION = 'v968f12b'
+VERSION = 'v968f12d'
 
 HOST = "0.0.0.0"; PORT = 38999
 FA_EPOCH = 0x7C558180; STATUS_INDEX = 0x1FF
@@ -21150,6 +21150,91 @@ SHIP_PHYS_DEFAULT   = {   # vmax m/s, acc m/s^2, yaw_max rad/s, yaw_acc rad/s^2,
     'uboat':   dict(vmax=8.3,  acc=0.30, yaw_max=0.070, yaw_acc=0.010, yaw_per_mps=0.010),
 }
 SHIP_PHYS_BY_CLASS  = {}                  # class id -> dict (dump 'phys' or `ship phys` override)
+# --- v968f12c [SHIPS RUBBER-BANDING: THE CONTROL WORDS ARE FOR THE CLIENT'S SHIP, NOT OURS] ---------------------
+# Alon 12-07 23:14 (local v968f12b, room 63, `sea battle`): 'tested ship battles, the ships seem to be rubber banding'.
+# WHAT WAS MEASURED. His network trace (vcncnet...log) holds every frame his client received; the 2307 ship updates
+# decoded: the tracks are smooth, the stamps sit within 2 ticks of his clock while he flies, and the position of
+# every update lies within 0.2 m (worst 0.7 m) of where the previous update's speed and yaw words lead. The stream
+# is right. What is wrong is what the client does BETWEEN two updates.
+# WHY. Ship::Move (FA.exe FUN_00649a00) does not coast on the speed word. Every frame it steers the speed towards
+#     target = throttle x vmax        vmax = spi[+0x24] x class[+0x40]
+# at spi[+0x34] m/s2, and the yaw rate towards cap x rudder (cap = min(|speed| x spi[+0x38] + 0.0698, spi[+0x2c])) at
+# spi[+0x30]. The update's speed / yaw words only set the START of that. v968f5 took the per-class numbers from
+# family GUESSES ('until a dump is in' - the phys dump never came) and computed throttle = wanted speed / OUR vmax,
+# on the note 'a wrong vmax guess only costs acc x tick of drift'. The game's own numbers (AIUNITS\*.spi, read
+# 12-07; class[+0x40] = 2.0 on all 21 classes in tank_tables.json):
+#     family    vmax x 2      acc      yaw_max   yaw/mps      our guess: vmax   acc
+#     cruiser   27.8 m/s      2.78     0.1745    0.04                    16.5    0.20
+#     battle    27.8          2.78     0.0873    0.04                    13.9    0.15
+#     carrier   22.2          0.56     0.0524    0.015                   16.0    0.15
+#     cargo     16.7          2.22     0.1396    0.10                     5.7    0.10
+#     uboat     16.7          2.22     0.1396    0.10                     8.3    0.30
+# A cruiser hunting at 9 m/s went out with throttle 9 / 16.5 = 0.545: his client's cruiser makes for 0.545 x 27.8 =
+# 15.2 m/s at 2.78 m/s2. Half a second later (the near rate) she does 10.4 m/s and is 0.35 m ahead, after 1 s 1.4 m,
+# after 2 s (an enemy ship beyond 8 km is sent every 2 s) 5.5 m - and the next update puts her back. Every ship
+# under way surged and was pulled back, with every update: rubber-banding. The acceleration is ten times the guess
+# and the interval is 0.5 - 2 s, not the 0.25 s of the note.
+# FIX (the wire only - the server's own ships sail exactly as before): the two control words are computed for the
+# CLIENT's ship so that it HOLDS what the speed and yaw words say until the next update:
+#     throttle = speed / (spi vmax x scale)          -> target speed = the speed she has
+#     rudder   = yaw rate / the client's own cap     -> target yaw rate = the yaw rate she has
+# The server's speed changes by at most 0.3 m/s2, so over one interval the client's ship is centimetres off.
+# NOT COVERED: Ship::Move subtracts the bow's pitch from the throttle (a boat going under with 8 deg on has her
+# target speed shifted by about 2 m/s for those 30 s); a sinking ship has no throttle and is unaffected.
+# `ship wirehold on|off` (default on) is the A/B switch - it takes effect with the next update of every ship.
+SHIP_WIRE_HOLD      = True
+SHIP_CLIENT_SPI     = {   # AIUNITS\<family>.spi @0x24..0x38 (the record at class+0x54)
+    'battle':  dict(vmax=13.889, reverse=5.5556, yaw_max=0.087266, yaw_acc=0.0087266, acc=2.7778,  yaw_per_mps=0.04),
+    'cruiser': dict(vmax=13.889, reverse=5.5556, yaw_max=0.174533, yaw_acc=0.0087266, acc=2.7778,  yaw_per_mps=0.04),
+    'carrier': dict(vmax=11.111, reverse=9.7222, yaw_max=0.052360, yaw_acc=0.0034907, acc=0.55556, yaw_per_mps=0.015),
+    'cargo':   dict(vmax=8.3333, reverse=6.9444, yaw_max=0.139626, yaw_acc=0.0087266, acc=2.2222,  yaw_per_mps=0.1),
+    'uboat':   dict(vmax=8.3333, reverse=6.9444, yaw_max=0.139626, yaw_acc=0.0087266, acc=2.2222,  yaw_per_mps=0.1),
+}
+SHIP_CLIENT_SCALE_DEFAULT = 2.0           # class[+0x40]
+SHIP_CLIENT_SCALE   = {}                  # class id -> class[+0x40] read from the dump (ship_client_scale_load)
+SHIP_YAW_CAP_BASE   = 0.0698              # _DAT_00a32c68
+
+def ship_client_scale_load():
+    """class[+0x40] (the speed factor of Ship::Move) per class from tank_tables.json 'ship_classes'[].base_hex."""
+    try:
+        d = json.load(open(mapdata_path('tank_tables.json')))
+        for c in d.get('ship_classes') or []:
+            try:
+                b = bytes.fromhex(c.get('base_hex') or '')
+                if c.get('class_id') is None or len(b) < 0x44:
+                    continue
+                sc = struct.unpack_from('<f', b, 0x40)[0]
+                if 0.1 < sc < 10.0:
+                    SHIP_CLIENT_SCALE[int(c['class_id'])] = float(sc)
+            except Exception:
+                continue
+        if SHIP_CLIENT_SCALE:
+            _vals = sorted(set(round(v, 3) for v in SHIP_CLIENT_SCALE.values()))
+            log('SHIP', f'client ship speed factor (class+0x40) for {len(SHIP_CLIENT_SCALE)} class(es) from the dump: {_vals} - '
+                        f'control words are sent for the client\'s ship (wirehold {"ON" if SHIP_WIRE_HOLD else "off"})')
+    except Exception as _e:
+        log('SHIP', f'client ship speed factor not read ({_e}) - {SHIP_CLIENT_SCALE_DEFAULT} assumed')
+
+def ship_client_vmax(class_id):
+    c = SHIP_CLIENT_SPI.get(ship_family(class_id))
+    if not c:
+        return None
+    return float(c['vmax']) * float(SHIP_CLIENT_SCALE.get(int(class_id), SHIP_CLIENT_SCALE_DEFAULT))
+
+def ship_wire_controls(class_id, v, w, rud, thr):
+    """(rudder, throttle), each -1..1 / 0..1, as the update carries them: the values with which the CLIENT's
+    Ship::Move holds speed v and yaw rate w. The server's own (rud, thr) come back when the switch is off
+    or the family is unknown."""
+    if not SHIP_WIRE_HOLD:
+        return rud, thr
+    c = SHIP_CLIENT_SPI.get(ship_family(class_id))
+    vm = ship_client_vmax(class_id)
+    if not c or not vm or vm <= 0.0:
+        return rud, thr
+    t = max(0.0, min(1.0, float(v) / vm))
+    cap = min(abs(float(v)) * float(c['yaw_per_mps']) + SHIP_YAW_CAP_BASE, float(c['yaw_max']))
+    r = max(-1.0, min(1.0, float(w) / cap)) if cap > 1e-6 else 0.0
+    return r, t
 SEALANES            = {}                  # terrain -> sealanes_trnNN.json contents (ports + lanes)
 
 def ship_family(class_id):
@@ -21393,7 +21478,8 @@ def _ship_drive_step(onum, sh, dt, now):
     v = max(0.0, v)
     x += math.sin(h) * v * dt; y += math.cos(h) * v * dt
     sh['pos'] = (x, y, z); sh['hdg'] = h; sh['_v'] = v; sh['_w'] = w; sh['_thr'] = thr; sh['_rud'] = rud
-    sh['aux'] = (int(round(rud * 32767)), int(round(thr * 32767)), int(round(v / SHIP_SPEED_UNIT)), int(round(w / SHIP_YAW_UNIT)))
+    _rw, _tw = ship_wire_controls(sh['class'], v, w, rud, thr)          # v968f12c: for the client's ship, not ours
+    sh['aux'] = (int(round(_rw * 32767)), int(round(_tw * 32767)), int(round(v / SHIP_SPEED_UNIT)), int(round(w / SHIP_YAW_UNIT)))
     return True
 
 # v968f11p [ESCORTS OF A SUNK FLAGSHIP GO HOME] (Alon 12-06 07:13 on 'escorts stay stopped for good after their flagship sinks':
@@ -21474,6 +21560,10 @@ def ship_tick_step(dt, now):
             ships65_tick(now)                              # v968f11b
         except Exception:
             logx('SHIPS65', 'periodic list failed')
+        try:
+            fleets_tick(now)                               # v968f12d: lost task groups, the ones that are due
+        except Exception:
+            logx('FLEET', 'fleet watch failed')
         try:
             uboat_tick(now)                                # v968f11e
         except Exception:
@@ -21723,8 +21813,9 @@ def fleet_front_station(rid, camp):
         logx('FLEET', 'front station failed')
         return None
 
-def fleet_spawn(rid, g, reason=''):
-    """Raise one scripted task group. Returns the gid or None."""
+def fleet_spawn(rid, g, reason='', respawn_after=None):
+    """Raise one scripted task group. Returns the gid or None. respawn_after = seconds since the group of this name
+    was lost (v968f12d): the team is told that it has respawned, with what and where."""
     camp = int(g.get('camp', 0))
     _c10k = rotation_camp_for(rid, camp)        # v968f10k: the group belongs to whoever sits in those waters this round
     if _c10k != camp:
@@ -21800,14 +21891,29 @@ def fleet_spawn(rid, g, reason=''):
             SHIPS[flag]['drive']['loop'] = list(pts)
     FLEETS[gid] = {'room': rid, 'camp': camp, 'name': str(g.get('name') or f'TG-{gid}'), 'flag': flag, 'escorts': escorts,
                    'spawned': time.time(), 'script': g, 'key': (rid, str(g.get('name') or gid)),
+                   'key0': (rid, str(g.get('name') or gid)), 'lost_at': None,                        # v968f12d
                    'station': (_st11u[0], _st11u[1]) if _st11u is not None else None,
                    'auto': str(reason).startswith('(script')}        # v968f11x: raised by the server itself (not by `navy spawn`)
     log('FLEET', f'room {rid}: task group {FLEETS[gid]["name"]} (gid {gid}, camp {camp}) raised: flagship 0x{flag:04x} + {len(escorts)} escort(s), '
                  f'{len(pts)} patrol point(s) {reason}')
+    _key12d = (rid, str(g.get('name') or ''))
+    for _d12d in (_FLEET_GONE_AT, _FLEET_GONE_SCRIPT, _FLEET_TRY_AT):       # v968f12d: she is back - the wait is over
+        _d12d.pop(_key12d, None)
     try:
-        tc_say(rid, f'AI: {FLEETS[gid]["name"]} has put to sea.', camp=camp)
+        if respawn_after is not None:
+            _all12d = [flag] + list(escorts)
+            _car12d = sum(1 for _o in _all12d if str(SHIPS[_o].get('name') or '').lower().startswith('carrier'))
+            _oth12d = len(_all12d) - _car12d
+            _parts12d = ([f'{_oth12d} ship{"" if _oth12d == 1 else "s"}'] if _oth12d else []) \
+                      + ([f'{_car12d} carrier{"" if _car12d == 1 else "s"}'] if _car12d else [])
+            _grid12d = tc_grid(SHIPS[flag]['pos'][0], SHIPS[flag]['pos'][1])
+            _line12d = f'AI: {FLEETS[gid]["name"]} has respawned with {" and ".join(_parts12d)} at {_grid12d}.'
+            tc_say(rid, _line12d, camp=camp)
+            log('FLEET', f'room {rid}: {_line12d[4:]} - {respawn_after / 60.0:.0f} min after the group was lost; said to camp {camp}')
+        else:
+            tc_say(rid, f'AI: {FLEETS[gid]["name"]} has put to sea.', camp=camp)
     except Exception:
-        pass
+        logx('FLEET', 'the line to the team failed')
     return gid
 
 def fleet_delete(gid, reason=''):
@@ -21821,6 +21927,137 @@ def fleet_delete(gid, reason=''):
     return n
 
 _FLEET_GONE_AT = {}
+
+# --- v968f12d [A LOST TASK GROUP COMES BACK] -------------------------------------------------------------------
+# Taurus 12-07 (live v968f12b, 'Solomon Islands Testing', room 251): 'Ships ... once sunk do not seem to respawn quickly.
+# I've ##resetgame, reset the arena from the admin panel, and did not see any ships pop up ... finally respawned after
+# about 15-20 min or so ... The JP ships have been sunk for a while now, maybe 30 min or more, still not spawned again.'
+# Alon 12-08: 'naval forces defined in the json file or webserver script need to respawn after they are destroyed. not
+# immediately, but after a reasonable time give it a repair time of an airfield hanger I think. once they respawn the
+# team should get an AI message saying XX naval force has respawned with Y ships and Z carriers at AA,11'.
+# WHAT THE LOG SHOWS (run_20261207_210213): the groups did come back - after the script's respawn_min (30) - but
+#   1. the clock started when a PASS noticed, not when the ships went down, and a pass ran only with the supply round of
+#      an economy arena or at an entry: JP sunk 22:29-22:31, last wreck gone 22:35:34, 'is gone' written 22:46:36, back
+#      23:21:26 - 50 minutes after the carrier was destroyed;
+#   2. a group counted as there while a wreck of it still floated, and while escorts without a flagship sailed home;
+#   3. an ARENA RESET deleted the ships and left the books: '##ResetGame' 21:55:23 took the three US ships, 21:56:13
+#      'US Task Group is gone - respawn in 30 min' - a new round began with both fleets missing for half an hour, and
+#      two more resets from the web changed nothing;
+#   4. the only word to the team was '<group> has put to sea.'
+# NOW
+#   - a group is LOST the moment its flagship is destroyed (escorts sail home by v968f11p); the record steps aside and
+#     the clock runs from that moment. Watched every FLEET_WATCH_S by the ship thread, in every arena.
+#   - the wait is FLEET_RESPAWN_MODE: 'hangar' (default, Alon's rule) = the repair time of an airfield hangar by the
+#     repair model (Small Hangar, value 180: 36 min with today's OBJ_REPAIR_* numbers - it follows them; the Large
+#     Hangar is 60); 'script' = each group's own respawn_min (30 in every generated script); a number = minutes.
+#     Console: navy respawn [hangar|script|<minutes>].
+#   - still raised only while a pilot is in the arena (or at the next entry), as every group is.
+#   - an arena reset clears the books: every scripted group is due at once, raised at the first entry of the new round.
+#   - the team hears 'AI: <group> has respawned with Y ships and Z carriers at <grid>.' (Y = the other ships, Z = the
+#     carriers; a first raising still says 'has put to sea.')
+FLEET_RESPAWN_MODE         = 'hangar'     # 'hangar' | 'script' | minutes (float). `navy respawn ...`
+FLEET_RESPAWN_HANGAR_VALUE = 180          # the got value of a Small Hangar - what the repair model is asked for
+FLEET_WATCH_S              = 10.0
+_FLEET_GONE_SCRIPT = {}                   # key -> the group's script entry at the loss (for 'script' mode and the log)
+_FLEET_TRY_AT      = {}                   # key -> not before (a raise that failed is not retried every 10 s)
+_FLEET_WATCH_NEXT  = [0.0]
+_FLEET_MARK_LOCK   = threading.Lock()
+
+def fleet_respawn_seconds(g=None):
+    """How long a lost task group stays away."""
+    m = FLEET_RESPAWN_MODE
+    try:
+        if isinstance(m, str) and m.lower() == 'script':
+            return max(0.0, float((g or {}).get('respawn_min', 30.0)) * 60.0)
+        if isinstance(m, str) and m.lower() == 'hangar':
+            return float(obj_repair_seconds({'value': int(FLEET_RESPAWN_HANGAR_VALUE), 'destroy_mode': 0}))
+        return max(0.0, float(m) * 60.0)
+    except Exception:
+        return 1800.0
+
+def fleet_respawn_text():
+    m = FLEET_RESPAWN_MODE
+    if isinstance(m, str) and m.lower() == 'script':
+        return "each group's own respawn_min from its script (30 where it says nothing)"
+    if isinstance(m, str) and m.lower() == 'hangar':
+        return f'the repair time of an airfield hangar, {fleet_respawn_seconds() / 60.0:.0f} min now (Small Hangar by the repair model)'
+    return f'{float(m):g} min for every group'
+
+def _ship_afloat(on):
+    sh = SHIPS.get(on)
+    return sh is not None and not sh.get('damaged') and not sh.get('dead')
+
+def fleets_mark_lost(now=None):
+    """Book every task group whose flagship is destroyed or gone: the respawn clock starts when she was destroyed.
+    The old record keeps its ships (escorts on their way home, wrecks) under a key of its own and is dropped with the
+    last of them. Returns the keys newly lost."""
+    now = time.time() if now is None else now
+    out = []
+    with _FLEET_MARK_LOCK:
+        for gid, f in list(FLEETS.items()):
+            ships = [f['flag']] + list(f['escorts'])
+            if f.get('lost_at') is not None:
+                if not any(on in SHIPS for on in ships):
+                    FLEETS.pop(gid, None)
+                continue
+            if _ship_afloat(f['flag']):
+                continue
+            fl = SHIPS.get(f['flag'])
+            t = now
+            try:
+                _d = float(fl.get('damaged') or 0.0) if fl is not None else 0.0
+                if 0.0 < now - _d < 86400.0:             # 'damaged' is the wall time of her destruction
+                    t = _d
+            except Exception:
+                t = now
+            key = f.get('key0') or f['key']
+            f['key0'] = key; f['lost_at'] = t; f['key'] = tuple(key) + ('lost', gid)
+            _FLEET_GONE_AT[key] = t; _FLEET_GONE_SCRIPT[key] = f.get('script') or {}; _FLEET_TRY_AT.pop(key, None)
+            left = [on for on in f['escorts'] if _ship_afloat(on)]
+            wait = fleet_respawn_seconds(f.get('script'))
+            log('FLEET', f'room {f["room"]}: task group {f["name"]} (gid {gid}, camp {f["camp"]}) is LOST - flagship 0x{f["flag"]:04x} '
+                         + ('destroyed' if fl is not None else 'gone')
+                         + (f', {len(left)} escort(s) still afloat (they sail home)' if left else ', no ship of it afloat')
+                         + f'; a new group in {max(0.0, wait - (now - t)) / 60.0:.0f} min ({fleet_respawn_text()}) [v968f12d]')
+            out.append(key)
+    return out
+
+def fleets_forget_room(rid, why=''):
+    """A new round (arena reset): no group of this room is at sea, none is waiting - all are due."""
+    n = 0
+    with _FLEET_MARK_LOCK:
+        for gid in [g for g, f in list(FLEETS.items()) if f.get('room') == rid]:
+            FLEETS.pop(gid, None); n += 1
+        for d in (_FLEET_GONE_AT, _FLEET_GONE_SCRIPT, _FLEET_TRY_AT):
+            for key in [k for k in list(d) if k and k[0] == rid]:
+                d.pop(key, None); n += 1
+    if n:
+        log('FLEET', f'room {rid}: task group books cleared {why} - every scripted group is due again, raised when a pilot comes in')
+    return n
+
+def fleets_tick(now):
+    """Ship thread, every FLEET_WATCH_S: book the losses; raise the groups whose wait is over where a pilot is inside."""
+    if now < _FLEET_WATCH_NEXT[0]:
+        return 0
+    _FLEET_WATCH_NEXT[0] = now + float(FLEET_WATCH_S)
+    if not FLEET_AUTO:
+        return 0
+    fleets_mark_lost(now)
+    due = set()
+    for key, t in list(_FLEET_GONE_AT.items()):
+        if now - t >= fleet_respawn_seconds(_FLEET_GONE_SCRIPT.get(key)) and now >= _FLEET_TRY_AT.get(key, 0.0):
+            due.add(key[0])
+    n = 0
+    for rid in due:
+        try:
+            if not any(getattr(p, 'entered_game', False) for p in get_sessions_in_room(rid)):
+                continue                                   # nobody there: at the next entry
+        except Exception:
+            continue
+        for key in [k for k in _FLEET_GONE_AT if k[0] == rid]:
+            _FLEET_TRY_AT[key] = now + 60.0
+        threading.Thread(target=ensure_fleets, args=(rid,), name='fleets-watch', daemon=True).start(); n += 1
+    return n
 
 # v968f11v [TASK GROUPS WITHOUT A COMMAND] (Alon 12-06 15:09: 'I still need to manually spawn using navy spawn command, have
 # that enabled by default on all maps with fleets'). v968f11u switched the groups on, but they were raised by the SUPPLY pass
@@ -21852,7 +22089,8 @@ def fleets_on_settings_changed(rid):
         n = 0
         for gid, f in gone:
             n += fleet_delete(gid, reason='(the arena\'s fleet script no longer has this group)')
-            _FLEET_GONE_AT.pop(f['key'], None)
+            for _d12d in (_FLEET_GONE_AT, _FLEET_GONE_SCRIPT, _FLEET_TRY_AT):
+                _d12d.pop(f.get('key0') or f['key'], None)
         if gone:
             log('FLEET', f'room {rid}: settings saved - {len(gone)} task group(s) taken off the sea ({", ".join(f["name"] for _g, f in gone)}; {n} ship(s)): '
                          + ('the arena has NO task groups now' if not want else 'not in the arena\'s script any more') + f' ({src})')
@@ -21881,10 +22119,17 @@ def fleets_on_entry(rid):
         return False
     try:
         script, _src = fleet_script_for_room(rid)
-        alive = {f['key'] for f in FLEETS.values() if f['room'] == rid and any(o in SHIPS for o in [f['flag']] + f['escorts'])}
+        _now12d = time.time()
+        fleets_mark_lost(_now12d)                                           # v968f12d
+        alive = {f['key'] for f in FLEETS.values() if f['room'] == rid}     # a lost group's record has stepped aside
         act = _fleet_room_camps(rid)
-        if not any((rid, str(g.get('name') or '')) not in alive
-                   and (not act or int(rotation_camp_for(rid, int(g.get('camp', 0)))) in act) for g in fleet_groups_on(script)):
+        def _due12d(g):
+            key = (rid, str(g.get('name') or ''))
+            if key in alive or (act and int(rotation_camp_for(rid, int(g.get('camp', 0)))) not in act):
+                return False
+            gone = _FLEET_GONE_AT.get(key)
+            return gone is None or _now12d - gone >= fleet_respawn_seconds(g)
+        if not any(_due12d(g) for g in fleet_groups_on(script)):
             return False
     except Exception:
         return False
@@ -21892,7 +22137,7 @@ def fleets_on_entry(rid):
     return True
 
 def ensure_fleets(rid, entering=False):
-    """Raise every enabled scripted group not alive; re-raise respawn_min after a group is wholly gone. Called by the
+    """Raise every enabled scripted group not at sea; a lost one again after fleet_respawn_seconds (v968f12d). Called by the
     supply pass and (entering=True) at an arena entry."""
     if not FLEET_AUTO or not SHIP_CLASSES or not tank_consts_ok():
         return
@@ -21913,6 +22158,7 @@ def _ensure_fleets_locked(rid):
     except Exception:
         return
     now = time.time()
+    fleets_mark_lost(now)                                  # v968f12d: the losses are booked first, with their own time
     _act11u = _fleet_room_camps(rid)                       # v968f11v: by name, else the camps that hold scenes in this room
     for g in fleet_groups_on(script):                      # v968f11x: none when the script is switched off as a whole
         # v968f11u: the scripts are ON by default now and carry one group per team of the MAP - a team that is not in this
@@ -21923,24 +22169,17 @@ def _ensure_fleets_locked(rid):
         except Exception:
             pass
         key = (rid, str(g.get('name') or ''))
-        alive = [f for f in FLEETS.values() if f['key'] == key]
-        if alive:
-            f = alive[0]
-            if any(on in SHIPS for on in [f['flag']] + f['escorts']):
-                continue
-            FLEETS.pop(next(k for k, v in FLEETS.items() if v is f), None)
-            _FLEET_GONE_AT[key] = now
-            log('FLEET', f'room {rid}: task group {f["name"]} is gone - respawn in {g.get("respawn_min", 30)} min')
-            continue
+        if any(f['key'] == key for f in FLEETS.values()):
+            continue                                       # at sea (v968f12d: a lost group's record carries another key)
         gone = _FLEET_GONE_AT.get(key)
-        if gone is not None and now - gone < float(g.get('respawn_min', 30.0)) * 60.0:
+        if gone is not None and now - gone < fleet_respawn_seconds(g):
             continue
-        fleet_spawn(rid, g, reason=f'(script: {src})')
+        fleet_spawn(rid, g, reason=f'(script: {src})', respawn_after=(now - gone) if gone is not None else None)
 
 def navy_console(args, by='console'):
     """navy list | script <room> | spawn <room> <group|all> | del <gid|all> | reload"""
     if not args:
-        return ['usage: navy list | script <room> | spawn <room> <group name|all> | del <gid|all> | reload | auto [on|off] | front [on|off|min <km>] | front <room> <camp>']
+        return ['usage: navy list | script <room> | spawn <room> <group name|all> | del <gid|all> | reload | auto [on|off] | front [on|off|min <km>] | front <room> <camp> | respawn [hangar|script|<minutes>]']
     v = args[0].lower()
     try:
         if v == 'auto':                                     # v968f11v
@@ -21962,13 +22201,34 @@ def navy_console(args, by='console'):
             _onoff = 'ON' if FLEET_FRONT_ON else 'off (the patrol written in the script)'
             return [f'task groups whose script says "station": "front" are placed at the front when raised: {_onoff}; '
                     f'no nearer to an enemy scene than {FLEET_FRONT_MIN_M / 1000.0:g} km, {FLEET_FRONT_APART_M / 1000.0:g} km apart']
+        if v == 'respawn':
+            # v968f12d: navy respawn [hangar|script|<minutes>] - how long a lost task group stays away
+            global FLEET_RESPAWN_MODE
+            if len(args) >= 2:
+                _m = args[1].lower()
+                if _m in ('hangar', 'script'):
+                    FLEET_RESPAWN_MODE = _m
+                else:
+                    FLEET_RESPAWN_MODE = max(0.0, float(_m))
+            _now = time.time(); fleets_mark_lost(_now)
+            out = [f'a lost task group comes back after {fleet_respawn_text()}. navy respawn hangar | script | <minutes>']
+            for key, t in sorted(_FLEET_GONE_AT.items(), key=lambda kv: str(kv[0])):
+                _left = fleet_respawn_seconds(_FLEET_GONE_SCRIPT.get(key)) - (_now - t)
+                out.append(f'  room {key[0]} {key[1]}: lost {(_now - t) / 60.0:.0f} min ago - '
+                           + (f'back in {_left / 60.0:.0f} min' if _left > 0 else 'DUE (raised when a pilot is in the arena)'))
+            return out
         if v == 'list':
             out = []
             for gid, f in FLEETS.items():
                 fl = SHIPS.get(f['flag'])
                 out.append(f'gid {gid} room {f["room"]} {f["name"]} camp {f["camp"]}: flagship 0x{f["flag"]:04x}'
                            + (f' ({fl["name"]}) at ({fl["pos"][0]:.0f},{fl["pos"][1]:.0f}) {fl.get("_v", 0.0):.1f} m/s' if fl else ' (sunk/gone)')
-                           + f', escorts {["0x%04x" % o for o in f["escorts"] if o in SHIPS]}')
+                           + f', escorts {["0x%04x" % o for o in f["escorts"] if o in SHIPS]}'
+                           + (' - LOST, its ships on their way out' if f.get('lost_at') is not None else ''))
+            _now = time.time()
+            for key, t in sorted(_FLEET_GONE_AT.items(), key=lambda kv: str(kv[0])):
+                _left = fleet_respawn_seconds(_FLEET_GONE_SCRIPT.get(key)) - (_now - t)
+                out.append(f'waiting: room {key[0]} {key[1]} - ' + (f'back in {_left / 60.0:.0f} min' if _left > 0 else 'due, raised when a pilot is in the arena'))
             return out or ['no task groups at sea']
         if v == 'script' and len(args) >= 2:
             rid = int(args[1], 0); d, src = fleet_script_for_room(rid)
@@ -21978,7 +22238,7 @@ def navy_console(args, by='console'):
             for g in d.get('groups') or []:
                 out.append(f'  {g.get("name")!r} camp {g.get("camp")} {g.get("flagship")} + {g.get("escorts")} {g.get("formation", "ring")}/{g.get("spacing", 700)} m, '
                            f'spawn {g.get("spawn")} hdg {g.get("heading", 0)}, patrol {len(g.get("patrol") or [])} pt(s) {"loop" if g.get("loop", True) else "once"} '
-                           f'at {g.get("speed", 10)} m/s, respawn {g.get("respawn_min", 30)} min{"" if g.get("enabled", True) else " (DISABLED)"}'
+                           f'at {g.get("speed", 10)} m/s, back {fleet_respawn_seconds(g) / 60.0:.0f} min after a loss{"" if g.get("enabled", True) else " (DISABLED)"}'
                            + (' - station: the front' if str(g.get('station') or '').lower() == 'front' else ''))
             return out
         if v == 'spawn' and len(args) >= 3:
@@ -26327,7 +26587,7 @@ def ship_console(args, by='console'):
        | hdg <onum> <deg> | hdgoff <deg> | aux <onum> a0 a1 a2 a3 | flags <onum> <n> | pitch <onum> <deg> | roll <onum> <deg>"""
     if not args:
         return ['usage: ship classes | spawn <room> <class> <x> <y> [camp] [hdg] | list | del <onum|all> | move <onum> <x> <y> | hdg <onum> <deg> | hdgoff <deg> | aux <onum> a0..a3 | flags <onum> <n> | pitch|roll <onum> <deg>',
-                '       ship goto <onum> <x> <y> [mps] | route <onum> <mps> x1 y1 x2 y2 .. | stop <onum|all> | ports <room> | sail <onum> <from_port> <to_port> [mps] | phys [..] | ahead <s>',
+                '       ship goto <onum> <x> <y> [mps] | route <onum> <mps> x1 y1 x2 y2 .. | stop <onum|all> | ports <room> | sail <onum> <from_port> <to_port> [mps] | phys [..] | ahead <s> | wirehold [on|off]',
                 '       ship damage [on|off] | hit <onum> <power> [box 0-3] | sink <onum> [now] | repair <onum|all> | strength <pct> | sinkdelay <s> | wreck <s> | relay|killline|deck|ff on|off',
                 '       ship smoke <onum> <box 0-3> <state 0-5> | smokemsg on|off | z <onum> <m>   (boxes: 0 port fore, 1 starboard fore, 2 port aft, 3 starboard aft)',
                 '       ship marks <room> [set <label> <x> <y> | del <label>] | grid <room> <row> <letters> | port <room> <scene> anchor <mark|x y> | port <room> <scene> approach <mark ..> | lane <room> <from> <to> <mark ..|del>']
@@ -26410,6 +26670,25 @@ def ship_console(args, by='console'):
             out += [f'  family {f}: {p}' for f, p in SHIP_PHYS_DEFAULT.items()]
             out += [f'  class {c} ({SHIP_CLASSES.get(c, "?")}): {p}' for c, p in sorted(SHIP_PHYS_BY_CLASS.items())]
             return out + ['usage: ship phys <family|class> <vmax> <acc> <yaw_max> <yaw_acc> <yaw_per_mps>']
+        if v == 'wirehold':
+            # v968f12c: ship wirehold [on|off] - the throttle / rudder words of a ship update are computed for the client's ship
+            global SHIP_WIRE_HOLD
+            if len(args) >= 2:
+                SHIP_WIRE_HOLD = args[1].lower() in ('on', '1', 'true', 'yes')
+            out = [f'ship wirehold = {"ON" if SHIP_WIRE_HOLD else "off"}: on = throttle and rudder of every ship update are the values with which the '
+                   f'client\'s own ship holds the speed and yaw rate we send (no surge between updates); off = the server\'s own controls (v968f5).',
+                   '  the client\'s ship (AIUNITS\\*.spi x class speed factor):']
+            for f, c in SHIP_CLIENT_SPI.items():
+                _cls = [k for k in SHIP_CLASSES if ship_family(k) == f]
+                _vm = ship_client_vmax(_cls[0]) if _cls else c['vmax'] * SHIP_CLIENT_SCALE_DEFAULT
+                out.append(f'    {f}: top speed {_vm:.1f} m/s, {c["acc"]:.2f} m/s2, yaw up to {c["yaw_max"]:.4f} rad/s '
+                           f'(ours: {SHIP_PHYS_DEFAULT[f]["vmax"]:.1f} m/s, {SHIP_PHYS_DEFAULT[f]["acc"]:.2f} m/s2)')
+            for on, sh in sorted(SHIPS.items()):
+                if sh.get('drive') is not None and not sh.get('damaged'):
+                    _a = sh.get('aux') or (0, 0, 0, 0)
+                    out.append(f'    0x{on:04x} {sh["name"]}: {sh.get("_v", 0.0):.1f} m/s, sent throttle {_a[1] / 32767.0:.3f} rudder {_a[0] / 32767.0:+.3f} '
+                               f'(her own: {sh.get("_thr", 0.0):.3f} / {sh.get("_rud", 0.0):+.3f})')
+            return out
         if v == 'ahead' and len(args) >= 2:
             global SHIP_LOOKAHEAD_S
             SHIP_LOOKAHEAD_S = max(0.0, min(1.0, float(args[1])))
@@ -30855,6 +31134,10 @@ def arena_reset_state(room_id):
         delete_car(onum, reason='(arena reset)')
     for onum in [o for o, sh in list(SHIPS.items()) if sh['room'] == room_id]:
         delete_ship(onum, reason='(arena reset)')
+    try:
+        fleets_forget_room(room_id, why='(arena reset)')        # v968f12d: a new round starts with its task groups
+    except Exception:
+        logx('RESET', 'fleet books not cleared')
     for key in [k for k in list(TRIGGERS) if k[0] == room_id]:
         TRIGGERS.pop(key, None)
     for key in [k for k in list(_TRAIN_LOST_AT) if k[0] == room_id]:
@@ -50036,6 +50319,7 @@ _load_tank_consts()                                                 # v560f5: ta
 car_classes_load()                                                  # v963f5: NetCar probe class list
 ship_classes_load()                                                 # v967f5: NetShip probe class list
 ship_phys_load()                                                    # v968f5: per-class ship physics (dump v12)
+ship_client_scale_load()                                            # v968f12c: the client's own speed factor per class
 threading.Thread(target=car_tick, daemon=True, name='car_tick').start()   # v964f5: road movement + convoys
 threading.Thread(target=_tank_driver_loop, daemon=True).start()   # v560f5: tank mover/keep-alive
 threading.Thread(target=_arena_count_poll_loop, daemon=True).start()  # v313: live arena player counts
