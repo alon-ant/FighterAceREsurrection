@@ -19327,3 +19327,150 @@ v968f12d  A LOST TASK GROUP COMES BACK: THE CLOCK, THE WAIT, THE RESET, THE LINE
   VERIFY: sink a carrier: FLEET "is LOST ... a new group in 36 min" within 10 s; `navy respawn` shows the minutes left; `navy
      respawn 2` to try it quickly: two minutes after the kill the group is back and the team reads the respawn line; `navy respawn
      hangar` afterwards. ##ResetGame, re-enter: both groups there at once.
+
+
+2026-12-08 10:39 local  CONFIRMED + THE SETUP'S SIGNATURE
+  CONFIRMED by Alon: "rubber banding fixed" (v968f12c, ship wirehold). Not banked yet (bank: v968f12a-stable).
+  THE NEW SETUP (FighterAce42_Setup.exe as downloaded from the website, 2,392,144 B, sha256 e018d877...): Windows says "the
+     certificate was revoked by the issuer"; "the same certificate is used for the website and it's fine".
+  WHAT THE FILE HOLDS: built from the new installer.nsi - vcncNet.ini (86 B) in the game root AND launcher\redist, launcher v5.8
+     (L-FIX-16) inside. Authenticode: digest matches (file intact), signed 2026-12-07 05:35:14 UTC with a DigiCert timestamp, by the
+     web server's TLS certificate CN=fa-re-srv.ddns.net, serial 0c20184421185bbbd4af0eec21a242e8, 2026-08-23 .. 2027-03-09,
+     issuer No-IP TLS ICA, extended key usage: server authentication ONLY.
+  IS IT REVOKED? Not at the issuer, as of 08:45 UTC today: a fresh SSL Labs assessment of fa-re-srv.ddns.net gives grade A and
+     for this serial "OCSP: not revoked" (the leaf has no CRL address, OCSP is its only revocation source); the intermediate
+     is not revoked either; the site serves the same certificate. DigiCert's OCSP could not be asked from either shell (blocked).
+  SO: what Windows shows is its verdict on a CODE SIGNATURE made with a certificate that is not allowed to sign code (said when
+     the launcher was signed, 12-06). Why the wording on his PC is "revoked" is NOT established from here - it needs the PC:
+        powershell:  Get-AuthenticodeSignature "<path>\FighterAce42_Setup.exe" | Format-List Status, StatusMessage
+        cmd:         certutil -urlfetch -verify "C:\games\FA Server\fa-re-srv_ddns_net.pem"
+     (the second asks DigiCert from that PC and prints the revocation answer for the certificate itself).
+  DONE: _scratch\setup1208\FighterAce42_Setup_unsigned.exe (2,381,040 B, sha256 e84fb219...) = the same setup with the signature
+     taken off (osslsigncode remove-signature; contents compared file by file: identical). Nothing published, nothing else changed.
+  ADVICE GIVEN: publish setup and launcher UNSIGNED (release_launcher.bat <ver> "notes" nosign) until there is a code-signing
+     certificate; stop signing with the web certificate - a signature Windows rejects is worse than none, and using a certificate
+     outside its purpose can give the issuer a reason to revoke it, which would take https on the site down.
+
+
+2026-12-09 00:40 local  v968f12e  [BUILDINGS DIAL - A MAP'S BUILDINGS AGAINST THE TYPICAL TC MAP]   (server.py + web_server.py + mapdata)
+  REPORT (Taurus, with Charger, 12-08, live v968f12d, "Solomon Islands Testing", room 251, terrain 19): "Unable to damage ground
+     targets with unlimited bombs/ammo ... dozens of rocket hits on hangar and fuel factory."
+  WHAT THE LIVE LOG SHOWS (run_20261208_075523): 34 rockets at Russell Island 19:09:58-19:10:39 UTC, craters, splash on two AA
+     batteries (58 and 7) - and not one record for a hangar or a factory, neither counted nor "gunfire IGNORED". No pilot landed a
+     counted hit on any Solomon hangar / factory / HQ in the whole run. The same pilot's rocket on a Midway hangar 18:40: 2625 of 4000.
+  WHY - THE CLIENT (FA.exe 0x568bd0, the caller of the msg-31 accumulator FUN_004fce10), before it reports a hit on a building:
+        armour = class[+0xA4] x GAME_DEF BuildingsArmor % / 100;   damage -= armour;   NOTHING is sent when <= 0 is left
+     (also nothing when class life x BuildingsLife % is 0, or for an AA class with InvincibleAA). GAME_DEF offsets: +0x3F8
+     BuildingsArmor, +0x400 BuildingsLife, +0x414 InvincibleAA. The trn_tables dumps never read +0xA4.
+  THE ARMOUR, READ NOW from the client's Data00.all (read only) for all 31 terrains:
+        typical TC map        Hangar  2,000 life /     75 armour   factories 1,000-3,000 /    100   HQ  2,100 /    50
+        Solomon Islands (19)  Hangar 40,000      / 10,000          factories 60,000      / 15,000   HQ 20,000 / 5,000
+        NAW 29 / Desert NAW 30: factories 10,000 / 4,500, hangar 10,000 / 2,000.   Five Towers 45: hangar 10,000 / 2,000.
+     A rocket is about 2,700 before armour, a heavy bomb about 11,000 (live records + class armour): on Solomon a rocket does
+     nothing to anything armoured, a bomb leaves ~1,000 on a hangar (under the server's 1,500 hard-target cut) and nothing on a
+     factory. What did arrive met class life x OBJ_HP_LIFE_MULT (2): 80,000 for a hangar, 120,000 for a factory.
+  ALON 12-09: "I would add a dial in the web server to tweak the damage required to match other arenas. please have this present
+     the value in relation to the other TC maps so we can dial it in with ease."
+  NEW - THE DIAL: arena editor > Arena settings > "Buildings (damage needed)", slider "Buildings toughness" 0..100, per arena
+     (settings_json bld_tough; 100 = the map's own table = nothing stored, nothing touched - every arena is there today).
+        0   every building needs what its counterpart needs on the typical TC map
+        100 the map's own class table
+        between: a straight line from the one to the other, per building class
+     - DAMAGE NEEDED (server): class life -> ref + (own - ref) x dial / 100, then x OBJ_HP_LIFE_MULT as before. Planes, tanks and
+       paratroops read the same number (obj_hp_needed now takes the room). In force within 10 s of a save (BLD_CFG_TTL_S).
+     - ARMOUR (the pilots' clients): the arena's GAME_DEF is served with BuildingsArmor = match + (100 - match) x dial / 100;
+       "match" = the percentage that brings this map's armour to the typical map's (Solomon 1 %: hangar 100, factories 150,
+       HQ 50, hardened 25; NAW 2 %; a typical map 100 %). One byte, three before BuildingsRepairRate, same locator and shape
+       check; the 212's block alignment is kept by the existing pad. A client gets it when it ENTERS the arena.
+     - THE COUNTERPART: by building name, the median over the other maps that place one (at least 5 of them); two classes of one
+       name on a map (big / small Headquarters, the two AA batteries) are matched big to big; a factory without a namesake takes
+       the median factory; anything else is divided by the map's own typical ratio (Solomon 10: Aircraft Storage 20,000 -> 2,000).
+     - WHY A BLEND AND NOT ONE PERCENTAGE: Solomon's big buildings are 20-60 x the typical life, its AA 3-4 x; a percentage that
+       brings the hangars home makes the AA die to a burst.
+     - THE TABLE on the page moves with the slider: per building - the typical TC map / this map's own table / with the dial:
+       damage needed, x the typical map (green within 0.8-1.25), armour, rockets / heavy bombs to destroy it ("-" = that weapon
+       does nothing). The page uses the server's own arithmetic (compared: 120 rows over 5 pages, 0 differences).
+     - Console: repair dial <room_id> [0..100] prints the same table (the dial itself is set on the web page).
+     - Log: BLDDIAL when a room's dial changes; GAMEDEF212 "BuildingsArmor @+N: 100 -> 1 (buildings dial 0, terrain 19)" at
+       every entry of such an arena; the GROUNDHIT lines show the new "of <needed>".
+  FILES: server.py v968f12e (sha1 f22138cf9875; before: _scratch\server.py.bak_v968f12d 0878cfb72575), web_server.py
+     (abfe69442863; before: _scratch\web_server.py.bak_v968f12d 44a578411b01), NEW mapdata\bld_classes.json (31 terrains: class
+     index, name, value, life, armour, how many placed) and NEW fa_build_bld_classes.py that writes it from the trn_tables dumps
+     + the game folder's Data00.all (run it again after adding a map - ADDING_A_MAP.md step 6). MODERATION.md: repair dial.
+     Working files: _scratch\armor1209\ (patch_12e.py, patch_12e_web.py, the page block, the first extraction scripts).
+  UNCHANGED WITHOUT A DIAL: no arena has bld_tough -> same thresholds, the stored BuildingsArmor byte goes out as it is. The file
+     missing or a terrain not in it: the dial does nothing and the page says so. An older web_server.py: started without the
+     bridge (WEB line), no dial on the page. BLD_DIAL = False switches the server part off.
+  TESTS (this PC, Python 3.10.12): _scratch\test_12e.py 60 / 0 (the reference for Solomon, NAW and a typical map; thresholds at
+     dial 0 / 50 / 100, the 10 s cache, a second arena on the terrain, tanks / paratroops call sites; a stored arena served with
+     the byte at 1 and nothing else in the block moved; the web bridge; no data file). Regression: all 54 test files of _scratch
+     run - the same results as v968f12d (test_10f / 10l / 10o / 10p fail on both: older tests of superseded rules);
+     test_10b's stub of obj_hp_needed takes the room now (one line). The editor page was built by the real handler (web_server.py's
+     own GET / POST code, on a COPY of fa_server.db with one arena set to terrain 19): the block is on the page for terrains
+     2, 6 and 19 with the right table; a save with the slider at 0 / 35 / 100 stores bld_tough 0 / 35 / no key; drawn in a
+     headless browser inside the page's own tab, no script error (_scratch\armor1209\e2e_web_check.py). The real database
+     was not written. NOT flown.
+  NOT COVERED: the client's BuildingsLife % is left alone (the server decides the kills). The rocket / bomb figures of the table
+     are two reference weapons, not every store. The dial is one number for all building classes of an arena.
+  HOW TO VERIFY: 1. local server + web panel: edit "Solomon Islands Testing" -> Arena settings -> Buildings: the table shows
+     Hangar 80,000 x20 "- / -" in the middle column; slider to 0 -> 4,000 x1.0 "2 / 1"; Save. Log: BLDDIAL room <id> ... dial 0.
+     2. enter the arena: client log BuildingsArmor=1, server log GAMEDEF212 BuildingsArmor ... -> 1. 3. rocket a hangar:
+     GROUNDHIT "first hit on object N "Hangar" ... about 2600 of 4000", destroyed by the second rocket; one heavy bomb does it.
+     4. console: repair dial <room_id>.
+  STATE: on disk only. NOT deployed, NOT banked (bank: v968f12a-stable; 12b, 12c (confirmed), 12d (live), 12e unbanked).
+
+
+2026-12-09 22:55 local  v968f12f  [A REPLY TOO BIG FOR ONE DATAGRAM WEDGED THE PILOT'S DOWNLINK - VOLCANO]   (server.py only)
+  REPORT (Taurus 12-08, live v968f12d, "Volcano" - room 261, terrain 15, created by him 22:11 UTC; messages14 + messages15):
+     "Triggered SU tank factory, got damaged, RTB. No repair/rearm. speed was 0, but lost a plane and pilot on exit as if I was
+     moving ... Extreme lag when leaving volcano arena, all the way out. Got a waiting on server when I exited the client ...
+     Repairs are working ... However, when leaving a second time, I'm getting empty screens in HQ, Lobby etc all the way out again."
+  ONE CAUSE FOR ALL OF IT (live run_20261208_075523 + his two client logs; his clock is 11 s ahead of the server's):
+     22:25:32  his map screen asks the production data of 18 scenes at once (messages14: out 71'43, twice). The server answers
+               each with ONE reliable datagram: 7 + 18 x 83 = 1501 B, 1513 B on the wire. His client never ACKs them:
+               RELKEEP seq=263 / 266 "not ACKed", 122 retransmissions each, 22:27:35 "GAVE UP after 120s - downlink wedged".
+               17 scenes (1418 B, 1430 on the wire) arrived six times in the same two sessions; 1501 never (largest "in 71" in
+               both client logs: 1418). The line is the 1472 B one UDP datagram carries in an Ethernet frame - the same wall the
+               1889 B score table and the 1585 B GAME_DEF hit earlier ("never ACKed").
+     after it  the client's reliable receive is in order: everything reliable behind the hole waits in its queue. messages14
+               from 22:26 on (his clock): only the unreliable 40 / 43 / 89 come in - no 57, 34, 26, 36.
+     22:26:46  he is down at airfield 8, engine off: msg-119 x4. The server GRANTS the repair five times (22:26:47, 22:27:26,
+               22:28:03, 22:28:10, 22:28:15: "TC FULL loadout-restore") - none reaches his game. "No repair/rearm."
+     22:28:34  he leaves the still damaged plane: exit 0x53 (MEC 5, SE 3). Server: "left a damaged plane that had come to a
+               stop ... forced landing, pilot safe -> plane lost, pilot safe" (the v968f8q rule), -1000 = the plane; the PILOT
+               WAS NOT LOST on the server (his client printed its own "GER car has destroyed You").
+     22:28:43  back to lobby through the wedged channel: empty pages, "waiting on server", logged out 22:30:26.
+     22:45:52  second session, repairs worked 22:40-22:41, then the map asks 23 scenes (1928 B, twice): wedged again, GAVE UP
+               22:47:52; 22:48:58 20 scenes (1679 B). He leaves 22:49:18; the post-leave filler closes the holes and at
+               22:49:57 the queue drains at once (messages15 22:50:08: a burst of "Unknown Type 34 / 26 / 52 / 23" - in-game
+               messages delivered in the lobby). The 40 s before that are the "empty screens in HQ, Lobby".
+     also      USMC_DC_PhiD, same arena, 22:45:18: 18 scenes, wedged, GAVE UP 22:47:18.
+     Volcano is the first map whose map screen shows 18 or more scenes at once; no held PRODINFO in the runs of 12-05 .. 12-08.
+     Not his client, not the arenas he created that day.
+  FIX 1 - THE REPLY IN SMALL PACKETS: _handle_scene_prodinfo_query_71 sends PRODQ71_REPLY_MAX (8) records per packet, in the
+     order asked, header echoed in each: 683 B on the wire, the size of the panel pushes. 18 scenes = 8 + 8 + 2. The client
+     takes them as they come - FA.exe FUN_0048ea20 walks the 83-byte records and finds each scene by the id inside the record;
+     nothing counts them against the request, the header is not read (FUN_00491a50). PRODQ71_REPLY_MAX = 0 = the old way.
+  FIX 2 - OVERSIZE GUARD in send_rel: a reliable datagram above 1430 B (the largest seen arriving) writes one OVERSIZE line
+     (who, what, how big; once a minute per kind of message). At 1513 B and above - the smallest size that was never ACKed,
+     6 of 6 - it is NOT SENT and no sequence number is taken: the message is lost either way, the pilot's downlink is not.
+     REL_OVERSIZE_REFUSE = False keeps the warning and sends. This is new behaviour of the sender for every message type; with
+     fix 1 nothing known reaches the size.
+  TWO LOG LINES: the forced-landing DEATH line said "last hit 1796768914 s ago" when no PILOT had hit the plane (AI fire is not
+     in that clock) - now "no hit by a pilot on record". v968f12e's armour line was written under GAMEDEF212, a DEBUG tag: the
+     INFO log never showed it. It is now BLDDIAL "arena <id>: served with BuildingsArmor 100 -> 1 % (buildings dial 0, terrain
+     19)" - CORRECTS step 2 of the v968f12e entry's HOW TO VERIFY.
+  NOT CHANGED: the v968f8q rule (a damaged plane left standing on friendly ground = plane lost, pilot safe) - with the repair
+     arriving he would have left a repaired plane. RELKEEP's give-up after 120 s still leaves the hole until the pilot leaves
+     the arena (the post-leave filler); with the guard no hole can come from size.
+  FILES: server.py v968f12f (sha1 3231dc7ced0a; before: _scratch\server.py.bak_v968f12e f22138cf9875). web_server.py unchanged
+     (abfe69442863). Logs: _scratch\logs1209\ (run_live.log, volc.log = 22:05-22:55 UTC, patch_12f.py).
+  TESTS (this PC, Python 3.10.12): _scratch\test_12f.py 25 / 0 - 18 / 17 / 23 / 64 scenes split 8 by 8 in order, records byte
+     for byte those of the single reply, largest datagram 683 B; the real sender: 1430 B sent silently, 1480 B sent with a
+     line, 1513 B and 1928 B refused with no sequence number taken, one line a minute per kind; the log levels. test_12e 60 / 0
+     (its armour-line check follows the new tag). Regression: all other test files of _scratch as on v968f12d / 12e
+     (10f, 10l, 10o, 10p fail on all three). NOT flown: nobody has opened the Volcano map on this build.
+  HOW TO VERIFY (live, after deploy): enter Volcano, open the map, move over the big complexes. Before: RELKEEP "... PRODINFO 71
+     x18 (query reply) not ACKed" -> GAVE UP, then no repair. Now: no RELKEEP line for PRODINFO, no OVERSIZE line; land damaged,
+     engine off -> repaired; leave -> HQ and lobby pages filled at once. Client log: "in 71'671" (8 records), nothing above.
+  STATE: on disk only. NOT deployed, NOT banked (bank: v968f12a-stable; 12b, 12c (confirmed), 12d (live), 12e, 12f unbanked).

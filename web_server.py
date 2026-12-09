@@ -301,8 +301,60 @@ SRV = {
     'tournament_read': None,  # v952f5: extract_tournament_from_gamedef(blob) -> {tn_*}
     'physics_read': None,     # v968f10i: extract_physics_from_gamedef(blob) -> {ph_*}
     'rotation_read': None,    # v968f10k: rotation_read(room_id) -> {'lines': [...], 'teams': n, 'rotated': bool}
+    'buildings_read': None,   # v968f12e: buildings_read(room_id) -> {'ok', 'rows': [...], 'tough', 'armor_match', ...}
     'log': print
 }
+
+# v968f12e [BUILDINGS DIAL]: the block of the arena editor. __T__ = the dial, __JSON__ = the game server's table
+# (bridge buildings_read), __EDITED__ = the 'edited' mark. The page redraws the table with the server's own arithmetic:
+#   damage needed = max(100, floor((ref + (own - ref) * dial / 100) * life_mult))
+#   armour %      = floor(match + (100 - match) * dial / 100 + 0.5)      (dial 100: the arena's stored percentage)
+#   armour        = floor(class armour * % / 100);  hits = ceil(needed / (power - armour)), none when that is <= 0
+#                   or, on a hard target, below hard_min
+_BLD_DIAL_HTML = r'''
+<div style="max-width:980px;">
+<label style="display:block; margin:14px 0 6px; font-size:0.9em; color:#333;">Buildings toughness__EDITED__<br>
+<input type="range" min="0" max="100" step="1" name="s_bld_tough" id="bldT" value="__T__" oninput="bldSync(this.value)" style="width:420px; vertical-align:middle;">
+<input type="number" min="0" max="100" step="1" id="bldN" value="__T__" oninput="bldSync(this.value)" style="width:4.5em; padding:4px; vertical-align:middle;">
+<span style="color:#999; font-size:0.85em;"> 0 = like the typical TC map &nbsp;&hellip;&nbsp; 100 = this map's own table</span></label>
+<button type="button" onclick="bldSync(0)" style="padding:5px 12px; margin:2px 6px 8px 0;">Match the typical TC map (0)</button>
+<button type="button" onclick="bldSync(100)" style="padding:5px 12px; margin:2px 0 8px;">This map's own table (100)</button>
+<p id="bldSum" style="font-size:0.9em; color:#333; max-width:860px; margin:6px 0 10px;"></p>
+<div style="overflow-x:auto;"><table id="bldTab" style="border-collapse:collapse; font-size:0.85em;"></table></div>
+<p id="bldNote" style="color:#888; font-size:0.8em; max-width:860px;"></p>
+</div>
+<script>
+(function(){
+var B=__JSON__;
+var TD='border:1px solid #ddd; padding:4px 9px; vertical-align:top; white-space:nowrap;';
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function fmt(n){return Math.round(n).toLocaleString('en-US');}
+function need(life){return Math.max(100,Math.floor(life*B.life_mult));}
+function pct(t){if(t>=100)return B.gdef_armor;var m=B.armor_match;return Math.max(0,Math.min(255,Math.floor(m+(100-m)*t/100+0.5)));}
+function hits(p,a,n,hard){var d=p-a;if(d<=0||(hard&&d<B.hard_min))return null;return Math.ceil(n/d);}
+function wtxt(a,n,hard){return B.weapons.map(function(w){var h=hits(w[1],a,n,hard);return h===null?'&ndash;':fmt(h);}).join(' / ');}
+function badge(r){var c=(r>=0.8&&r<=1.25)?'#2a7':(r<0.8?'#07a':'#c60');return '<span style="color:'+c+'; font-weight:bold;">&times;'+(r>=10?r.toFixed(0):r.toFixed(1))+'</span>';}
+function cell(n,a,ref,hard,strong){return '<td style="'+TD+(strong?' background:#f3faf5;':'')+'">'+(strong?'<b>'+fmt(n)+'</b>':fmt(n))+(ref?' '+badge(n/ref):'')+'<br><span style="color:#888;">armour '+fmt(a)+' &middot; '+wtxt(a,n,hard)+'</span></td>';}
+function draw(t){
+  var p=pct(t), po=B.gdef_armor, wn=B.weapons.map(function(w){return w[0]+'s';}).join(' / ');
+  var sub='<br><span style="font-weight:normal; color:#888;">damage needed<br>armour &middot; '+esc(wn)+'</span>';
+  var h='<tr>'+['Building <span style="font-weight:normal; color:#888;">&times; placed</span>','Typical TC map'+sub,'This map\'s own table'+sub,'With the dial at '+t+sub].map(function(x){return '<th style="'+TD+' text-align:left; background:#f4f4f4;">'+x+'</th>';}).join('')+'</tr>';
+  B.rows.forEach(function(r){
+    var nRef=need(r.ref_life), nOwn=need(r.life), nNow=need(r.ref_life+(r.life-r.ref_life)*t/100);
+    var aRef=(r.ref_armor===null)?Math.floor(r.armor*B.armor_match/100):r.ref_armor, aOwn=Math.floor(r.armor*po/100), aNow=Math.floor(r.armor*p/100);
+    h+='<tr><td style="'+TD+'">'+esc(r.name)+(r.how!=='name'?' *':'')+' <span style="color:#888;">&times;'+r.n+'</span></td>'+cell(nRef,aRef,0,r.hard,false)+cell(nOwn,aOwn,nRef,r.hard,false)+cell(nNow,aNow,nRef,r.hard,true)+'</tr>';
+  });
+  document.getElementById('bldTab').innerHTML=h;
+  document.getElementById('bldSum').innerHTML=(t>=100)
+    ?'Dial at <b>100</b>: the map\'s own table. Nothing is changed for this arena (the pilots\' clients get BuildingsArmor '+po+' %, as the arena was created).'
+    :'Dial at <b>'+t+'</b>: the damage needed is taken <b>'+(100-t)+' %</b> of the way from this map\'s own table to the typical TC map. Armour: the pilots\' clients get <b>BuildingsArmor '+p+' %</b> of the class table (on this map '+B.armor_match+' % is what matches the typical map).';
+}
+window.bldSync=function(v){v=parseInt(v,10);if(isNaN(v))return;v=Math.max(0,Math.min(100,v));document.getElementById('bldT').value=v;document.getElementById('bldN').value=v;draw(v);};
+document.getElementById('bldNote').innerHTML='Damage needed = class life &times; '+B.life_mult+' (the server\'s building multiplier). <b>Typical TC map</b>: for each building the median over those of the other '+B.maps+' maps that place one of that name; two classes of one name are matched big to big. * no namesake on the other maps: a factory takes the median factory, anything else is divided by this map\'s typical ratio (&divide;'+(Math.round(B.ratio*10)/10)+'). &times;N = against the typical map (green = within 0.8 to 1.25). '+esc(B.weapons.map(function(w){return w[0]+'s';}).join(' / '))+': direct hits to destroy it, at about '+B.weapons.map(function(w){return fmt(w[1]);}).join(' / ')+' before armour (from live records); &ndash; = that weapon does nothing to it. The pilot\'s client subtracts the armour from every hit and reports nothing when none is left; on hangars, factories and other hard targets the server also ignores a hit under '+fmt(B.hard_min)+'. After a save the damage needed changes within 10 seconds for everybody in the arena; the armour reaches a pilot the next time he enters the arena.';
+draw(parseInt(document.getElementById('bldT').value,10));
+})();
+</script>
+'''
 
 # Tag -> level inference for the web console. Mirrors fa_logging._level_for so the
 # page can colour lines without fa_logging changing its (plain-string) return type.
@@ -2396,6 +2448,27 @@ class WebInterfaceHandler(BaseHTTPRequestHandler):
                     + 'font-weight:bold; color:#2a7;">' + str(sval) + '</span>'
                     + '<span style="color:#999; font-size:0.8em;"> (0 = off, 6 = strongest)</span>'
                     + '</label>')
+            # BUILDINGS DIAL (v968f12e): one slider per arena - 0 = every building needs what its counterpart needs on
+            # the typical TC map, 100 = the map's own class table (nothing stored). Table data: bridge buildings_read.
+            bld_html = ''
+            try:
+                _bld = SRV['buildings_read'](room_id) if SRV.get('buildings_read') else None
+            except Exception:
+                _bld = None
+            if not _bld:
+                bld_html = '<p class="muted" style="max-width:640px;">The dial is shown here once the game server runs v968f12e or later.</p>'
+            elif not _bld.get('ok'):
+                bld_html = ('<p class="muted" style="max-width:640px;">No buildings table for this arena: '
+                            + hesc(str(_bld.get('why') or 'no data')) + '.</p>')
+            else:
+                try:
+                    _bt = max(0, min(100, int(overrides.get('bld_tough', 100))))
+                except (TypeError, ValueError):
+                    _bt = 100
+                _bld_json = (json.dumps(_bld, separators=(',', ':')).replace('<', '\\u003c').replace('>', '\\u003e')
+                             .replace('&', '\\u0026'))
+                bld_html = (_BLD_DIAL_HTML.replace('__T__', str(_bt)).replace('__JSON__', _bld_json)
+                            .replace('__EDITED__', ' &bull; <span style="color:#c60;">edited</span>' if 'bld_tough' in overrides else ''))
             # WAR DATE (v383): full date + opt-in checkbox. Default = settings_json override, else
             # the GAME_DEF's own date (via the date_read bridge), else the stock 22-Jun-1941.
             _wd_def = (22, 6, 1941)
@@ -3084,6 +3157,9 @@ class WebInterfaceHandler(BaseHTTPRequestHandler):
                     <h3>Enemy defences (EvP)</h3>
                     <p style="color:#888; font-size:0.85em; max-width:560px;">Strength of the terrain's automatic anti-aircraft defences that fire at players (0 = off, 6 = strongest). Applied the next time the arena is entered.</p>
                     {evp_html}
+                    <h3>Buildings (damage needed)</h3>
+                    <p style="color:#888; font-size:0.85em; max-width:640px;">How much it takes to destroy this arena's buildings, against the typical Territorial Combat map. A few maps (Solomon Islands, the NAW maps, Five Towers) carry a far heavier building table of their own: there a rocket or a bomb can do nothing at all to a hangar or a factory. The dial moves every building between its own values (100) and those of its counterpart on the typical map (0); the table shows where each one lands before you save.</p>
+                    {bld_html}
                     <h3>Exit = crash</h3>
                     <p style="color:#888; font-size:0.85em; max-width:560px;">Tick to make LEAVING THE PLANE WHILE AIRBORNE count as a crash (a death and a lost plane) &mdash; pilots must land, and be undamaged, to exit for free. Leave unticked (the default) and an undamaged in-flight exit is a clean bug-out that costs nothing. An exit while <em>damaged</em> is a death either way. Takes effect the next time the arena is entered.</p>
                     {exitcrash_html}
@@ -4932,6 +5008,22 @@ tick();setInterval(tick,5000);
                 elif blob_pw or ('password' in prev_over):
                     settings['password'] = ''
                 pw_col = 1 if desired_pw else 0
+                # BUILDINGS DIAL (v968f12e): 0..99 stored; 100 = the map's own table = no key. A page without the slider
+                # (older game server, terrain without a table) keeps what was stored.
+                _bt = qs.get('s_bld_tough', [''])[0].strip()
+                if _bt == '':
+                    if 'bld_tough' in prev_over:
+                        settings['bld_tough'] = prev_over['bld_tough']
+                else:
+                    try:
+                        _bti = max(0, min(100, int(round(float(_bt)))))
+                        if _bti >= 100:
+                            settings.pop('bld_tough', None)
+                        else:
+                            settings['bld_tough'] = _bti
+                    except ValueError:
+                        if 'bld_tough' in prev_over:
+                            settings['bld_tough'] = prev_over['bld_tough']
                 has_pw_col = 'password_protected' in rcols
                 if 'settings_json' in rcols and has_pw_col:
                     conn.execute("UPDATE rooms SET room_name=?, category=?, status=?, settings_json=?, "
@@ -5249,7 +5341,9 @@ def start_web_server(db_path, get_ticket_fn, gen_ticket_fn, log_fn, settings_rea
                      password_read_fn=None, arena_reset_fn=None, craters_defaults_fn=None,
                      server_py=None, version=None, push_lobby_news_fn=None, plane_roster_fn=None,
                      reality_read_fn=None, radar_read_fn=None, tournament_read_fn=None,
-                     evs_parse_fn=None, online_players_fn=None, physics_read_fn=None, rotation_read_fn=None):
+                     evs_parse_fn=None, online_players_fn=None, physics_read_fn=None, rotation_read_fn=None,
+                     buildings_read_fn=None):
+    SRV['buildings_read'] = buildings_read_fn        # v968f12e: buildings dial
     SRV['physics_read'] = physics_read_fn            # v968f10i: realism-factor sliders
     SRV['rotation_read'] = rotation_read_fn          # v968f10k: team rotation status
     SRV['online_players'] = online_players_fn        # v968f7a: web_online_players() -> dict (/whosonline)

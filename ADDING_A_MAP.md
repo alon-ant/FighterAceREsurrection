@@ -14,6 +14,7 @@ the tables exist only once the terrain is loaded). NN below = the terrain number
 | 3 | `python fa_build_scene_profiles.py --trn NN --memdump mapdata\fa_memdump_trnNN.json` | `fa_scene_profiles_trnNN.json` | per-scene supply storage / production (without it the generic profiles from fa_scenes.json are used, or blind grants) |
 | 4 | `python fa_dump_tank_tables.py` | `roadmap.json` (+ `tank_tables.json`, global) | step 5 |
 | 5 | `python fa_make_rails.py --trn NN [--station-radius 2000]` | `rails_trnNN.json` | trains (no file = no trains on that terrain); the radius is how far a scene may sit from the rails to be a station (default 900 m - check the `TRAIN terrain NN: ... station(s)` log line and raise it when depots are missed) |
+| 6 | `python fa_build_bld_classes.py [game folder, default ..\FA]` | `bld_classes.json` (all terrains, rewritten) | v968f12e: the buildings dial of the arena editor - class life and ARMOUR per terrain (the armour is read from the game's Data00.all, read only; needs step 1's dump of the terrain) |
 
 Steps 1 and 3 read and write `mapdata\` themselves (the server reads mapdata first and falls back to
 the server directory). Step 4's `roadmap.json` is overwritten per

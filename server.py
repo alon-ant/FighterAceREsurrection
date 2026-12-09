@@ -359,7 +359,7 @@ for _stream in (sys.stdout, sys.stderr):
 # what a session log is read against when reconstructing which code served a run - so it must never
 # drift from the docstring again. v286 shipped with the banner still hardcoded to 'v285', which made
 # a live log claim the wrong build and sent a diagnosis down the wrong path. Bump VERSION only.
-VERSION = 'v968f12d'
+VERSION = 'v968f12f'
 
 HOST = "0.0.0.0"; PORT = 38999
 FA_EPOCH = 0x7C558180; STATUS_INDEX = 0x1FF
@@ -7771,6 +7771,23 @@ def build_lz_gamedef(blob, planeset=0, force_ffa=False, plane_camp=None, arena_s
     else:
         log('GAMEDEF212', 'BuildingsRepairRate: byte not located/verified; left as-is '
                           '(client-side building auto-repair may be active!)')
+    # v968f12e BUILDINGS DIAL: the arena's BuildingsArmor % (what the client subtracts, x class armour, from every hit on
+    # a building before it reports it). Only when the arena has the dial set; the stored byte goes out otherwise.
+    try:
+        _bt12e = bld_tough_from_settings(arena_settings) if BLD_DIAL else None
+        if _bt12e is not None:
+            _trn12e = _bld_room_terrain(room_id)[0] if room_id is not None else None
+            if _trn12e is None:
+                _trn12e = extract_terrain_from_gamedef(blob)
+            if bld_ref(_trn12e):
+                _pct12e = bld_armor_pct(_trn12e, _bt12e)
+                _ba12e = apply_buildings_armor(d, _pct12e)
+                if _ba12e:
+                    log('BLDDIAL', f'arena {room_id}: served with BuildingsArmor {_ba12e[1]} -> {_pct12e} % (buildings dial {_bt12e}, terrain {_trn12e})')   # v968f12f: an INFO tag
+                else:
+                    log('BLDDIAL', f'arena {room_id}: BuildingsArmor byte not located/verified; left as-is (buildings dial {_bt12e} wanted {_pct12e})')
+    except Exception:
+        logx('GAMEDEF212', 'buildings dial: armour byte not written')
     # v686f5 CRATERS: the room templates carry CratersVanishDelay=1 (minute) / Number=10 -
     # runway craters vanished after a minute. Patch to the arena's own settings (web editor:
     # craters_vanish_min / craters_vanish_max) or the server defaults.
@@ -10733,6 +10750,12 @@ def console_handler():
                         log('CONSOLE', f'building HP now class life x{OBJ_HP_LIFE_MULT:g} (AA {int(200 * OBJ_HP_LIFE_MULT)}, hangar {int(2000 * OBJ_HP_LIFE_MULT)}, factory {int(2100 * OBJ_HP_LIFE_MULT)})')
                     except (IndexError, ValueError):
                         log('CONSOLE', 'usage: repair hp <mult>')
+                elif _a and _a[0] == 'dial':                      # v968f12e: repair dial <room_id> [0..100] - the buildings table
+                    try:
+                        for _l12e in bld_dial_lines(int(_a[1]), (int(_a[2]) if len(_a) > 2 else None)):
+                            log('CONSOLE', _l12e)
+                    except (IndexError, ValueError):
+                        log('CONSOLE', 'usage: repair dial <room_id> [0..100]  (prints the arena\'s buildings table; the dial itself is set in the web arena editor)')
                 elif not _a or _a[0] == 'status':
                     with _OBJ_REPAIR_LOCK:
                         _items = sorted(_OBJ_DEAD_AT.items())
@@ -15892,6 +15915,35 @@ REL_KEEPER_MAX_S = 120.0     # v417f5: keeper hard cap - past this the client is
 # and the flow resumes. Without it the gap hits 256 and the session is dead until restart.
 REL_MAX_OUTSTANDING = 160
 REL_CAP_LOG_GAP_S   = 5.0    # rate limit for the TX/RELCAP refusal log, per session
+# v968f12f [OVERSIZE GUARD]: a reliable datagram the client never ACKs leaves a hole in its in-order queue and everything
+# reliable behind it waits (see PRODQ71_REPLY_MAX). Sizes on the wire (8 B reliable header + 4 B frame + message):
+#   seen arriving      1430 B  (msg 71 x17, six times 12-08; the 1345 B GAME_DEF)
+#   never ACKed        1513 B  (msg 71 x18, 6 of 6, two pilots), 1679, 1928; earlier the 1585 B GAME_DEF, the 1889 B score table
+# Above REL_DGRAM_PROVEN_B one OVERSIZE line says who and what (once a minute per kind of message). At REL_DGRAM_REFUSE_B
+# and above the send is REFUSED before a sequence number is taken: the message is lost either way, the pilot's downlink is not.
+REL_DGRAM_PROVEN_B  = 1430
+REL_DGRAM_REFUSE_B  = 1513
+REL_OVERSIZE_REFUSE = True
+_REL_OVERSIZE_SEEN  = {}
+
+def _rel_oversize(s, n, label):
+    """A reliable datagram of n bytes above the proven size: one log line; True = send it all the same."""
+    refuse = bool(REL_OVERSIZE_REFUSE and n >= REL_DGRAM_REFUSE_B)
+    try:
+        k = (re.sub(r'[0-9]+', 'N', str(label))[:60], refuse); now = time.time()
+        if now - _REL_OVERSIZE_SEEN.get(k, 0.0) >= 60.0:
+            if len(_REL_OVERSIZE_SEEN) > 200:
+                _REL_OVERSIZE_SEEN.clear()
+            _REL_OVERSIZE_SEEN[k] = now
+            log('OVERSIZE', f'{getattr(s, "current_pilot", "?")}: reliable datagram of {n} B ({str(label)[:80]}) - '
+                            + (f'NOT SENT: nothing of {REL_DGRAM_REFUSE_B} B or more has ever been ACKed by a client, and the hole '
+                               f'would hold back everything reliable after it. Whoever builds this message must split it.'
+                               if refuse else
+                               f'sent, but above the largest size seen arriving ({REL_DGRAM_PROVEN_B} B); if it is never ACKed '
+                               f'(RELKEEP ... GAVE UP) the message must be split.'))
+    except Exception:
+        pass
+    return not refuse
 
 # v968f7w [NAK FAST RETRANSMIT] (vcncNet.dll RE, FUN_10006b0e / FUN_10002b27): every ACK the client
 # sends carries TWO sequence numbers - the packet it acknowledges (bits 20-28) and the next one its
@@ -16114,6 +16166,8 @@ def send_rel(s, payload, label='', to=5.0):
                              f'un-ACKed reliable sends (cap {REL_MAX_OUTSTANDING}) -> NEW '
                              f'reliable sends refused until ACK flow resumes (protects the '
                              f'client\'s mod-512 window; {label!r} not sent)')
+        return False
+    if len(payload) + 8 > REL_DGRAM_PROVEN_B and not _rel_oversize(s, len(payload) + 8, label):     # v968f12f
         return False
     seq=s.nrel(); e=s.mke(seq)
     pkt=build_rel(payload,seq)
@@ -28927,7 +28981,7 @@ def _tc_engagement_tick():
                     t['_aim'] = (best[2] - t['pos'][0], best[3] - t['pos'][1])
                     key = (room_id, obj)
                     GROUND_HP[key] = GROUND_HP.get(key, 0) + int(TC_TANK_DPS)
-                    need = obj_hp_needed(oi)                       # v704f5
+                    need = obj_hp_needed(oi, room_id)              # v704f5, v968f12e: the arena's buildings dial
                     if GROUND_HP[key] >= need:
                         tc_ai_destroy_object(room_id, obj, oi, by=f'column {gid}')
                         objs = [e for e in objs if e[0] != obj]
@@ -33797,7 +33851,7 @@ def _tc_para_capture_tick():
                 sd['_aim'] = (best[2] - sd['pos'][0], best[3] - sd['pos'][1])
                 key = (rid, best[0])
                 GROUND_HP[key] = GROUND_HP.get(key, 0) + int(SOLDIER_DPS * per_soldier)
-                need = obj_hp_needed(best[1])                       # v704f5
+                need = obj_hp_needed(best[1], rid)                  # v704f5, v968f12e
                 if GROUND_HP[key] >= need:
                     tc_ai_destroy_object(rid, best[0], best[1], by=f'stick {sid}',
                                          credit_pilot=(st.get('by') if TC_CREDIT_PARA_GROUND_KILLS else None))   # v607f5/v738f5
@@ -40953,16 +41007,326 @@ OBJ_HP_LIFE_MULT = 2.0     # v707f5: 1.0 -> 2.0 (pilots: 'some targets too soft'
                            # a factory died to one 250 lb bomb). x2 = two bombs / a longer strafe; the
                            # old value x 25 was 5..12x. Console: `repair hp <mult>`.
 
-def obj_hp_needed(oi):
-    """Cumulative damage that destroys a goi object (oi = trn_obj_info record)."""
+def obj_hp_needed(oi, room=None):
+    """Cumulative damage that destroys a goi object (oi = trn_obj_info record). v968f12e: with the room, the arena's
+    buildings dial (bld_life_for) moves the class life toward the typical TC map's before the multiplier."""
     if oi is None:
         return OBJ_HP_MIN
     if oi.get('value', 0) <= 0 or oi.get('destroy_mode') == 2:
         return OBJ_HP_DECORATION
     life = int(oi.get('life') or 0)
     if OBJ_HP_USE_CLASS_LIFE and life > 0:
+        if BLD_DIAL and room is not None:
+            try:
+                life = bld_life_for(room, oi, life)
+            except Exception:
+                pass
         return max(100, int(life * OBJ_HP_LIFE_MULT))
     return max(OBJ_HP_MIN, oi['value'] * OBJ_HP_PER_VALUE)
+
+# --- v968f12e [BUILDINGS DIAL: A MAP'S BUILDINGS AGAINST THE TYPICAL TC MAP] ------------------------------------------
+# Taurus / Charger 12-08 (live v968f12d, 'Solomon Islands Testing', room 251, terrain 19): 'Unable to damage ground targets
+# with unlimited bombs/ammo ... dozens of rocket hits on hangar and fuel factory.' The log: 34 rockets at Russell Island
+# 19:09:58-19:10:39, craters, splash on two AA batteries (58 and 7) - and NOT ONE record for a hangar or a factory, neither
+# counted nor 'gunfire IGNORED'. Nobody landed a record on a Solomon hangar / factory / HQ in the whole run.
+# WHY (FA.exe 0x568bd0, the caller of the msg-31 accumulator FUN_004fce10): before the client reports a hit on a building
+#     armour = class[+0xA4] x GAME_DEF BuildingsArmor % / 100;  damage -= armour;  nothing is sent if that leaves <= 0
+# (and nothing at all when class life x BuildingsLife % is 0, or for an AA class with InvincibleAA). The trn_tables dumps
+# never read +0xA4. Read now from the client's Data00.all (fa_build_bld_classes.py -> mapdata/bld_classes.json):
+#     the typical TC map     Hangar  2,000 life /     75 armour   factories 1,000-3,000 /    100   HQ  2,100 /    50
+#     Solomon Islands (19)   Hangar 40,000      / 10,000          factories 60,000      / 15,000   HQ 20,000 / 5,000
+# A rocket is about 2,700 before armour (2,625 counted on a Midway hangar), a heavy bomb about 11,000: on Solomon a rocket
+# does nothing to anything with armour, a bomb leaves ~1,000 on a hangar (below the 1,500 'gunfire' cut of the hard
+# targets) and nothing on a factory. And what did arrive met class life x OBJ_HP_LIFE_MULT: 80,000 for a hangar.
+# Lesser cases of the same: NAW 29 / Desert NAW 30 (factories 10,000 / 4,500), Five Towers 45 (hangar 10,000 / 2,000).
+# Alon 12-09: 'I would add a dial in the web server to tweak the damage required to match other arenas. please have this
+# present the value in relation to the other TC maps so we can dial it in with ease.'
+# THE DIAL (per arena, settings_json 'bld_tough', 0..100; absent or 100 = the map's own table, nothing touched):
+#     0   every building needs what its counterpart needs on the typical TC map
+#     100 the map's own class table (as before)
+#     between: a straight line from the one to the other, per class
+#   - DAMAGE NEEDED (server): class life -> ref + (own - ref) x dial/100, then x OBJ_HP_LIFE_MULT as ever. Planes, tanks
+#     and paratroops all read the same number (obj_hp_needed with the room).
+#   - ARMOUR (the pilots' clients): the client knows one percentage for all classes, so the arena's GAME_DEF goes out with
+#     BuildingsArmor = match + (100 - match) x dial/100, where 'match' is the percentage that brings this map's armour to
+#     the typical map's (Solomon 1 %: hangar 100, factories 150, HQ 50, hardened 25; NAW 2 %). Length-preserving byte write,
+#     three bytes before BuildingsRepairRate, the same locator. A client reads it when it ENTERS the arena.
+#   - THE COUNTERPART ('ref'): classes are compared by name; two classes of one name on a map (the big and the small
+#     Headquarters, the two AA batteries) are matched biggest to biggest. The reference is the median over the OTHER maps
+#     that place such a class (at least BLD_REF_MIN_MAPS of them); a factory without a namesake takes the median factory;
+#     anything else is divided by the map's own typical ratio (Solomon 10: Aircraft Storage 20,000 -> 2,000).
+# The web arena editor shows the table (this map / the typical map / with the dial, and how many rockets / heavy bombs each
+# takes) and moves with the slider. Console: repair dial <room_id>.
+BLD_DIAL          = True
+BLD_CLASSES_FILE  = 'bld_classes.json'
+BLD_REF_MIN_MAPS  = 5                 # a namesake on fewer other maps is no reference
+BLD_CFG_TTL_S     = 10.0              # how long a room's dial is kept before settings_json is read again
+BLD_WEAPONS       = (('rocket', 2700), ('heavy bomb', 11000))   # before armour, from live records (+ the class armour)
+_BLD_DATA  = None                     # {terrain: [[class i, name, value, life, armour, placed], ...]}
+_BLD_TIERS = None                     # {terrain: {kind: [(life, armour), ...] biggest first}}
+_BLD_REF   = {}                       # terrain -> {'cls': {class i: (ref life, ref armour | None, how)}, 'ratio', 'armor_match', 'maps'}
+_BLD_ROOM  = {}                       # room -> [expires, dial | None]
+_BLD_LOCK  = threading.Lock()
+
+def _bld_kind(name):
+    return ' '.join(str(name or '').lower().split())
+
+def _bld_median_low(vals):
+    v = sorted(vals)
+    return v[(len(v) - 1) // 2]
+
+def bld_data():
+    """mapdata/bld_classes.json, read once: {terrain: rows}. {} when the file is not there (the dial then does nothing)."""
+    global _BLD_DATA, _BLD_TIERS
+    if _BLD_DATA is not None:
+        return _BLD_DATA
+    with _BLD_LOCK:
+        if _BLD_DATA is not None:
+            return _BLD_DATA
+        d = {}
+        try:
+            _p = mapdata_path(BLD_CLASSES_FILE)
+            if os.path.exists(_p):
+                raw = json.load(open(_p)).get('terrains') or {}
+                for k, rows in raw.items():
+                    d[int(k)] = [[int(r[0]), str(r[1]), int(r[2]), int(r[3]), int(r[4]), int(r[5])] for r in rows]
+                log('BLDDIAL', f'{_p}: building classes of {len(d)} terrain(s) (life, armour, how many placed)')
+            else:
+                log('BLDDIAL', f'{_p} is not there - the buildings dial of the arena editor has nothing to work with '
+                               f'(run fa_build_bld_classes.py, deploy mapdata)')
+        except Exception as _e:
+            log('BLDDIAL', f'{BLD_CLASSES_FILE}: not readable ({_e}) - the buildings dial does nothing')
+            d = {}
+        tiers = {}
+        for t, rows in d.items():
+            acc = {}
+            for i, nm, val, life, arm, n in rows:
+                if n > 0 and life > 0:
+                    acc.setdefault(_bld_kind(nm), {}).setdefault(life, arm)
+            tiers[t] = {k: sorted(v.items(), reverse=True) for k, v in acc.items()}
+        _BLD_TIERS = tiers
+        _BLD_DATA = d
+    return _BLD_DATA
+
+def bld_ref(terrain):
+    """The typical-TC-map counterpart of every valuable class of a terrain, or None when the terrain is not in the file."""
+    try:
+        terrain = int(terrain)
+    except (TypeError, ValueError):
+        return None
+    if terrain in _BLD_REF:
+        return _BLD_REF[terrain]
+    data = bld_data()
+    rows = data.get(terrain)
+    if not rows:
+        _BLD_REF[terrain] = None
+        return None
+    acc = {}                                           # kind -> tier -> [(life, armour)] over the OTHER maps
+    for t, ti in (_BLD_TIERS or {}).items():
+        if t == terrain:
+            continue
+        for k, lst in ti.items():
+            for j, la in enumerate(lst):
+                acc.setdefault(k, {}).setdefault(j, []).append(la)
+    ref = {k: {j: (_bld_median_low([x[0] for x in v]), _bld_median_low([x[1] for x in v]), len(v)) for j, v in tj.items()}
+           for k, tj in acc.items()}
+    fac = [tj[0] for k, tj in ref.items() if 'factory' in k and 0 in tj and tj[0][2] >= BLD_REF_MIN_MAPS]
+    fac_ref = (_bld_median_low([x[0] for x in fac]), _bld_median_low([x[1] for x in fac])) if fac else None
+    own_tiers = {}                                     # kind -> the map's own distinct lives, biggest first (all classes)
+    for i, nm, val, life, arm, n in rows:
+        if life > 0:
+            own_tiers.setdefault(_bld_kind(nm), set()).add(life)
+    own_tiers = {k: sorted(v, reverse=True) for k, v in own_tiers.items()}
+    cls = {}; ratios = {}; arm_ratios = {}; pending = []          # the ratios once per (name, life) - not per class
+    for i, nm, val, life, arm, n in rows:
+        if life <= 0:
+            continue
+        k = _bld_kind(nm)
+        j = own_tiers[k].index(life)
+        tj = ref.get(k) or {}
+        hit = None
+        if tj:
+            jj = min(j, max(tj))
+            if jj in tj and tj[jj][2] >= BLD_REF_MIN_MAPS:
+                hit = tj[jj]
+        if hit is not None:
+            cls[i] = (int(hit[0]), int(hit[1]), 'name')
+            if n > 0:
+                ratios[(k, life)] = life / float(hit[0])
+                if arm > 0:
+                    arm_ratios[(k, life, arm)] = hit[1] / float(arm)
+        elif 'factory' in k and fac_ref is not None:
+            cls[i] = (int(fac_ref[0]), int(fac_ref[1]), 'factory')
+        else:
+            pending.append((i, life))
+    ratios = sorted(ratios.values()); arm_ratios = sorted(arm_ratios.values())
+    ratio = 1.0
+    if ratios:
+        m = len(ratios)
+        ratio = ratios[m // 2] if m % 2 else (ratios[m // 2 - 1] + ratios[m // 2]) / 2.0
+    ratio = max(0.05, ratio)
+    for i, life in pending:
+        cls[i] = (max(1, int(round(life / ratio))), None, 'ratio')
+    match = 100
+    if arm_ratios:
+        m = len(arm_ratios)
+        med = arm_ratios[m // 2] if m % 2 else (arm_ratios[m // 2 - 1] + arm_ratios[m // 2]) / 2.0
+        match = max(1, min(100, int(100.0 * med + 0.5)))
+    out = {'cls': cls, 'ratio': ratio, 'armor_match': match, 'maps': max(0, len(_BLD_TIERS or {}) - 1)}
+    _BLD_REF[terrain] = out
+    return out
+
+def bld_tough_from_settings(st):
+    """The arena's dial 0..99 from its settings_json, or None when it is not set (or 100 = the map's own table)."""
+    try:
+        if not isinstance(st, dict) or st.get('bld_tough') in (None, ''):
+            return None
+        t = int(st.get('bld_tough'))
+    except (TypeError, ValueError):
+        return None
+    if t >= 100:
+        return None
+    return max(0, t)
+
+def bld_room_tough(room):
+    """The dial of a room (None = off), re-read from settings_json every BLD_CFG_TTL_S."""
+    now = time.time()
+    c = _BLD_ROOM.get(room)
+    if c is not None and c[0] > now:
+        return c[1]
+    t = bld_tough_from_settings(db_get_room_settings(room))
+    if c is None or c[1] != t:
+        if t is not None or c is not None:
+            try:
+                _trn = _tbase(_probe_terrain_for_room(room))
+                _r = bld_ref(_trn)
+                log('BLDDIAL', f'room {room} (terrain {_trn}): buildings dial ' + (f'{t}' if t is not None else 'off (the map\'s own table)')
+                               + (f' - damage needed is taken {100 - t} % of the way to the typical TC map; armour '
+                                  f'{bld_armor_pct(_trn, t)} % goes out with the arena at entry' if (t is not None and _r) else '')
+                               + ('' if (_r or t is None) else f' - NO class data for terrain {_trn} in {BLD_CLASSES_FILE}: nothing changes'))
+            except Exception:
+                pass
+    _BLD_ROOM[room] = [now + BLD_CFG_TTL_S, t]
+    return t
+
+def bld_life_at(own_life, ref_life, tough):
+    """Class life with the dial at `tough` (0 = the counterpart's, 100 = the map's own)."""
+    t = max(0, min(100, int(tough)))
+    return ref_life + (own_life - ref_life) * t / 100.0      # the web page does the same arithmetic in the same order
+
+def bld_life_for(room, oi, life):
+    t = bld_room_tough(room)
+    if t is None:
+        return life
+    r = bld_ref(_tbase(_probe_terrain_for_room(room)))
+    if not r:
+        return life
+    c = r['cls'].get(oi.get('type'))
+    if not c:
+        return life
+    return bld_life_at(life, c[0], t)
+
+def bld_armor_pct(terrain, tough):
+    """BuildingsArmor % sent to the clients with the dial at `tough`: the matching percentage at 0, 100 at 100."""
+    r = bld_ref(terrain)
+    m = int(r['armor_match']) if r else 100
+    t = max(0, min(100, int(tough)))
+    return max(0, min(255, int(m + (100 - m) * t / 100.0 + 0.5)))
+
+def apply_buildings_armor(d, pct):
+    """In-place set the [ScoreAndDamage] BuildingsArmor u8 of a DECOMPRESSED GAME_DEF: the byte 4 before the AA-quality
+    bytes (see apply_buildings_repair_rate - same locator, same shape check). Returns (offset, old) or None."""
+    aa = _gamedef_aa_offset(d)
+    if aa is None or aa < 5 or aa + 5 > len(d):
+        return None
+    if not all(0 <= d[aa + i] <= 10 for i in range(5)):
+        return None
+    off = aa - 4
+    old = d[off]
+    d[off] = max(0, min(255, int(pct)))
+    return off, old
+
+def _bld_room_terrain(room_id):
+    """The base terrain of a room straight from the DB (the web bridge must not claim an ownership key)."""
+    try:
+        conn = sqlite3.connect(DB_PATH)
+        row = conn.execute("SELECT terrain, game_def_raw FROM rooms WHERE room_id=?", (room_id,)).fetchone()
+        conn.close()
+        if row and row[0] is not None:
+            return int(row[0]), row[1]
+    except Exception:
+        pass
+    return None, None
+
+def bld_hits(power, armour, need, hard):
+    """How many direct hits of a weapon destroy a building, or None when the weapon does nothing to it."""
+    d = int(power) - int(armour)
+    if d <= 0 or (hard and d < HARD_TARGET_MIN_HIT):
+        return None
+    return int(-(-int(need) // d))
+
+def buildings_read(room_id):
+    """Web arena editor: everything the buildings dial shows. One row per (name, life, armour) placed on the map."""
+    out = {'ok': False, 'why': '', 'rows': [], 'tough': 100, 'life_mult': float(OBJ_HP_LIFE_MULT), 'armor_match': 100,
+           'ratio': 1.0, 'maps': 0, 'hard_min': int(HARD_TARGET_MIN_HIT), 'weapons': [list(w) for w in BLD_WEAPONS],
+           'gdef_armor': 100, 'terrain': None}
+    try:
+        terrain, blob = _bld_room_terrain(room_id)
+        out['terrain'] = terrain
+        t = bld_tough_from_settings(db_get_room_settings(room_id))
+        out['tough'] = 100 if t is None else t
+        try:
+            _d = decompress_gamedef(blob, raw=True) if blob else None
+            _aa = _gamedef_aa_offset(_d) if _d else None
+            if _aa is not None and _aa >= 5:
+                out['gdef_armor'] = int(_d[_aa - 4])
+        except Exception:
+            pass
+        rows = bld_data().get(terrain) if terrain is not None else None
+        r = bld_ref(terrain) if rows else None
+        if not rows or not r:
+            out['why'] = (f'no building classes for terrain {terrain} in mapdata/{BLD_CLASSES_FILE}' if bld_data()
+                          else f'mapdata/{BLD_CLASSES_FILE} is not deployed')
+            return out
+        grp = {}
+        for i, nm, val, life, arm, n in rows:
+            if n <= 0 or life <= 0:
+                continue
+            c = r['cls'].get(i)
+            if not c:
+                continue
+            key = (' '.join(nm.split()), life, arm, c[0], c[1], c[2])
+            grp[key] = grp.get(key, 0) + n
+        for (nm, life, arm, rl, ra, how), n in sorted(grp.items(), key=lambda kv: (-kv[0][1], kv[0][0].lower(), -kv[1])):
+            out['rows'].append({'name': nm, 'n': n, 'life': life, 'armor': arm, 'ref_life': rl, 'ref_armor': ra, 'how': how,
+                                'hard': bool(_is_hard_target({'name': nm}))})
+        out.update(ok=True, armor_match=int(r['armor_match']), ratio=float(r['ratio']), maps=int(r['maps']))
+    except Exception as _e:
+        out['why'] = f'not readable ({_e})'
+    return out
+
+def bld_dial_lines(room_id, tough=None):
+    """The table of the web editor as text (console: repair dial <room>)."""
+    b = buildings_read(room_id)
+    if not b.get('ok'):
+        return [f'room {room_id}: {b.get("why") or "no data"}']
+    t = b['tough'] if tough is None else max(0, min(100, int(tough)))
+    pct = b['gdef_armor'] if t >= 100 else bld_armor_pct(b['terrain'], t)
+    mult = b['life_mult']
+    L = [f'room {room_id} (terrain {b["terrain"]}): buildings dial {t}' + (' (not set: the map\'s own table)' if b['tough'] >= 100 and tough is None else '')
+         + f' - armour {pct} % at the clients (match = {b["armor_match"]} %), typical ratio x{b["ratio"]:g} over {b["maps"]} other maps',
+         '  building                 placed |  typical TC map |  this map\'s own |  with the dial  x typical | ' +
+         ' / '.join(w[0] + 's' for w in b['weapons']) + '  (typical -> with the dial)']
+    for r in b['rows']:
+        need_ref = max(100, int(r['ref_life'] * mult)); need_own = max(100, int(r['life'] * mult))
+        need_now = max(100, int(bld_life_at(r['life'], r['ref_life'], t) * mult))
+        a_ref = r['ref_armor'] if r['ref_armor'] is not None else r['armor'] * b['armor_match'] // 100
+        a_now = r['armor'] * pct // 100; a_own = r['armor'] * b['gdef_armor'] // 100
+        def _h(a, need):
+            return ' / '.join(('-' if h is None else str(h)) for h in (bld_hits(w[1], a, need, r['hard']) for w in b['weapons']))
+        L.append(f'  {r["name"][:24]:24s} {r["n"]:6d} | {need_ref:7d} a{a_ref:6d} | {need_own:7d} a{a_own:6d} | '
+                 f'{need_now:7d} a{a_now:6d} x{need_now / float(need_ref):5.1f} | {_h(a_ref, need_ref)} -> {_h(a_now, need_now)}')
+    return L
 
 # GATE: automatically decrement scene HP from msg 31 ev=0x05 and emit msg 36 on depletion.
 # OFF by default. STATUS (msgs23, 02-Jul): the camp-byte fix works (msg 36 now names a real
@@ -41669,7 +42033,8 @@ def trn_obj_info(room, obj):
     ty = got[g['type']] if 0 <= g.get('type', -1) < len(got) else {}
     return {'scene': g.get('scene'), 'name': ty.get('name') or f'type{g.get("type")}',
             'value': int(ty.get('value') or 0), 'destroy_mode': int(ty.get('destroy_mode') or 0),
-            'life': int(ty.get('life') or 0), 'repair': int(ty.get('repair') or 0)}    # v704f5
+            'life': int(ty.get('life') or 0), 'repair': int(ty.get('repair') or 0),    # v704f5
+            'type': g.get('type')}                                                      # v968f12e: the class index
 
 def trn_scene_complete(room, scene):
     """True when EVERY destructible (value>0) object of a gsi scene has been destroyed
@@ -41968,7 +42333,7 @@ def _handle_ground_damage_31(s, body, via=''):
                 # fall to gunfire. Low flat HP; no value, no scene-completion contribution.
                 _hp_need = OBJ_HP_DECORATION
             else:
-                _hp_need = obj_hp_needed(oi)                        # v704f5
+                _hp_need = obj_hp_needed(oi, s.current_room)        # v704f5, v968f12e
             okey = (s.current_room, obj)
             if okey in _SCENE36_DESTROYED:
                 continue        # already dead - a second destroy is the Trn_Obj.cpp:415 CTD
@@ -42061,7 +42426,7 @@ def _handle_ground_damage_31(s, body, via=''):
             broadcast_scene_36(s.current_room, _recs36, reason='(auto: msg-31 damage killed object)', killer=s)
         for obj, oi in destroyed:
             _sc = oi['scene']
-            _hp_need = obj_hp_needed(oi)                            # v704f5
+            _hp_need = obj_hp_needed(oi, s.current_room)            # v704f5, v968f12e
             log('AUTOPVE', f'{s.current_pilot} destroyed obj {obj} "{oi["name"]}" '
                            f'(value {oi["value"]}, scene {_sc}) - damage crossed {_hp_need}')
             calib('SENT36', f'room={s.current_room} terrain={_trn} obj={obj} '
@@ -43395,7 +43760,8 @@ def _ingame_own_object_removed(s, tb, stored):
                                     and not (_fl5 is not None and _now_d - _fl5 < CRASHLAND_CAPTURE_GRACE_S)):
                                 _d5 = True; _d5_why = f'left a stopped damaged plane on ENEMY ground (scene {_near5[0]}, camp {_cc5}) - captured'
                             else:
-                                _d5_why = (f'left a damaged plane that had come to a stop (no movement, last hit {_hit_age:.0f} s ago) '
+                                _d5_why = (f'left a damaged plane that had come to a stop (no movement, '
+                                           + (f'last hit by a pilot {_hit_age:.0f} s ago' if _hit_age < 86400 else 'no hit by a pilot on record') + ') '
                                            f'on friendly / neutral ground - forced landing, pilot safe')
                     except Exception:
                         _d5 = True; _d5_why = 'destroyed (ground check failed)'
@@ -45736,6 +46102,23 @@ PRODQ71_LOG_GAP   = 5.0
 _PRODQ71_LOG_LAST = {}
 _PRODQ71_LOG_LOCK = threading.Lock()
 PRODQ71_MAX_SCENES = 64        # bound a malformed/hostile request; a terrain has <= 60 scenes
+# v968f12f [A REPLY TOO BIG FOR ONE DATAGRAM WEDGED THE PILOT'S WHOLE DOWNLINK] (Taurus 12-08 22:25 UTC, live v968f12d,
+# 'Volcano', room 261, terrain 15: 'RTB. No repair/rearm ... Extreme lag when leaving volcano arena, all the way out. Got a
+# waiting on server ... empty screens in HQ, Lobby etc all the way out again').
+# The log: his map screen asked for 18 scenes at once ('out 71'43' in messages14), the reply was ONE reliable datagram of
+# 7 + 18 x 83 = 1501 B (1513 B on the wire) and his client never ACKed it - 122 retransmissions in 120 s, then 'GAVE UP ...
+# downlink wedged'. The client's reliable receive is strictly in order: everything reliable sent after it sat in its queue
+# behind the hole - five repair grants 22:26:47-22:28:15, the destroy / score messages, then the HQ and lobby pages. He left
+# the damaged plane (plane lost by the v968f8q forced-landing rule, pilot safe) and walked out through empty screens. Again
+# at 22:45:52 (23 scenes, 1928 B, twice) and 22:48:58 (20 scenes); USMC_DC_PhiD in the same arena at 22:45:18 (18 scenes).
+# 17 scenes (1430 B on the wire) arrived six times in the same two sessions - the line is the 1472 B a UDP datagram can
+# carry in one Ethernet frame; this file already knows it (the 1889 B score table, the 1585 B GAME_DEF: 'never ACKed').
+# Volcano is the first map whose map screen shows 18+ scenes of a complex at once; no such reply in the three runs before.
+# NOW the reply goes out as packets of PRODQ71_REPLY_MAX records (8 = 683 B on the wire, the size of the panel pushes that
+# have gone out by the thousand), in request order. The client takes them as they come: its receiver (FUN_0048ea20) walks
+# the records and looks each scene up by the id in the record - it never counts them against the request, and the echoed
+# header is not read (FUN_00491a50).
+PRODQ71_REPLY_MAX = 8
 
 def _handle_scene_prodinfo_query_71(s, pl):
     """Answer an inbound msg-71 SCENE_TAG_PRODUCTION query with a well-formed INFO reply.
@@ -45757,10 +46140,13 @@ def _handle_scene_prodinfo_query_71(s, pl):
     trn = _probe_terrain_for_room(s.current_room)
     recs = [build_packed_info_71(sid, scene_prodinfo_arrays(s.current_room, trn, sid))
             for sid in idxs]
-    pkt = build_production_info_71(recs, hdr=hdr)
-    threading.Thread(
-        target=lambda: send_rel(s, pkt, f'<- PRODINFO 71 x{len(recs)} (query reply)', to=3.0),
-        daemon=True).start()
+    _step71 = PRODQ71_REPLY_MAX if PRODQ71_REPLY_MAX > 0 else len(recs)             # v968f12f: never one big datagram
+    _pkts71 = [(build_production_info_71(recs[_k:_k + _step71], hdr=hdr), len(recs[_k:_k + _step71]))
+               for _k in range(0, len(recs), _step71)]
+    def _send71():
+        for _j, (_pk, _n) in enumerate(_pkts71):
+            send_rel(s, _pk, f'<- PRODINFO 71 x{_n} (query reply' + (f' {_j + 1}/{len(_pkts71)})' if len(_pkts71) > 1 else ')'), to=3.0)
+    threading.Thread(target=_send71, daemon=True).start()
     _now = time.monotonic()
     _lk = (id(s), tuple(idxs))
     with _PRODQ71_LOG_LOCK:
@@ -45770,7 +46156,7 @@ def _handle_scene_prodinfo_query_71(s, pl):
             _PRODQ71_LOG_LAST[_lk] = _now
     if _emit:
         log('PRODQ71', f'{s.current_pilot} queried {len(idxs)} scene(s) {idxs} -> '
-                       f'replied 7+{len(recs)}*83 bytes (hdr echoed)')
+                       f'replied 7+{len(recs)}*83 bytes (hdr echoed) in {len(_pkts71)} packet(s)')
     return True
 
 
@@ -50232,6 +50618,7 @@ threading.Thread(
             'tournament_read_fn': extract_tournament_from_gamedef,   # v952f5: tournament editor defaults
             'physics_read_fn': extract_physics_from_gamedef,         # v968f10i: realism-factor sliders
             'rotation_read_fn': rotation_read,                       # v968f10k: team rotation status
+            'buildings_read_fn': buildings_read,                     # v968f12e: buildings dial
             'evs_parse_fn': evs_parse,                      # v958f5e: script library validation
             'version': VERSION}),                           # v798f5: shown on the live console
     daemon=True
