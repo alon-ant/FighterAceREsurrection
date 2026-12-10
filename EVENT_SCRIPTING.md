@@ -79,6 +79,13 @@ objective at the start; the best team wins.
 
 All four are in the Example scripts fold-out and in the server library.
 
+**Carrier battle (team; Battle of Midway, v968f12g).** Each side has an island and a carrier group; a side wins by holding
+every base with its own carrier afloat. The WINNER is not decided by the script but by the arena's win condition
+(General tab -> Win condition -> *Carrier battle*), so the script says *no winner*: it gives each team its objective at the start, a
+scoreboard (air kills 1 / 2, a ship 5, an island 25) every 30 minutes, and at the end of the event length - if the win
+condition has not ended the round before - a `final` line that calls the draw. Library: `Battle of Midway`. The three
+parts that belong together are listed in EVENTS.md, section 8.
+
 ---
 
 ## 3. The building blocks
@@ -118,6 +125,7 @@ a team's own column overrides it for that team only (a blank team cell inherits 
 | Capture a scene | per capture | any scene changing hands to the pilot's side |
 | Damage a scene | per 1 % | damage dealt to any scene's structures |
 | Destroy a bridge / tank / train | per kill | TC objects |
+| Sink a ship | per ship | any ship of a task group or a sea run - carrier, battleship, cruiser, cargo, U-boat (key `ship`; in the builder since v968f12g) |
 | Land a troop chute | per paratroop chute | troops landed, any scene |
 | Deliver supplies by landing | per tonne | landed and unloaded at a friendly field |
 | Air-drop supplies | per tonne | dropped by parachute onto a scene |
@@ -238,7 +246,7 @@ else - fly as a referee on the neutral side, or in a plane that cannot score, if
     "scene_trigger": 0, "scene_capture": 5, "scene_damage": 0,
     "capture_specific": {"46": 50}, "hold_specific": {"46": 1},
     "damage_specific": {"46": 2}, "supply_specific": {"12": 5},
-    "bridge": 5, "tank": 2, "train": 3, "troops_drop": 1,
+    "bridge": 5, "tank": 2, "train": 3, "ship": 5, "troops_drop": 1,
     "supply_delivered": 2, "supply_airdrop": 1, "building_repaired": 1
   },
   "teams": {                            // optional, per team: objective + overrides

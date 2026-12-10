@@ -359,7 +359,7 @@ for _stream in (sys.stdout, sys.stderr):
 # what a session log is read against when reconstructing which code served a run - so it must never
 # drift from the docstring again. v286 shipped with the banner still hardcoded to 'v285', which made
 # a live log claim the wrong build and sent a diagnosis down the wrong path. Bump VERSION only.
-VERSION = 'v968f12f'
+VERSION = 'v968f12g'
 
 HOST = "0.0.0.0"; PORT = 38999
 FA_EPOCH = 0x7C558180; STATUS_INDEX = 0x1FF
@@ -22017,8 +22017,26 @@ _FLEET_TRY_AT      = {}                   # key -> not before (a raise that fail
 _FLEET_WATCH_NEXT  = [0.0]
 _FLEET_MARK_LOCK   = threading.Lock()
 
+def fleet_no_respawn(g):
+    """v968f12g: the group's script says "respawn": false - once lost it stays lost until the arena is reset."""
+    try:
+        if not isinstance(g, dict) or 'respawn' not in g:
+            return False
+        v = g.get('respawn')
+        return v is False or str(v).strip().lower() in ('false', 'no', 'never', 'off', '0')
+    except Exception:
+        return False
+
+def fleet_wait_text(left_s):
+    """'back in N min' / 'due' / 'not this round' for a lost group with left_s seconds of its wait to go."""
+    if left_s == float('inf'):
+        return 'NOT coming back this round (its script says "respawn": false) - an arena reset brings it back'
+    return f'back in {left_s / 60.0:.0f} min' if left_s > 0 else 'due, raised when a pilot is in the arena'
+
 def fleet_respawn_seconds(g=None):
-    """How long a lost task group stays away."""
+    """How long a lost task group stays away. v968f12g: float('inf') for a group scripted "respawn": false."""
+    if fleet_no_respawn(g):
+        return float('inf')
     m = FLEET_RESPAWN_MODE
     try:
         if isinstance(m, str) and m.lower() == 'script':
@@ -22072,7 +22090,8 @@ def fleets_mark_lost(now=None):
             log('FLEET', f'room {f["room"]}: task group {f["name"]} (gid {gid}, camp {f["camp"]}) is LOST - flagship 0x{f["flag"]:04x} '
                          + ('destroyed' if fl is not None else 'gone')
                          + (f', {len(left)} escort(s) still afloat (they sail home)' if left else ', no ship of it afloat')
-                         + f'; a new group in {max(0.0, wait - (now - t)) / 60.0:.0f} min ({fleet_respawn_text()}) [v968f12d]')
+                         + (f'; a new group in {max(0.0, wait - (now - t)) / 60.0:.0f} min ({fleet_respawn_text()}) [v968f12d]'
+                            if wait != float('inf') else '; NO new group this round - the script says "respawn": false [v968f12g]'))
             out.append(key)
     return out
 
@@ -22268,8 +22287,7 @@ def navy_console(args, by='console'):
             out = [f'a lost task group comes back after {fleet_respawn_text()}. navy respawn hangar | script | <minutes>']
             for key, t in sorted(_FLEET_GONE_AT.items(), key=lambda kv: str(kv[0])):
                 _left = fleet_respawn_seconds(_FLEET_GONE_SCRIPT.get(key)) - (_now - t)
-                out.append(f'  room {key[0]} {key[1]}: lost {(_now - t) / 60.0:.0f} min ago - '
-                           + (f'back in {_left / 60.0:.0f} min' if _left > 0 else 'DUE (raised when a pilot is in the arena)'))
+                out.append(f'  room {key[0]} {key[1]}: lost {(_now - t) / 60.0:.0f} min ago - ' + fleet_wait_text(_left))
             return out
         if v == 'list':
             out = []
@@ -22282,7 +22300,7 @@ def navy_console(args, by='console'):
             _now = time.time()
             for key, t in sorted(_FLEET_GONE_AT.items(), key=lambda kv: str(kv[0])):
                 _left = fleet_respawn_seconds(_FLEET_GONE_SCRIPT.get(key)) - (_now - t)
-                out.append(f'waiting: room {key[0]} {key[1]} - ' + (f'back in {_left / 60.0:.0f} min' if _left > 0 else 'due, raised when a pilot is in the arena'))
+                out.append(f'waiting: room {key[0]} {key[1]} - ' + fleet_wait_text(_left))
             return out or ['no task groups at sea']
         if v == 'script' and len(args) >= 2:
             rid = int(args[1], 0); d, src = fleet_script_for_room(rid)
@@ -22292,7 +22310,9 @@ def navy_console(args, by='console'):
             for g in d.get('groups') or []:
                 out.append(f'  {g.get("name")!r} camp {g.get("camp")} {g.get("flagship")} + {g.get("escorts")} {g.get("formation", "ring")}/{g.get("spacing", 700)} m, '
                            f'spawn {g.get("spawn")} hdg {g.get("heading", 0)}, patrol {len(g.get("patrol") or [])} pt(s) {"loop" if g.get("loop", True) else "once"} '
-                           f'at {g.get("speed", 10)} m/s, back {fleet_respawn_seconds(g) / 60.0:.0f} min after a loss{"" if g.get("enabled", True) else " (DISABLED)"}'
+                           f'at {g.get("speed", 10)} m/s, '
+                           + ('NOT raised again after a loss ("respawn": false)' if fleet_no_respawn(g) else f'back {fleet_respawn_seconds(g) / 60.0:.0f} min after a loss')
+                           + ('' if g.get('enabled', True) else ' (DISABLED)')
                            + (' - station: the front' if str(g.get('station') or '').lower() == 'front' else ''))
             return out
         if v == 'spawn' and len(args) >= 3:
@@ -31573,6 +31593,77 @@ def arena_reset(room_id, winner_camp=None, reason='', by='console', rotate=None)
                 room_system_msg(room_id, 'The arena has been reset. Please leave the arena and re-enter.')
     threading.Thread(target=_run, daemon=True).start()
 
+# --- v968f12g [BASES AND CARRIER: A WIN RULE FOR CARRIER BATTLES] ---------------------------------------------------
+# Alon 12-10, an event on Midway (two scenes: Eastern Island US, Sand Island JP; one carrier group a side): 'Each team must
+# take out the opponents carrier and capture the island airbase to win ... it's a TC victory condition with a twist, if one
+# team takes both island bases but loses it's carrier then its a draw ... basically victory is having your carrier and both
+# bases under your control.'
+# Two settings of tc_win_mode, both judged by the once-a-minute win check like 'all' and 'eliminated':
+#   'carrier'       a country holds every scene -> the round ends. Its carrier afloat: it has won. Its carrier lost: DRAW.
+#                   (His 'basically' sentence; the enemy carrier does not come into it.)
+#   'carrier_sunk'  as above, but the round goes on while an ENEMY carrier is afloat - that side still has a deck to fly
+#                   from and can take a base back. (His 'take out the opponents carrier AND capture the island' sentence.)
+#                   The arena hears once that the holder must sink it.
+# 'Its carrier' = the scripted task groups of that country in this arena whose flagship is a carrier (the arena's fleet
+# script, else the map's): afloat while one of them has its flagship afloat; lost when all are booked lost (flagship
+# destroyed, v968f12d). A group that is back after its respawn wait is afloat again - so a carrier battle scripts its groups
+# "respawn": false (fleet_no_respawn above): sunk stays sunk until the arena is reset. A country with no carrier group in
+# the script is judged on the scenes alone ('none' = nothing to lose, nothing to sink). While a group is due and not yet
+# raised nothing is decided.
+TC_CARRIER_NOTE_GAP_S = 600.0
+_TC_CARRIER_NOTED = {}          # (room, what) -> time: the lines that are said / logged once in a while
+
+def tc_carrier_state(rid, camp):
+    """'afloat' | 'lost' | 'due' | 'none' - the carrier of a country in an arena (see the block above)."""
+    try:
+        script, _src = fleet_script_for_room(rid)
+        groups = []
+        for g in fleet_groups_on(script):
+            try:
+                if int(rotation_camp_for(rid, int(g.get('camp', 0)))) != int(camp):
+                    continue
+            except Exception:
+                continue
+            tok = str(g.get('flagship', 'carrier'))
+            cls = ship_class_lookup(tok, int(camp)) if SHIP_CLASSES else None
+            fam = ship_family(cls) if cls is not None else ('carrier' if tok.lower().startswith('carrier') else '')
+            if fam == 'carrier':
+                groups.append(g)
+        if not groups:
+            return 'none'
+        fleets_mark_lost()
+        lost = 0
+        for g in groups:
+            key = (rid, str(g.get('name') or ''))
+            if any(f.get('key') == key and f.get('lost_at') is None and _ship_afloat(f['flag']) for f in list(FLEETS.values())):
+                return 'afloat'
+            if key in _FLEET_GONE_AT:
+                lost += 1
+        return 'lost' if lost == len(groups) else 'due'
+    except Exception:
+        logx('TC', f'room {rid}: carrier state of camp {camp} not readable')
+        return 'due'
+
+def _tc_carrier_note(rid, what, now=None):
+    """True when this line was not said for the room in the last TC_CARRIER_NOTE_GAP_S."""
+    now = time.time() if now is None else now
+    k = (rid, what)
+    if now - _TC_CARRIER_NOTED.get(k, 0.0) < TC_CARRIER_NOTE_GAP_S:
+        return False
+    _TC_CARRIER_NOTED[k] = now
+    return True
+
+def tc_carrier_verdict(rid, mode, holder, camps):
+    """The country `holder` holds every scene. -> ('win', holder) | ('draw', None) | ('wait', why)."""
+    states = {int(c): tc_carrier_state(rid, int(c)) for c in set(list(camps) + [holder])}
+    if any(st == 'due' for st in states.values()):
+        return 'wait', f'a carrier group is due and not raised yet {states}'
+    if mode == 'carrier_sunk':
+        up = [c for c in sorted(states) if c != holder and states[c] == 'afloat']
+        if up:
+            return 'wait', up
+    return ('win', holder) if states[int(holder)] in ('afloat', 'none') else ('draw', None)
+
 def tc_check_win(room_id):
     """Once a minute (supply tick): the room's tc_win_mode setting decides."""
     try:
@@ -31615,10 +31706,32 @@ def tc_check_win(room_id):
     prev = last_owner.get(room_id)                  # None on the very first check
     last_owner[room_id] = {int(s): int(c) for s, c in table.items() if c is not None and c <= 7}
     round_camps = _base_camps or sorted(c for c in start[room_id] if c <= 4)
-    winner = None; eliminated = None
+    winner = None; eliminated = None; draw12g = None
     if mode in ('all', 'all_scenes', '1'):
         if len(owned) == 1:
             winner = next(iter(owned))
+    elif mode in ('carrier', 'carrier_sunk'):                     # v968f12g: every scene AND the carriers
+        if len(owned) == 1:
+            _holder = next(iter(owned))
+            _v12g, _w12g = tc_carrier_verdict(room_id, mode, _holder, round_camps)
+            if _v12g == 'win':
+                winner = _holder
+            elif _v12g == 'draw':
+                draw12g = _holder
+            elif isinstance(_w12g, list):                         # an enemy carrier is still afloat: the round goes on
+                if _tc_carrier_note(room_id, ('sink', _holder, tuple(_w12g))):
+                    _names = ' and '.join(tc_camp_full(c) for c in _w12g)
+                    try:
+                        tc_say(room_id, f'AI: {tc_camp_full(_holder)} holds every base - the {_names} carrier is still afloat. Sink it to win.')
+                    except Exception:
+                        pass
+                    log('TC', f'room {room_id}: {tc_camp_full(_holder)} (camp {_holder}) holds every scene; carrier(s) of camp(s) {_w12g} afloat - '
+                              f'the round goes on [tc_win_mode={mode}]')
+            elif _tc_carrier_note(room_id, ('due', _holder)):
+                log('TC', f'room {room_id}: camp {_holder} holds every scene but {_w12g} - not decided yet [tc_win_mode={mode}]')
+        else:
+            for _k12g in [k for k in list(_TC_CARRIER_NOTED) if k[0] == room_id]:
+                _TC_CARRIER_NOTED.pop(_k12g, None)                 # the bases are split again: the next time is news
     elif mode in ('eliminated', 'elim', 'wipeout', 'wipe', '2'):
         # v933f5 [ONE COUNTRY IS ELIMINATED] (user 10-19, replaces 'wipeout' = only one country
         # left, which on a 5-nation map never came): the round ends as soon as ANY country of the
@@ -31663,9 +31776,22 @@ def tc_check_win(room_id):
                 if len(gone) > 1:
                     log('TC', f'room {room_id}: {len(gone)} countries have no scenes left {gone} - '
                               f'ending on {tc_camp_full(eliminated)}')
-    if winner is not None or eliminated is not None:
+    if draw12g is not None:                                        # v968f12g: every base, no carrier
+        try:
+            _line12g = f'{tc_camp_full(draw12g)} holds every base but has lost its carrier - the battle is a DRAW.'
+            tc_say(room_id, 'AI: ' + _line12g)
+            room_system_msg(room_id, _line12g)
+        except Exception:
+            logx('TC', 'the draw line failed')
+        log('TC', f'room {room_id}: DRAW - {tc_camp_full(draw12g)} (camp {draw12g}) holds every scene, its carrier is lost [tc_win_mode={mode}]')
+    if winner is not None and mode in ('carrier', 'carrier_sunk'):
+        log('TC', f'room {room_id}: {tc_camp_full(winner)} (camp {winner}) holds every scene with its carrier afloat'
+                  + (' and no enemy carrier left' if mode == 'carrier_sunk' else '') + f' - it has won [tc_win_mode={mode}]')
+    if winner is not None or eliminated is not None or draw12g is not None:
         globals()['_RESET_IN_PROGRESS'].add(room_id)
         start.pop(room_id, None); last_owner.pop(room_id, None)
+        for _k12g in [k for k in list(_TC_CARRIER_NOTED) if k[0] == room_id]:
+            _TC_CARRIER_NOTED.pop(_k12g, None)
         if eliminated is not None:
             try:
                 tc_say(room_id, f'AI: {tc_camp_full(eliminated)} has been eliminated!')

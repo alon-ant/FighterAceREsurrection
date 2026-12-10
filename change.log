@@ -19474,3 +19474,80 @@ v968f12d  A LOST TASK GROUP COMES BACK: THE CLOCK, THE WAIT, THE RESET, THE LINE
      x18 (query reply) not ACKed" -> GAVE UP, then no repair. Now: no RELKEEP line for PRODINFO, no OVERSIZE line; land damaged,
      engine off -> repaired; leave -> HQ and lobby pages filled at once. Client log: "in 71'671" (8 records), nothing above.
   STATE: on disk only. NOT deployed, NOT banked (bank: v968f12a-stable; 12b, 12c (confirmed), 12d (live), 12e, 12f unbanked).
+
+
+2026-12-10 09:45 local  LIVE CHECK of v968f12f (the oversize reply, Volcano) - from the online logs
+  DEPLOYED by Alon: live runs v968f12f since 2026-12-09 22:35:49 UTC (run_20261209_223549.log, 9 h, 45,100 lines; restarted
+     12-10 07:36:46 UTC, same version). Copies: _scratch\logs1210\.
+  IN THOSE 9 HOURS: OVERSIZE lines 0. RELKEEP "GAVE UP" 0 (12-08: 5 in 25 minutes). Held PRODINFO 0 (12-08: 6). STALL-WATCH
+     "NOT ACKing" 0. The longest wait for any ACK: 0.1 s.
+  VOLCANO (room 261) ON THE NEW BUILD: Taurus 22:36-22:42 and 00:43-01:01 (17 min), USMC_DC_PhiD 01:32-02:27 (56 min),
+     AFG-Tomcat from 02:26 - the two pilots who wedged in every session of 12-08, after 6 to 13 minutes.
+     - repair reaches the client: PhiD granted 01:42:27 / 01:53:26 / 02:02:06 / 02:10:06, his plane reports the full load
+       0.1-0.3 s after each (ORDN "back on board (re-arm)"); Taurus granted 00:51:47 and leaves a sound plane at 01:00:57
+       ("clean exit ... no loss"; on 12-08 the same act was exit 0x53, plane lost).
+     - leaving: the lobby opens 0.2 s after msg 64 on all six leaves from the arena (12-08: 10.1 s both times).
+  NOT IN THE INFO LOG: the map requests themselves (PRODQ71 is a DEBUG tag), so no line shows "18 scenes asked, answered in
+     3 packets". What would: a client log of such a session - "out 71'43" (or bigger) followed by "in 71'671" twice and one
+     smaller, nothing above 671.
+  VERDICT: no trace of the wedge left in anything the live log records; the split itself is proven by the test, not yet
+     seen on the wire. Nothing changed on disk. Bank unchanged (v968f12a-stable).
+
+
+2026-12-10 16:20 local  v968f12g  [CARRIER BATTLES: A WIN RULE WITH THE CARRIERS + THE BATTLE OF MIDWAY EVENT SET]   (server.py + web_server.py)
+  ASKED (Alon 12-10): an event on Midway - each team a carrier group and an island airbase, period plane sets, 2 hr limit.
+     "Each team must take out the opponents carrier and capture the island airbase to win ... I need a script for battle group
+     movement and the event settings for victory (it's a TC victory condition with a twist, if one team takes both island bases
+     but loses it's carrier then its a draw) basically victory is having your carrier and both bases under your control."
+  WHAT WAS THERE: Midway (terrain 12) has exactly two scenes, 4.3 km apart inside one atoll - Eastern Island (0, US) and Sand
+     Island (1, JP). tc_win_mode knew 'all' (one country owns every scene) and 'eliminated'; nothing looked at ships. A lost
+     task group came back after the hangar wait (36 min, v968f12d) - a sunk carrier would be afloat again half an hour later.
+     The event script engine names a winner by points or kills only.
+  NEW 1 - WIN CONDITION "Carrier battle" (web: General tab -> Win condition; settings_json tc_win_mode), judged by the same
+     once-a-minute check as the others:
+       carrier        one country owns every scene -> the round ends: "<Country> has won!" when its carrier is afloat,
+                      "<Country> holds every base but has lost its carrier - the battle is a DRAW." when not; arena reset
+                      either way. The enemy carrier does not come into it (his "basically" sentence and the "twist").
+       carrier_sunk   the same, but while an ENEMY carrier is afloat the round goes on (that side still has a deck to fly
+                      from and can take a base back) - the arena hears once "<Country> holds every base - the <other> carrier
+                      is still afloat. Sink it to win." (his "take out the opponents carrier AND capture" sentence).
+     "Its carrier" = the scripted task groups of that country in the arena whose flagship is a carrier: afloat while one has
+     its flagship afloat, lost when all are booked lost. A country with no carrier group is judged on the scenes alone; while
+     a group is due and not raised nothing is decided. The two readings of his message differ only in whether the round ends
+     while the loser still has a carrier - both are in the list, the choice is his.
+  NEW 2 - "respawn": false on a group of a fleet script: once lost it is not raised again, whatever `navy respawn` says, until
+     the arena is reset. `navy list` / `navy script <room>` / `navy respawn` say "NOT coming back this round". Every other
+     group keeps the v968f12d rule.
+  NEW 3 - the script builder of the Events tab has the row "Sink a ship" (key `ship`, awarded by the server since ships can
+     be sunk): before, a form edit rebuilt "points" from its own rows and dropped the key.
+  THE EVENT SET (for the Midway arena):
+     - _scratch\midway_event\midway_event_naval_task_groups.json -> Flight & ground tab -> Naval task groups. "Kido Butai" (JP)
+       is raised 45 km north-west of the atoll, "Task Force 16" (US) 45 km north-east; each carrier + cruiser + battleship in
+       a 700 m ring, 8 m/s (15.5 kn), "respawn": false. 42 min in to an 8 x 5 km box, then round it, one lap 55 min; 14 km
+       from its own island and 17 from the enemy's at the nearest corner. The routes mirror each other about the line between
+       the islands. Sailed with the server's own ship drive for 130 simulated minutes (sim_fleet_script.py): both reach the
+       box at 42.3 min, pass the first corner again at 97.0, no leg near land (8 km at the nearest), the two groups never
+       nearer than 18.7 km (ship guns reach 2.4), escorts within 250 m of their ring.
+     - event_scripts\Battle of Midway.json (the server library) -> Events tab: team, victory "none" (the win condition names
+       the winner), objectives per team, air kill 1 / bomber 2 / ship 5 / an island 25, update every 30 min, "final" = "TIME UP
+       ... No side holds both islands - a DRAW." Event mode with Event length 120 is the 2 hr limit.
+     - docs: EVENTS.md section 8 (the three settings that belong together, restarting the fleets before the fight with
+       `navy del <gid>`), EVENT_SCRIPTING.md (the recipe, the ship row).
+  KNOWN: the task groups are raised when the first pilot ENTERS the arena, not at the fight - an assembly of half an hour finds
+     them most of the way in. `navy del <gid>` for both before the Fly button is lit puts them back (raised anew within a
+     minute); an arena reset does too. The plane sets were not part of this.
+  FILES: server.py v968f12g (sha1 6af12f024bb1; before: _scratch\server.py.bak_v968f12f 3231dc7ced0a), web_server.py
+     (82cf53773d2e; before: _scratch\web_server.py.bak_v968f12f abfe69442863). Working files: _scratch\midway_event\.
+  TESTS (this PC, Python 3.10.12): _scratch\test_12g.py 47 / 0 - the no-respawn group over three simulated hours and an arena
+     reset; the carrier state (afloat / lost / due / none, two groups, a battleship-led group, a script switched off); both
+     win rules through tc_check_win (win, draw, the round going on, the line said once, groups not raised yet, an arena
+     without carrier groups); 'all' / 'eliminated' / 'off' as before. Regression: all other test files as on v968f12f.
+     The editor page and its Save through the real handler on a COPY of fa_server.db: both options listed, 'carrier' and
+     'carrier_sunk' stored, the fleet script stored with "respawn": false and read back by the server, the event script
+     accepted by the Save check; the builder keeps "ship": 5 through a form edit (headless browser). NOT flown: no carrier
+     has been sunk and no island taken on this build.
+  HOW TO VERIFY (local): an arena on Midway, the three settings; enter -> "AI: Kido Butai has put to sea." (JP) / "Task Force
+     16 ..." (US), `navy script <room>` shows both "NOT raised again after a loss". `ship sink <onum> now` on a flagship ->
+     FLEET "... is LOST ... NO new group this round". Take the other island (or `tc` capture tools) -> within a minute TC
+     "DRAW - ..." or "... has won", then the reset.
+  STATE: on disk only. NOT deployed, NOT banked (bank: v968f12a-stable; live: v968f12f).

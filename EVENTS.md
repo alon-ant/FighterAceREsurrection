@@ -274,3 +274,24 @@ the next round.
 end it.
 
 *Quick vote:* `poll start all 60 Next arena? | Pacific | Europe | Africa`.
+
+## 8. A carrier battle (v968f12g) - the Battle of Midway set-up
+
+A round that is won by holding every base with your own carrier afloat. Three settings of the arena belong together:
+
+| Where (web: Admin -> arena -> Settings) | Setting | Value |
+| --- | --- | --- |
+| General -> Win condition | **Carrier battle** | *one country owns every scene -> it has won if its carrier is afloat, a DRAW if its carrier is lost*. The second form, *enemy carrier must be sunk too*, lets the round go on while the other side still has a carrier to fly from. |
+| Flight & ground -> Naval task groups | the fleet script | one carrier group per side, each with `"respawn": false` - a sunk carrier stays sunk until the arena is reset. Without it the group is back after the respawn wait and counts as afloat again. |
+| Events | event mode, Event length 120, the script `Battle of Midway` | the time limit and the scoreboard; the script names no winner - at time up it calls the draw. |
+
+What the server does: once a minute it looks at the scenes. One country holding all of them ends the round - `<Country> has
+won!` when a carrier group of that country still has its flagship afloat, `<Country> holds every base but has lost its
+carrier - the battle is a DRAW.` when not - and the arena resets as after any win. With the second form the arena hears
+`<Country> holds every base - the <other> carrier is still afloat. Sink it to win.` once, and the round goes on. A country
+without a carrier group in the script is judged on the scenes alone.
+
+The task groups are raised when the FIRST pilot enters the arena, not at the fight, and start steaming at once. To put
+them back on their start points before the fight (nobody on a deck yet - keep the Fly button grey): console `navy list`
+for the two group numbers, `navy del <gid>` for each; they are raised anew within a minute. An arena reset does the same.
+`navy list` / `navy script <room>` show a lost group as "NOT coming back this round".
