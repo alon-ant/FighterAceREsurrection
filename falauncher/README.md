@@ -93,6 +93,26 @@ with the PC's MachineGuid mixed in as a second secret, stored as hex after a
 Windows installation. Unticking the checkbox deletes the file. The checkbox
 state is `SavePassword=1/0` in launcher.ini. Link with `-lcrypt32`.
 
+## Japanese (v5.9, L-FIX-17)
+
+The game client starts in Japanese when `/Japan` is on its command line: menus, dialogs, help, tips,
+plane descriptions and key names are read from the Japanese folders of the game's own data files (they
+are part of every install), drawn with Windows' own MS UI Gothic / MS PGothic. The third checkbox of the
+strip under the login page,
+
+    [ ] 日本語 / Japanese  (start the game in Japanese)
+
+puts the switch right after `/NET /Name:<pid>` and is remembered as `Japanese=1` / `0` in launcher.ini.
+
+- The box decides alone. A `/Japan` typed into `LaunchArgs` by hand is taken out of the line.
+- First start, no `Japanese=` in the ini yet: ticked when `LaunchArgs` already carries `/Japan`, or
+  when Windows itself is Japanese (the rule of the 2009 launcher: regional setting `sLanguage` = JPN,
+  or the system / user locale is 0x0411). The first click writes the key.
+- `launcher_stage.txt` shows it: `C: Japanese ON ...`, `L2: JAPANESE - /Japan goes on the client's
+  command line`, and the `L3: cmd =` line itself.
+
+The server speaks English to everybody; a pilot's name is Latin letters and digits in either language.
+
 ## Releasing a launcher build (sign, publish, manifest)
 
 `release_launcher.bat <version> "notes shown to pilots" [nosign]` does the whole release on this PC:

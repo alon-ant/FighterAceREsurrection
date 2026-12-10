@@ -6,8 +6,8 @@
 1 24 "fa_launcher.manifest"
 
 1 VERSIONINFO
-FILEVERSION     5,8,0,0
-PRODUCTVERSION  5,8,0,0
+FILEVERSION     5,9,0,0
+PRODUCTVERSION  5,9,0,0
 FILEOS          0x40004L
 FILETYPE        0x1L
 BEGIN
@@ -17,12 +17,12 @@ BEGIN
     BEGIN
       VALUE "CompanyName",      "Fighter Ace Revival Project"
       VALUE "FileDescription",  "Fighter Ace 4.2 Launcher and Installer"
-      VALUE "FileVersion",      "5.8.0.0"
+      VALUE "FileVersion",      "5.9.0.0"
       VALUE "InternalName",     "fa_launcher"
       VALUE "LegalCopyright",   "Fighter Ace community game-preservation project"
       VALUE "OriginalFilename", "FighterAce42_Setup.exe"
       VALUE "ProductName",      "Fighter Ace 4.2 Revival"
-      VALUE "ProductVersion",   "5.8.0.0"
+      VALUE "ProductVersion",   "5.9.0.0"
     END
   END
   BLOCK "VarFileInfo"

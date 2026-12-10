@@ -438,6 +438,27 @@
 //     disc's and not the one in launcher\redist; launcher_stage.txt without
 //     'I: kept over the disc copy: vcncnet.ini' after an install.
 //     Revert by: delete ReassertRedist and its one call in DoCopyInstall.
+// 2026-12-10: launcher v5.9 - L-FIX-17: Japanese. The game client switches
+//     its whole text layer to Japanese when it is started with /Japan on its
+//     command line (FA.exe 0x440004: setlocale "japanese", then every text is
+//     read from the J folders of the game's own archives - TXTJ, DLGSJ, SYSJ,
+//     TIPSJ, DESCRJ; the fonts are Windows' MS UI Gothic / MS PGothic). In
+//     2009 the original launcher (FAStart.exe 0x4059be / 0x4076d0) added the
+//     switch by itself on a Japanese Windows. Now a third checkbox in the
+//     strip, between 'Save password' and 'Debug mode':
+//         [ ] Japanese  (start the game in Japanese)   - with the kanji label
+//     Ticked = /Japan is put right after /NET /Name:<pid>; persisted as
+//     Japanese=1/0 in launcher.ini. The box is the only authority: a /Japan
+//     typed into LaunchArgs by hand is taken out of the line and the box
+//     decides. First start (no Japanese= key yet): ticked when LaunchArgs
+//     already carries /Japan (a hand-edited ini keeps working), or when
+//     Windows itself is Japanese - the 2009 rule: HKCU\Control Panel\
+//     International\sLanguage = JPN, or the system / user locale is 0x0411.
+//     Falsify by: the box ticked and no /Japan in the 'L3: cmd =' line of
+//     launcher_stage.txt (or two of them); the box unticked and /Japan there;
+//     the choice not surviving a restart.
+//     Revert by: delete the L-FIX-17 blocks (config key, helpers, checkbox,
+//     the launch line) and put STRIP_H back to 48.
 // ============================================================================
 
 #ifndef UNICODE
@@ -520,6 +541,11 @@ struct Config {
     // L-FIX-15: 'Save password' checkbox state. Persisted as SavePassword=1/0
     // in launcher.ini; the password itself lives encrypted in savedlogin.dat.
     bool savePassword = false;
+    // L-FIX-17: 'Japanese' checkbox state - /Japan on the client's command
+    // line. Persisted as Japanese=1/0 in launcher.ini; japaneseSet = the key
+    // was in the ini (else the first-start default is worked out in wWinMain).
+    bool japanese = false;
+    bool japaneseSet = false;
     // L-FIX-14: self-update. UpdateUrl points at a key=value manifest
     // (version=, url=, optional sha256= and notes=). AutoUpdate=0 disables.
     std::wstring updateUrl =
@@ -528,8 +554,8 @@ struct Config {
 };
 // L-FIX-14: the compiled version - the ONLY place to bump on a release. The
 // manifest's version= is compared against this numerically (dotted parts).
-static const wchar_t* LAUNCHER_VERSION = L"5.8";
-static const wchar_t* LAUNCHER_FIXTAG  = L"L-FIX-16";
+static const wchar_t* LAUNCHER_VERSION = L"5.9";
+static const wchar_t* LAUNCHER_FIXTAG  = L"L-FIX-17";
 static std::wstring MakeAbsolute(const std::wstring& url);   // fwd (L-FIX-5 uses it early)
 static bool GameExeExistsIn(const std::wstring& dir);        // fwd (L-FIX-13 uses it in LaunchGame)
 
@@ -573,6 +599,45 @@ static std::wstring ExeDir() {
 static bool FileExists(const std::wstring& p) {
     DWORD a = GetFileAttributesW(p.c_str());
     return a != INVALID_FILE_ATTRIBUTES && !(a & FILE_ATTRIBUTE_DIRECTORY);
+}
+
+// ----------------------------------------------------------------------------
+//  L-FIX-17: Japanese
+// ----------------------------------------------------------------------------
+// The launch arguments without any /Japan of their own (case-blind, a whole
+// word between blanks, never inside a "quoted group"); *had = one was there.
+static std::wstring ArgsWithoutJapan(const std::wstring& args, bool* had = nullptr) {
+    std::wstring out; bool inQuote = false, found = false;
+    size_t i = 0, n = args.size();
+    while (i < n) {
+        wchar_t c = args[i];
+        if (c == L'"') { inQuote = !inQuote; out += c; ++i; continue; }
+        bool wordStart = !inQuote && (i == 0 || args[i - 1] == L' ' || args[i - 1] == L'\t');
+        if (wordStart && i + 6 <= n && _wcsnicmp(args.c_str() + i, L"/Japan", 6) == 0 &&
+            (i + 6 == n || args[i + 6] == L' ' || args[i + 6] == L'\t')) {
+            found = true; i += 6;
+            while (i < n && (args[i] == L' ' || args[i] == L'\t')) ++i;   // the blanks after it go too
+            continue;
+        }
+        out += c; ++i;
+    }
+    while (!out.empty() && (out.back() == L' ' || out.back() == L'\t')) out.pop_back();
+    if (had) *had = found;
+    return out;
+}
+// Windows itself is Japanese - the test of the 2009 launcher (FAStart.exe
+// 0x4059be): sLanguage of the user's regional settings is JPN, or the system
+// or the user locale is 0x0411.
+static bool WindowsIsJapanese() {
+    if (GetSystemDefaultLCID() == 0x0411 || GetUserDefaultLCID() == 0x0411) return true;
+    wchar_t buf[16] = L""; DWORD cb = sizeof buf; DWORD type = 0; HKEY k = nullptr;
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Control Panel\\International", 0, KEY_READ, &k) == ERROR_SUCCESS) {
+        LONG r = RegQueryValueExW(k, L"sLanguage", nullptr, &type, (LPBYTE)buf, &cb);
+        RegCloseKey(k);
+        buf[15] = 0;
+        if (r == ERROR_SUCCESS && type == REG_SZ && _wcsicmp(buf, L"JPN") == 0) return true;
+    }
+    return false;
 }
 
 static bool LoadConfig(const std::wstring& ini, Config& cfg, std::wstring& err) {
@@ -623,6 +688,12 @@ static bool LoadConfig(const std::wstring& ini, Config& cfg, std::wstring& err) 
             std::transform(lv.begin(), lv.end(), lv.begin(), ::towlower);
             cfg.savePassword = (lv == L"true" || lv == L"1" || lv == L"yes");
         }
+        else if (lk == L"japanese") {                       // L-FIX-17
+            std::wstring lv = v;
+            std::transform(lv.begin(), lv.end(), lv.begin(), ::towlower);
+            cfg.japanese = (lv == L"true" || lv == L"1" || lv == L"yes");
+            cfg.japaneseSet = true;
+        }
         else if (lk == L"gameinstalled") {
             std::wstring lv = v;
             std::transform(lv.begin(), lv.end(), lv.begin(), ::towlower);
@@ -654,8 +725,11 @@ static HWND          g_debugChk = nullptr;
 // L-FIX-15: the strip now has two rows - 'Save password' above 'Debug mode'.
 static HWND          g_savePwChk = nullptr;
 #define IDC_SAVEPW     2002
+// L-FIX-17: three rows now - 'Save password', 'Japanese', 'Debug mode'.
+static HWND          g_japanChk = nullptr;
+#define IDC_JAPANESE   2003
 #define STRIP_ROW      22
-#define STRIP_H        48
+#define STRIP_H        70
 #define WM_DO_DOWNLOAD (WM_APP + 1)
 #define WM_DO_NAVIGATE (WM_APP + 2)
 #define NAV_RETRY_TIMER 1001
@@ -2650,11 +2724,17 @@ static bool LaunchGame(const std::wstring& pid, std::wstring& err,
         DWORD n = GetShortPathNameW(client.c_str(), sp, MAX_PATH * 2);
         if (n > 0 && n < MAX_PATH * 2) exeForCmd = sp;
     }
+    // L-FIX-17: the Japanese box decides about /Japan - one typed into
+    // LaunchArgs is taken out, the box's own goes right after /Name:<pid>.
+    std::wstring tailArgs = ArgsWithoutJapan(g_cfg.launchArgs);
+    std::wstring jp = g_cfg.japanese ? L" /Japan" : L"";
+    Stage(g_cfg.japanese ? L"L2: JAPANESE - /Japan goes on the client's command line"
+                         : L"L2: language: the client's own (no /Japan)");
     std::wstring cmd;
     if (exeForCmd.find(L' ') == std::wstring::npos)
-        cmd = exeForCmd + L" /NET /Name:" + pid + L" " + g_cfg.launchArgs;
+        cmd = exeForCmd + L" /NET /Name:" + pid + jp + L" " + tailArgs;
     else
-        cmd = L"\"" + client + L"\" /NET /Name:" + pid + L" " + g_cfg.launchArgs;
+        cmd = L"\"" + client + L"\" /NET /Name:" + pid + jp + L" " + tailArgs;
     Stage((L"L3: cmd = " + cmd).c_str());
 
     STARTUPINFOW si; ZeroMemory(&si, sizeof si); si.cb = sizeof si;
@@ -3281,7 +3361,8 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_SIZE:
         if (g_web) { g_web->put_Width(LOWORD(lp)); g_web->put_Height(std::max(0, (int)HIWORD(lp) - STRIP_H)); }
         if (g_savePwChk) MoveWindow(g_savePwChk, 8, (int)HIWORD(lp) - STRIP_H + 3, LOWORD(lp) - 16, STRIP_ROW - 2, TRUE);   // L-FIX-15
-        if (g_debugChk) MoveWindow(g_debugChk, 8, (int)HIWORD(lp) - STRIP_H + 3 + STRIP_ROW, LOWORD(lp) - 16, STRIP_ROW - 2, TRUE);
+        if (g_japanChk) MoveWindow(g_japanChk, 8, (int)HIWORD(lp) - STRIP_H + 3 + STRIP_ROW, LOWORD(lp) - 16, STRIP_ROW - 2, TRUE);   // L-FIX-17
+        if (g_debugChk) MoveWindow(g_debugChk, 8, (int)HIWORD(lp) - STRIP_H + 3 + 2 * STRIP_ROW, LOWORD(lp) - 16, STRIP_ROW - 2, TRUE);
         return 0;
     case WM_COMMAND:
         if (LOWORD(wp) == IDC_SAVEPW && HIWORD(wp) == BN_CLICKED) {
@@ -3291,6 +3372,20 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                           L"; Save password checkbox (1 = keep the login password in savedlogin.dat, encrypted for this Windows user on this computer):");
             if (g_cfg.savePassword) Stage(L"C: save password ON - stored after the next successful login");
             else                    ForgetSavedLogin();
+            if (g_web) {                                     // give the focus back to the page
+                IOleWindow* ow = nullptr;
+                if (SUCCEEDED(g_web->QueryInterface(IID_IOleWindow, (void**)&ow)) && ow) {
+                    HWND hb = nullptr; ow->GetWindow(&hb); if (hb) SetFocus(hb); ow->Release();
+                }
+            }
+        }
+        if (LOWORD(wp) == IDC_JAPANESE && HIWORD(wp) == BN_CLICKED) {
+            // L-FIX-17: remember the choice in launcher.ini and log it
+            g_cfg.japanese = (SendMessageW(g_japanChk, BM_GETCHECK, 0, 0) == BST_CHECKED);
+            g_cfg.japaneseSet = true;
+            SaveIniValues({ { L"Japanese", g_cfg.japanese ? L"1" : L"0" } },
+                          L"; Japanese checkbox (1 = start the game in Japanese: /Japan on the client's command line):");
+            Stage(g_cfg.japanese ? L"C: Japanese ON (/Japan)" : L"C: Japanese off");
             if (g_web) {                                     // give the focus back to the page
                 IOleWindow* ow = nullptr;
                 if (SUCCEEDED(g_web->QueryInterface(IID_IOleWindow, (void**)&ow)) && ow) {
@@ -3373,6 +3468,16 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR lpCmdLine, int nCmd) {
     // L-FIX-12b: version banner as the first stage line of every run, so a
     // stale exe is visible at a glance in launcher_stage.txt.
     Stage((std::wstring(L"V: launcher v") + LAUNCHER_VERSION + L" (" + LAUNCHER_FIXTAG + L")").c_str());
+    // L-FIX-17: no Japanese= in the ini yet - a /Japan in LaunchArgs or a
+    // Japanese Windows ticks the box; the first click writes the key.
+    if (!g_cfg.japaneseSet) {
+        bool inArgs = false; ArgsWithoutJapan(g_cfg.launchArgs, &inArgs);
+        bool win = WindowsIsJapanese();
+        g_cfg.japanese = inArgs || win;
+        Stage(inArgs ? L"C: Japanese ON by default - LaunchArgs carries /Japan"
+              : win  ? L"C: Japanese ON by default - Windows is Japanese"
+                     : L"C: Japanese off by default");
+    }
     // L-FIX-14: self-update check. Returns true when a newer exe was installed
     // and relaunched (or the pilot must restart by hand) - this process exits.
     if (CheckForLauncherUpdate(lpCmdLine)) { OleUninitialize(); return 0; }
@@ -3456,7 +3561,7 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR lpCmdLine, int nCmd) {
     wc.lpszClassName = L"FALauncherWnd";
     RegisterClassW(&wc);
 
-    int W = g_cfg.windowW, H = g_cfg.windowH + STRIP_H;   // L-FIX-13/15: room for the two-row checkbox strip
+    int W = g_cfg.windowW, H = g_cfg.windowH + STRIP_H;   // L-FIX-13/15/17: room for the three-row checkbox strip
     int sx = (GetSystemMetrics(SM_CXSCREEN) - W) / 2;
     int sy = (GetSystemMetrics(SM_CYSCREEN) - H) / 2;
     g_mainWnd = CreateWindowW(L"FALauncherWnd", L"FA Secure Launcher",
@@ -3467,7 +3572,7 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR lpCmdLine, int nCmd) {
         RECT rc; GetClientRect(g_mainWnd, &rc);
         g_debugChk = CreateWindowW(L"BUTTON", L"Debug mode  (launch FA42D.EXE instead of FA42R.EXE)",
                                    WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_AUTOCHECKBOX,
-                                   8, rc.bottom - STRIP_H + 3 + STRIP_ROW, rc.right - 16, STRIP_ROW - 2,
+                                   8, rc.bottom - STRIP_H + 3 + 2 * STRIP_ROW, rc.right - 16, STRIP_ROW - 2,
                                    g_mainWnd, (HMENU)IDC_DEBUGMODE, hInst, nullptr);
         if (g_debugChk) {
             SendMessageW(g_debugChk, WM_SETFONT, (WPARAM)GetStockObject(DEFAULT_GUI_FONT), TRUE);
@@ -3484,6 +3589,17 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR lpCmdLine, int nCmd) {
             SendMessageW(g_savePwChk, BM_SETCHECK, g_cfg.savePassword ? BST_CHECKED : BST_UNCHECKED, 0);
         }
         Stage(g_cfg.savePassword ? L"C: save password ON from ini" : L"C: save password off");
+        // L-FIX-17: 'Japanese' checkbox, middle row of the strip. The label starts with the word in
+        // kanji (U+65E5 U+672C U+8A9E) so a Japanese pilot finds it without English.
+        g_japanChk = CreateWindowW(L"BUTTON", L"\u65E5\u672C\u8A9E / Japanese  (start the game in Japanese)",
+                                   WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_AUTOCHECKBOX,
+                                   8, rc.bottom - STRIP_H + 3 + STRIP_ROW, rc.right - 16, STRIP_ROW - 2,
+                                   g_mainWnd, (HMENU)IDC_JAPANESE, hInst, nullptr);
+        if (g_japanChk) {
+            SendMessageW(g_japanChk, WM_SETFONT, (WPARAM)GetStockObject(DEFAULT_GUI_FONT), TRUE);
+            SendMessageW(g_japanChk, BM_SETCHECK, g_cfg.japanese ? BST_CHECKED : BST_UNCHECKED, 0);
+        }
+        if (g_cfg.japaneseSet) Stage(g_cfg.japanese ? L"C: Japanese ON from ini (/Japan)" : L"C: Japanese off");
     }
 
     // Realise the window BEFORE hosting the control: the WebBrowser control's
