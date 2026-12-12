@@ -19551,3 +19551,1064 @@ v968f12d  A LOST TASK GROUP COMES BACK: THE CLOCK, THE WAIT, THE RESET, THE LINE
      FLEET "... is LOST ... NO new group this round". Take the other island (or `tc` capture tools) -> within a minute TC
      "DRAW - ..." or "... has won", then the reset.
   STATE: on disk only. NOT deployed, NOT banked (bank: v968f12a-stable; live: v968f12f).
+
+
+2026-12-10 16:45 local  RESEARCH - LAUNCHING THE GAME IN JAPANESE (nothing changed on disk)
+  ASKED (Alon, with the original FAStart.ini: WicketServer4-6 = "FA Japanese ...,fighterace.ketsujin.com/wicketfaXF,<exe>"): "the
+     original game files work on both English and Japanese, it depends on the ticket downloaded ... find out what needs to be
+     done to launch the game in Japanese".
+  FOUND
+   - THE SWITCH IS A COMMAND-LINE OPTION OF THE CLIENT: /Japan (FA.exe 0x440004, compared with the CRT's case-blind string
+     compare against each argument; present in FA.exe, FA42b.exe and FA42r.exe). It sets two globals (0xc6e8ac, 0xcb5c68),
+     calls setlocale(LC_ALL, "japanese") and _setmbcp(locale) - the log gets "setlocale  return ..." / "_setmbcp: success".
+   - WHAT THE GLOBALS DO: every text resource is read from its J twin - SYSJ\ (bug.str, buttons.str, CampsNames.str), TXTJ\,
+     DLGSJ\, DLGJ_HELPS\, TIPSJ\, PLANES\DESCRJ\, GameDefsJ\, BackPictGamesJ\, FONTS\FontsJ.cfg - and the dialog font
+     sizes change (FUN_00420b50). All of it is in the installed Data00..07.all (PRF reader): TXTJ 53 files, every one of the
+     17 TXT files has its twin (Shift-JIS, e.g. TXTJ\Texts.str 7,085 B), DLGSJ 125, DESCRJ 530, TIPSJ 162, GameDefsJ 136.
+     Japanese fonts are not bitmaps: FONTS\*.q6 are LOGFONT descriptions - "MS UI Gothic" (17) and "MS PGothic" (2), charset
+     SHIFTJIS - drawn by Windows (C:\games\FA\fontdump holds the dump).
+   - WHO ADDED THE SWITCH IN 2009: the launcher, not the ticket. FAStart.exe 0x4059be: Japanese when HKCU\Control Panel\
+     International\sLanguage is "JPN" or the system or user locale is 0x411; then 0x4076d0 hands "/Japan" to the launch as
+     an extra argument (and its own dialog font gets charset 0x80). Our ticket template's command line (offset 336) has no
+     /Japan; no Japanese ticket exists here to compare, so what wicketfaXF itself added is not known.
+   - OUR LAUNCHER builds the line itself: <client> /NET /Name:<pid> <LaunchArgs of launcher.ini>. So today: LaunchArgs=/Japan
+     /MK:0 "..." (the switch outside the quoted group) starts the client in Japanese. No server change is needed for that.
+  SERVER SIDE, FOR JAPANESE PILOTS (seen in the code, not changed):
+   - lobby chat (_handle_chat_pl) decodes as ASCII with 'replace' and re-encodes: Shift-JIS text is destroyed. In-game chat
+     (reflect_chat_20) relays the bytes untouched unless the word filter or the prefix rule rewrites the line.
+   - pilot names: letters, digits, - and _ only (pilot_create_validate) - Japanese names are refused.
+   - everything the server says (AI lines, system lines, MOTD, lobby news, web pages) is English; it shows as it is.
+   - no place found where the client tells the server its language (only part of the ~60 readers of the two globals read).
+  NOT TESTED: nobody has started the client with /Japan here - whether a non-Japanese Windows draws the text (the fonts ship
+     with Windows 10 / 11 as far as known) is for the first try. FA42D.EXE (debug client of the Deluxe ISO) is not on this PC.
+
+
+2026-12-10 18:35 local  launcher v5.9 - L-FIX-17: the Japanese checkbox   (falauncher\ only; no server change)
+  ALON 12-10: "ok tested with a manual edit to the launcher ini. you can build a new version of the launcher and add a checkbox
+     for Japanese" (after the research entry above: /Japan on the client's command line).
+  NEW: a third checkbox in the strip under the login page, between 'Save password' and 'Debug mode':
+          [ ] <the word in kanji> / Japanese  (start the game in Japanese)
+     Ticked = the launch line is  <client> /NET /Name:<pid> /Japan <LaunchArgs>;  remembered as Japanese=1/0 in launcher.ini
+     (written at the first click, like DebugMode / SavePassword). The window is 22 px taller (strip 48 -> 70).
+     - the box decides alone: a /Japan typed into LaunchArgs is taken out of the line (a whole word outside the quoted group,
+       any case), so the hand-edited ini of the test neither doubles the switch nor defeats an unticked box.
+     - first start, no Japanese= key yet: ticked when LaunchArgs carries /Japan, or when Windows itself is Japanese - the
+       rule of the 2009 launcher (sLanguage = JPN, or system / user locale 0x0411). Not asked for in so many words; it is
+       what FAStart.exe did, and the box overrides it.
+     - launcher_stage.txt: "C: Japanese ON from ini (/Japan)" / "ON by default - ..." / "off", "L2: JAPANESE - /Japan goes on
+       the client's command line", and the L3 cmd line.
+  FILES: falauncher\fa_launcher.cpp (sha1 204aa0c49e6b; before: _scratch_fa_launcher.cpp.bak_v58), fa_launcher.rc 5.9.0.0
+     (before: _scratch_fa_launcher.rc.bak_v58), README.md (section "Japanese (v5.9, L-FIX-17)"), fa_launcher_v5.9.exe
+     (1,223,168 B, UNSIGNED, sha1 e2b6c19e49c0) built with the v5.7 / v5.8 command line (the same toolchain rebuilds v5.8
+     to within 6 bytes of the published one). The patch: _scratch\patch_launcher_v59.py. installer.nsi unchanged (its
+     guard asks for 5.8 or later); compiled\ and launcher_version.txt untouched - release_launcher.bat does those.
+  TESTS: compiles clean. The /Japan stripper: 11 cases on its own (front, middle, end, upper case, twice, inside the quoted
+     group = left alone, "/Japanese" = another word, empty). The exe carries the label, the version resource 5.9.0.0 and
+     L-FIX-17. NOT RUN: the window cannot be started from here - the checkbox, its place in the strip and the launch line
+     are for the first start on the PC.
+  HOW TO VERIFY: put fa_launcher_v5.9.exe in the game's launcher folder as fa_launcher.exe (keep the old one). Three boxes;
+     the Japanese one ticked already if LaunchArgs still has /Japan. Log in: launcher_stage.txt "L3: cmd = ... /NET
+     /Name:<pid> /Japan /MK:0 ..." - once. Untick, log in again: no /Japan, the game in English. launcher.ini has Japanese=0.
+  RELEASE (his): release_launcher.bat 5.9 "Japanese checkbox" [nosign].
+  OPEN on the server for Japanese pilots: lobby chat still turns Shift-JIS into garbage (_handle_chat_pl) - not touched.
+
+
+2026-12-10 19:40 local  AI PILOTS - feasibility research (no code change; server.py stays v968f12g on disk)
+  ALON 12-10: "I want to try and spawn AI controlled aircraft ... about 16 AI aircraft with "real" player names. when an arena is
+     empty you have those 16 pilots in flying attacking and playing. once a real player joins, 1 of the ai aircraft is removed
+     ... This is only a temporary measure because we have players not joining the game because the server is empty."
+  FOUND (details: _scratch\ai_pilots\NOTES.md):
+     - every piece a server-made pilot needs exists already: roster player without a connection (AI / HOST), station + plane
+       create (msg 2, tag bit 7 = name tag + score), server-owned objects with their own hit points (tanks, ships, soldiers),
+       kill entry + score_on_death. Missing: plane telemetry made by the server, plane hit points, bot gunnery.
+     - plane telemetry body (79 B) read off FA.exe FUN_004c8930: position, DirUp, velocity, angular velocity, engine /
+       gear / flap bits, control positions, throttles, TRIGGER bits (0x400000 / 0x800000 at +0x32), damage and smoke masks.
+       A recorded frame replayed under another object number carries the whole behaviour of the pilot who flew it.
+     - FA.exe has an AI HOST switch: /AI:<name> and /AIR:<list> (GameDefsAI\<name>.cfg, eight arena files in the archives)
+       set DAT_00c6e8a4 - the 2009 "(AI)" station was a stock client started this way. No evidence that it flies aircraft online.
+  NEXT: plan sent to Alon; waiting for his rulings (score for AI kills, which arenas, names) before anything is built.
+
+
+2026-12-10 21:05 local  v968f12h - AI HOST handshake (experimental, OFF by default)   server.py sha1 27c10e33a514 (before: _scratch\server.py.bak_v968f12g)
+  ALON 12-10 18:33: AI pilots must fly at all times while enabled with fewer than 16 real pilots (not only when somebody is inside);
+     killing one counts in the arena score, not on the career ladder or for aces; a per-arena dial on the website (0..16, default 0);
+     stages 1-4 first; names AI_Pilot_1 .. AI_Pilot_16. And: "please start with the existing AI aircraft from the training missions,
+     I want to be able to spawn them in a real arena then we will modify them and make them better."
+  WHERE THE TRAINING AIRCRAFT COME FROM (FA.exe + the archives; notes in _scratch\ai_pilots\NOTES.md):
+     - a training arena is a definition with [Main] Script = GameDefs\<x>.spp. The script is C-like source the client compiles itself;
+       GameDefs\fa3.sh declares its 142 calls. A flight is  g = Unit("F4U-4", 3, where, camp); Insert2World(g); Task(g, ST_ATTACK, target)
+       or CycleTask(g, ST_GOTO, point). Also there: AI quality AIQ_NOVICE..AIQ_ACE, PlayerCount(camp), Exist(), IsDamaged(), Message(),
+       ScoreInfo(.. SI_DESTROY_FIGHTER_AI ..), SetRotation ("AI games rotation"), AskPoll ("AI Hive Polls"). The flying and the gunnery are the
+       game's own AI, inside the client that runs the script.
+     - a client starts the script only when it is OFFLINE or when it is an AI HOST (0x443d5c: DAT_00c6e8a4, or no network). An ordinary
+       online client never does, whatever GAME_DEF it is served. So the server cannot make the players' clients spawn these aircraft.
+     - the AI host = the stock FA.exe started with /AI:<name> (or /AIR:<a,b,c>, one picked at random): loads GameDefsAI\<name>.cfg, sends
+       msg 214 [0xd6][GAME_DEF], waits 30 s for msg 214 [0xd6][u32]: above 0 = the GameIndex of its arena, 0 = "Can't create game by AI
+       Client"; then the ordinary msg 200 EnterToGame under the fixed name '~!@#$%%AI^&*()_' and it runs the script of its own definition.
+       This is how the 2009 service filled its arenas. The eight stock AI definitions (BowlFFA, CanyonFFA, CircleFFA, Engl, Germany,
+       Island, Kursk, TeamCombat) all say Script none; GameDefs\ConfigurationTesting.cfg (Circle, air start) names a script that puts up
+       3 x 3 F4U-4 which attack each other and needs no local player.
+  BUILT: the answer to msg 214 and nothing more.
+     - ai_host_create_214: refused with result 0 unless `aihost on` AND the account is named with `aihost account <name>` (both off / empty
+       by default). Accepted: an arena made from the host's definition (creator AI_Host, the same one on later starts) or, with
+       `aihost room <id>`, an open arena on the same map; the answer is its GameIndex; the session is marked is_ai_host. The body of every
+       214 is kept in logs\aihost\. The host's GAME_DEF is stored in the form a msg 220 room has (8 bytes in front, version byte at 14).
+     - hooks: handle_compound (inner sub 0xd6) and the direct lobby path, both ahead of the msg 220 create and only for a frame over 33 B
+       from a client that is not in a game. Console `aihost ...` (MODERATION.md row added). Log tag AIHOST.
+     NOT BUILT, NOT KNOWN: everything the host does once it is inside - how its AI planes are announced, their frames (several planes in one
+     datagram: the splitter knows plane + chute only), their hits and deaths, and how they are shown under the names AI_Pilot_n. That is
+     what the first runs are for. Also not known: whether the client reads a definition or a script from a loose file.
+  TESTS: _scratch\test_12h.py 26 passed (real rooms of fa_server.db: padding back to the stored form byte for byte, refusals, own room,
+     same room on a second start, attach, other map refused, GameIndex resolves through the EnterToGame lookup). test_12g ALL PASS,
+     test_12f 25/0, test_12e 60/0 on the installed file. The game client itself was not run.
+  FIRST RUNS (Alon, local server): see the answer of 12-10 21:05. Not deployed. Bank stays v968f12a-stable.
+
+
+2026-12-10 21:10 local  AI HOST - first runs on the local server (run_20261210_203859, client DebugLogs\messages20-22)
+  RUN 1  /AI:BowlFFA, account admin:  THE HOST GOT IN.  Client: 'out 214'728' -> 'in 214'5' -> 'VNET::SendEnterToGame GameIndex=1107296069'
+     (0x41ffff45) -> 'out 200'40' -> 'in 201'17'. Server: AIHOST msg 214 (direct form), 727 B, "Free For All in Bowl", terrain 7 ->
+     ACCEPTED, new room 69 -> slot ClientNumber 1 -> JoinToGameAnswer. It stayed in the arena 4 min 24 s (STATUS answered, time probes
+     answered, no loss) until Alon closed it ('game ran, in a special testing or ai server mode'). No aircraft: that definition has
+     Script none. Side notes from its log: 'Unknown Type 40, Length=38' once a minute (a message of ours the host has no handler for),
+     'Can't open file mapping DirectConnectadmin' (once, at entry), 'Unknown command line option /Name:' (the stock client says that always).
+     Room 69 (creator AI_Host) stays in the local database and is used again by the next start.
+  RUN 2  /AI:..\GameDefs\ConfigurationTesting (twice):  'AI Configuration file "GameDefsAI\..\GameDefs\ConfigurationTesting.cfg" doesn't
+     exist' -> the client left 0.2 s after the login; no 214 was sent. The archive lookup takes the name literally.
+  A DEFINITION ON DISK IS READ: the file check (FUN_007db550) first calls FUN_007dde70 = _open(name) / _read from the working folder and
+     only then looks the name up in the Data archives. So <game folder>\GameDefsAI\<name>.cfg on the HOST machine is enough.
+     Prepared, not copied into the game folder: _scratch\ai_pilots\host_files\GameDefsAI\AIPilots.cfg = byte copy of the stock
+     GameDefs\ConfigurationTesting.cfg (script GameDefs\ConfigurationTesting.spp, in Data00.all). Start: /AI:AIPilots.
+     Not verified: that the definition PARSER and the script loader also take the disk file (only the existence check was read).
+  SECOND CLIENT ON THE SAME PC: /NoLock is not an instance switch (it clears DAT_00bf60e0, read by drawing code). The second copy
+     (debug32/33.htm) ends inside the engine start, right after 'lpCmdLine', before any game code logs. Cause not found yet.
+
+
+2026-12-10 21:25 local  AI HOST run 3 (/AI:AIPilots) - CTD at login, cause: the definition on disk must be TEXT
+  messages24.log: 'ERROR: No current section for key PlaneSet', '... for key Index', then 'Invalid GameIndex=0', GameDef.cpp line 407.
+     So the disk file WAS taken (run 2 said 'doesn't exist'; this one went on to the parser) - but a .cfg on disk is run through the
+     client's compiler (CFG_FILE_COMPILER::Compile, FUN_007cf900): lines, ';' comments, '[Section]', 'Key=Value' -> the NUL-separated
+     form the archives hold. The copy I prepared was the archive's COMPILED form: its first byte is NUL, the compiler saw an empty text,
+     no sections, Index 0. My mistake: I checked the existence test, not the parser (it was listed as not verified).
+  FIX: _scratch\ai_pilots\cfg_text.py (packed <-> text; the compile step re-implemented from the three functions). AIPilots.cfg is now
+     the text form, 22 sections / 239 keys, and compiles back to the stock ConfigurationTesting.cfg byte for byte (same check on BowlFFA).
+     Replaced in _scratch\ai_pilots\host_files\GameDefsAI\ AND in C:\games\FA\GameDefsAI\ (the copy Alon placed there was the packed one;
+     that folder exists only for this test). No server change.
+
+
+2026-12-10 21:45 local  AI HOST run 4 (/AI:AIPilots, text definition) - entered, script compiled, NO aircraft: the stock script cannot make them
+  messages25.log: definition parsed (FileName=GameDefsAI\AIPilots.cfg, Terrain=5, Script=GameDefs\ConfigurationTesting.spp), terrain loaded
+     (Circle, 90 objects, 5 scenes), ' Compiling GameDefs\ConfigurationTesting.spp ... OK', out 214 -> in 214 -> out 200 -> in 201 (room 70),
+     then 3.5 min in the world: 'out 67'1' four times a second, 'out 89' time checks, 'out 40'38' once a minute. No object was announced.
+  WHAT THE TRAFFIC IS (FA.exe FUN_00468420, the host's in-world network step): every 250 ms it sends the coordinates of all its AI objects;
+     with none to send it sends the one-byte msg 67 instead - so the 67s are 'I am alive and have nothing'. msg 67 from us is echoed by the
+     client (handler 0x426960). msg 40 (38 B, once a minute) is a broadcast OF the host that we echo back to it ('Unknown Type 40' in its
+     log) - content unread, belongs to the other clients of the arena.
+  WHY NO AIRCRAFT: the stock training scripts call the four-argument Unit(name, count, where, extra) with extra 0 or 1. That form
+     (FUN_0066c4b0) takes type and COUNT from the choices of the offline training dialog (definition [ExtraParams] ObjectType1 / Objects1,
+     table DAT_00c89e88 + extra*16); the host shows no dialog, the count is 0, Unit returns 0. The three-argument Unit(name, count, where)
+     (id 4, 0x66a7c0) has no such dependency.
+  OWN SCRIPT: _scratch\ai_pilots\host_files\GameDefs\AIPilots.spp = the stock ConfigurationTesting script with the three-argument Unit and
+     three Message() lines ('AI script started', 'AI group is in the world' / 'AI group was NOT created') so the client log shows how far it
+     runs. A script on disk is plain text (the client registers the extensions sh, spp, doc with its text compiler; the archives hold the
+     lines NUL-separated). AIPilots.cfg now says Script=GameDefs\AIPilots.spp (compiles to the stock definition with only that name changed).
+     Both files also placed in C:\games\FA (GameDefs\AIPilots.spp is new there, GameDefsAI\AIPilots.cfg replaced). No server change.
+     Not verified: that the script loader takes the disk file, and the syntax of my three added statements.
+
+
+2026-12-10 22:10 local  AI HOST run 5 - THE GAME'S OWN AI AIRCRAFT ARE UP on the local server (run_20261210_211505 at file level DEBUG, messages26.log)
+  ALON 21:19: "planes spawned and moved according to the script - also got an ai script accepted message".
+  Client: ' Compiling GameDefs\AIPilots.spp ... OK' (the script on disk was taken), 'SendChatMessageToAll(AI script started)', then three times:
+     'SP N 0 on AF 4 (33,AC) for (Chance-Vought F4U-4 Corsair)', 'ServerConfirm. Client=1, Number=256|257|258 (F4U-4(0|3|6))',
+     'SendChatMessageToAll(AI group is in the world)'. It flew 2 min 46 s until closed; 298 coordinate datagrams, no error on either side.
+  THE HOST'S WIRE, as the server saw it (all handled today by the code paths of an ordinary pilot, or echoed):
+     - msg 23 (0x17) start-place request, ONE message for the whole group: [17] + 3 x [AF 04][mid 01][N ff]. We grant one place.
+     - msg 4 object announcement, ONE message for the group, 97 B: [04] + 3 x 32 B [ident u16][01 = plane, human bit CLEAR][plane id 0c]
+       [80][24 B payload][2-3 B]. idents 0,1,2 / 3,4,5 / 6,7,8. We answer ServerConfirm for the FIRST record only (Number 256, 257, 258) -
+       so 3 of the 9 aircraft exist on the network, the other 6 only inside the host.
+     - coordinates, unreliable, every ~0.52 s, one datagram for all its objects: appspace [0f] + N x ( [len u16 = 85][0b][tick u16][b3]
+       [ONumber u16][79-B plane body] ). b3 was 0,1,2 for objects 256,257,258 (group number, or by chance the low byte - open until a
+       whole group is confirmed). The body is the ordinary plane body: positions decode to the script's 5 km square at 2,600-2,800 m
+       (first frame (0, 46, 2603)). Trigger bits were never set in these three leaders.
+     - msg 66 (0x42) AI text: [42][ff][00][7f] + text - the script's Message(); we ECHO it to the host, which prints it as an AI line (that
+       is the 'script accepted' line he saw). Belongs to the room, not to the sender.
+     - msg 26 (0x1a) group info once a minute: 3 x 14 B (8b f0 0c | 01/03 | ...) - the groups' map boxes; echoed today.
+     - msg 40 (0x28), 38 B once a minute: unread; echoed ('Unknown Type 40' on the host).
+     - msg 67 one byte while it has no object; msg 89 time checks; msg 96 score table request at entry.
+     - today the server also treats the host as a pilot who 'spawned' three times: stat-25 pushes, ACE88, flying=True, plane index 12.
+  WHAT THIS SETTLES: flight, formation and tasks are the game's own AI, driven by a script we write; the server's part is an adapter:
+     (1) confirm every record of a msg 4, keep the objects as AI planes of the host, no pilot bookkeeping for the host session;
+     (2) show each AI plane to the humans as an ordinary remote plane (create + per-viewer re-stamped [07] frames built from the [0f]/[0b]
+         records) under a roster name AI_Pilot_n; (3) pass hits both ways (msg 28) and book the host's death reports with the arena-only
+         score rule; (4) msg 66 / 26 to the room, 40 to be read. Not built yet.
+  OPEN: a second client on the same PC (needed to SEE the aircraft from a cockpit) - cause of the early exit not found (no CreateMutex /
+     FindWindow reference in FA.exe; the exit is inside the engine start).
+
+
+2026-12-10 22:30 local  AI HOST - why a second game will not start on the same PC, and a way round it without touching the client
+  ALON 21:27: no second Windows PC. Also: 'AI_Pilot1-16 don't show up in the pilots list at all, 0/0 pilots' (expected - the names, the
+     roster entries and the relay to real pilots are not built yet) and 'only 7 aircraft spawned' (the script makes 9; the network knew 3,
+     all three undamaged to the end, no death reported - what became of two of the six unconfirmed wingmen inside the host is not in any log).
+  THE CHECK: FA.exe FUN_0067e430 (called right after the 'lpCmdLine' line, QuarkMain.cpp): FindWindowA("MAIN_WINDOW", "Fighter Ace");
+     found -> MessageBox '<title> is already running.' and exit code 3. It is the only FindWindowA in the exe. /NoLock is unrelated.
+  WAY ROUND: give the running host's window another title - then the check finds nothing. _scratch\ai_pilots\host_files\
+     ai_host_window.bat (+ .ps1: FindWindowA + SetWindowTextA through PowerShell). No file of the game is changed.
+  NOT VERIFIED: that two clients share the PC's network cleanly - every run so far came from UDP port 50000; vcncNet.dll has a 'StartPort'
+     setting and a 'switch client port' path, which suggests the second copy takes another port, but that is a reading of strings only.
+
+
+2026-12-10 23:05 local  v968f12i - AI HOST ADAPTER: the host's aircraft on the real pilots' clients   server.py sha1 c2696a2d7cab (before: _scratch\server.py.bak_v968f12h)
+  ALON 21:37 (two clients on the one PC, the host's window renamed with ai_host_window.bat - 'worked well'; his client came from UDP port
+     50001 next to the host's 50000): 'the "real" client didn't see the ai planes. ai host saw the real player and ai planes'.
+     Log run_20261210_213042: his plane was created on the host (CREATE2 ... -> AI_Host) and relayed; nothing went the other way - the
+     host's coordinate lists are not msg-7 frames and nobody created its aircraft on him.
+  BUILT (all behind the AI host switch; a session that is not a host reaches none of it):
+     - msg 4 of a host: every 32-byte plane record is confirmed in ONE ServerConfirm ([05] + n x [Number][ident]) and kept in AIPL
+       (room, host, ident, the 28-byte plane header, plane id, camp). Before, only the first of a group was confirmed, so 6 of 9 aircraft
+       existed only inside the host. A record that is not a plane (a parachute) is swallowed unconfirmed and logged.
+     - its coordinate lists ([0f] + n x [len][0b][tick][b3][ONumber][body]): each body becomes the ordinary plane frame [07][tick][ONumber]
+       [body], stamped for the receiving pilot's clock (_ai_stamp), sent through the AI frame bundler (so the load hold after a spawn
+       applies). Before the first frame the plane is created on him: ONE msg 2 = the AI station's client record (when his world lacks
+       it) + up to 8 plane records, header as the host sent it (human bit clear - an AI aircraft, no name tag), station 0x1f0; frames to
+       him wait 0.8 s + 0.35 s a record.
+     - who gets it: a pilot who is flying, confirmed, in the world, with a known position, within 12 km of the aircraft. Beyond 13.5 km an
+       explicit delete (his client culls at 15 km on its own, silently); no frame for 20 s (he sits in the HQ) -> explicit delete; his spawn
+       (the client's range cull) -> explicit delete of what is far; his client's own cull lists and the world wipe / new address / port
+       move bookkeeping know the aircraft like tanks and trains (three loops + _ai_cull_list + the tail tests).
+     - msg 3 of a host: exit entries naming its aircraft go to the holders with the host's own exit data (12-byte kill entry with the
+       hunter, hit list stepped over), the number is released; its own client record is left to the ordinary path. Host leaves /
+       drops / 20 s without a frame for an aircraft -> deleted on the holders.
+     - msg 66 of a host (the script's Message) goes to the real pilots of the room (camp byte honoured), not back to the host.
+     - the host session is given flying / confirmed and its first aircraft as 'own number', so the existing relays keep sending it the
+       real pilots' planes and hits (msg 28 goes to every flying session); its clock is taken from the lists (_harvest_tick).
+     - allocator reserves AIPL numbers; console `aihost planes`.
+  NOT BUILT: names and the pilots list (AI_Pilot_n) - the aircraft are AI aircraft on the AI station for now; score for an AI kill (the
+     log line says so at each removal); a real pilot killed by an AI aircraft is booked by the old fallbacks; the 16-minus-pilots rule;
+     the host's msg 26 (group boxes) and msg 40 are still echoed.
+  TESTS: _scratch\test_12i.py 39 passed, on the host's real bytes from the runs (msg 4 x3, the three-aircraft list, its msg 3, its text):
+     confirm packet byte-exact, create = station + 3 records, frames byte-exact after the hold, range out / in, HQ silence, spawn cull,
+     cull list, kill entry with hit list, host gone, text relay, odd input, all hooks present. test_12h 26/0 (its fixtures now skip the
+     rooms the host runs left in the database), 12g ALL PASS, 12f 25/0, 12e 60/0; the test_10*/11* set fails where it failed before
+     (10f, 10l, 10o, 10p) plus test_11c, which reads the live database and now meets rooms 69 / 70 made from host definitions (their
+     GAME_DEF tail is not the form the carrier-planes setting knows - noted, host-made rooms only). The game clients were not run.
+
+
+2026-12-10 23:40 local  v968f12j - the CTD at Alon's spawn in the host's arena: one coordinate entry is one GROUP   server.py sha1 3eda44ed9430 (before: _scratch\server.py.bak_v968f12i)
+  ALON 21:57: 'joined the arena and got a CTD after spawning. must be due to the object creation'.
+  His client (messages33.log): 'Create client 496, (AI)', 'Receive create object 256 / 259 / 262', three 'Create NetPlane (F4U-4). St=496'
+     - the creates were FINE. Two seconds later: 'in 7'246', 'Get coord for missing object 1610', then
+     'bounds error  class ARR<class NET::OBJECT *,2048>[34786]' (ring.hpp 27). A 246-byte plane frame.
+  CAUSE (mine, v968f12i): the host's coordinate entry is per GROUP: [len][0b][tick][group] + m x ([ONumber][79-byte body]). In the runs
+     before, only one aircraft a group was confirmed, so every entry held one record and read as [..][b3][ONumber][body]. With whole
+     groups confirmed the entry is 247 B with three records; the adapter took all 241 B behind the first number for one body, built
+     [07][tick][0x0103][241 B] and sent it. The client read the first 79 B as 0x0103, then ran into the records of 0x0104 / 0x0105, which
+     it had never been given (they never got a body of their own, so they were never created) - the many-records walk on an unknown
+     object, the oldest CTD in this server's book. server log: 'first frame of aircraft 0x0100 ...: body 241 B', 'MSGLIST ... 3 frames
+     in 604 B'.
+  ALSO IN THE LOG: the host took two of its first group's three aircraft away again 1.5 s and 3.2 s after their confirm (exit 0xa0), each
+     time just before the next group came up at the same point - that is the '7 of 9' he counted. And the list sometimes comes behind
+     the client's 4-byte time wrapper ('unreliable message 0x24 (594 B)') - those lists were being dropped.
+  FIX: aihost_coords walks each entry record by record; a record's size is the aircraft's own (79, or 81 for type 8); a number that is
+     not a confirmed aircraft of this host ends that entry (logged once) - nothing is guessed. A frame is only built from a body of 79
+     or 81 bytes. The 4-byte wrapper is taken off when the inner length fits. The rank / aces refresh at a pilot's spawn no longer
+     names the host ('AceOrRankChangedCB. PlayerIndex=1 not found' on his client).
+  TESTS: _scratch\test_12i.py (now the 12i + 12j set) 49 passed - new: the real 590-byte list of the crashed run (entries of 1 + 3 + 3,
+     _scratch\ai_pilots\fixture_coords_7planes*.hex): one create with seven plane records, seven frames of 88 bytes each, a wingman's
+     frame = exactly its 79 bytes of the group entry, the wrapped list read the same, an unknown number ends its entry only.
+     test_12h 26/0, 12g ALL PASS, 12f 25/0, 12e 60/0. The game clients were not run.
+
+
+2026-12-11 00:15 local  v968f12k - AI aircraft: the kill is shown, and the hits after it reach the host again   server.py sha1 9a98bf27b137 (before: _scratch\server.py.bak_v968f12j)
+  ALON 22:18 (v968f12j flown, run_20261210_220241): 'client spawned well. saw and engaged ai aircraft. they were not in the player list.
+     managed to shoot down one and got a cyan kill line. other aircraft got shot a great deal but didn't get shot down. also first aircraft
+     kill didn't animate the kill just kept on going straight and level and despawned after a few seconds.'
+  WHAT THE TWO LOGS SAY (server + the host's messages34.log):
+     22:12:25-26  his plane 0x010a hits aircraft 0x0100 (2 frames, 10 hit records); the host: 'HitFrom(Number=266 ..). Value=532. Max=532',
+                  'out 33'15', 'out 76'5', 'ExitEvent(256). IsDelete=0, MissExitCode=1, ScoreEvent=3' - its AI pilot BAILS OUT.
+                  msg 33 = [21][00][victim 0x0100][type 0x13][hunter 0x010a][client 2][PlayerIndex 2][0x22]; we swallowed it. The msg 76 went
+                  through the old native-banner path only because 0x0100 happened to be the host's 'own number' -> his cyan line.
+     22:12:27     'out 4'15' = the AI pilot's parachute; and from here the host sends NO coordinates for 0x0100 any more - the wreck falls
+                  inside the host only. His client flew the last state on, straight and level, until the 20 s stale rule deleted it.
+     22:12:53     the host: 'ExitEvent(256). IsDelete=1, MissExitCode=5' -> msg 3 [0x0100][0x50]. The number was no longer an AI aircraft
+                  (stale rule), so the message fell through to the ordinary own-plane path: 'AI_Host plane lost ... DEATH' - the host
+                  was a dead pilot from then on (flying False).
+     22:14:17-22:16:04  his 99 hit records on 0x0103 / 0x0104 / 0x0105 in 37 frames: 'hit -> relay to 0 peer(s)'. The host's log has no
+                  'in 28' after 20:12. Hits go to FLYING sessions only - that is why nothing else went down.
+  FIX:
+     - the host's msg 33 with a hunter (event & 0x0f == 3) IS the kill: the aircraft is removed on every holder at once with a shot-down
+       exit entry [ONumber][0x53][the host's own hunter tail] - the wreck and the 'X has destroyed Y' line come from the pilot's own
+       client, the way a real pilot's death is passed on. The host's msg 76 is no longer relayed (it would be a second line).
+     - a removed aircraft's number is remembered for 300 s: the wreck's late msg 3 is taken as known (no ordinary own-plane path, no
+       second removal). The host's 'own number' moves to an aircraft it still has.
+     - while the host sends aircraft it is kept flying / confirmed, whatever another path did to it (logged when it had to be put back).
+     - the 15-byte msg 4 of a bailing AI pilot is recognised and logged as that; its parachute is not shown yet.
+  NOT YET: names / pilots list, score for the kill (the log names the pilot: 'LOST to object 0x.... = <pilot>'), parachutes, the
+     16-minus-pilots rule.
+  TESTS: _scratch\test_12i.py 60 passed (12i + 12j + 12k; new: the host's real msg 33 -> the exact exit entry to the holder, the log
+     names the pilot, the others fly on, the wreck's msg 3 is known, the parachute msg 4, the host put back to flying). 12h 26/0,
+     12g ALL PASS, 12f 25/0, 12e 60/0. The game clients were not run.
+
+
+2026-12-11 00:50 local  AI aircraft - v968f12k flown; why they do not shoot back; script 2
+  ALON 22:37 (v968f12k): a kill gives the cyan line and the aircraft 'just despawn'; the others 'do die, despawn and I get a cyan line'
+     (the hits reach the host again); 'do they shoot back - no. I think this is because you are not using the right script, there is a
+     training in the Territorial Combat practice room in the offline mode, it has a GE fighter engaging you'; respawn not tested.
+  THE PRACTICE ROOM: '5 Territorial Conquest' = GameDefs\a2g_training.cfg, script GameDefs\a2g.spp. Its fighter attacks because of
+     Task(plngroup, ST_ATTACK, Player()) - and it is a GE machine because Unit("F4U-4", 3, org, 0) takes type and count from the
+     training dialog (ObjectType1 = Bf-109E-1/B). Player() (handler 0x66b9e0) returns the LOCAL pilot of the client that runs the script
+     (DAT_00c6eb98); an AI host has none, so that script does nothing there (and its 4-argument Unit makes nothing, as found in run 4).
+     Our first script: three flights of the SAME camp (US) told to attack each other - no trigger bit was ever set in their frames.
+     The script language has no call that names a remote pilot. What it has: tasks against a unit, a scene or a point - ST_ATTACK,
+     ST_DEFENSE, ST_GOTO - and the plane AI behind them (classes PLNSTRATEGYPATROL / PATROLBASE / ESCORT, PLNATTACKFACTORY, an
+     ALARMSYSTEM in AI\alarmsys.cpp). Whether a flight on such a task engages an enemy PILOT it meets is not readable from here quickly;
+     a run answers it.
+  SCRIPT 2 (_scratch\ai_pilots\host_files\GameDefs\AIPilots.spp, also in C:\games\FA\GameDefs\; the first one kept as
+     host_files\AIPilots_v1_three_us_flights.spp): two flights of ENEMY camps over the German airfield of the Circle map (scene 2):
+     3 x Bf-109E-1/B with ST_DEFENSE of that scene, 3 x F4U-4 with ST_ATTACK against the German flight; each is made again when it is
+     gone (Exist), announced with Message() and its Location(). Not verified: the nickname "Bf-109E-1/B" for Unit(), ST_DEFENSE of a
+     scene for a plane flight, Location() in Message().
+  WHY A KILLED AIRCRAFT JUST GOES: a real pilot's plane is seen falling because his client keeps sending it until it hits the ground; the
+     host stops sending its aircraft the moment it is lost, and the removal record itself draws nothing for a plane (FUN_007e3bb0: the
+     object's ExitDataArrive prints the line, the object is deleted). A visible end needs the server to fly the wreck down itself
+     (frames with the fire / damage bits and a falling path) or the AI pilot's parachute shown - not built; the fire and damage bits of
+     the plane frame are not decoded yet (the last frames of 0x0100 before its loss carry none).
+  SEEN, NOT FIXED: a flight asks for its start places in one msg 23 with a record per aircraft; we grant one. Each later grant seems to
+     be taken by a waiting wingman of an EARLIER flight, which the host then removes (0x0101, 0x0102 in every run = '7 of 9').
+
+
+2026-12-11 01:20 local  AI aircraft - script 2 flown: they manoeuvre, they never fire; next test (definition LimitedAmmo 1, script 3)
+  ALON 22:54: 'AI aircraft eventually respawn. they get animated correctly on kill. they sort of engage ai aircraft and player aircraft,
+     they maneuver but don't fire'.
+  LOGS (run_20261210_224234, host messages38.log): script 2 ran as written - 'GE flight is up ... 35,AI' (plane id 98, camp 3), 'US flight
+     is up ... 35,AL'; a flight is made again when its last aircraft is gone (22:52:21 US, 22:53:08 GE). Four AI aircraft fell to his
+     plane 0x0106, each as a msg 3 with exit 0x53 and the hunter (a direct shot-down, no bail) - passed on with the host's entry, which
+     is why these 'animated correctly'. FIRING: in 4,428 aircraft frames of the host not one has a trigger bit set (+0x32 bits 22/23),
+     the host sent no msg 28 at all (messages38: 'out 28' 0, 'in 28' 20). So the AI never opens fire, not at him and not at the other
+     AI flight it was sent against - it is not about who the target is.
+  NOT FOUND YET why. Read: the fire call FUN_004a2b70 (Gun_mngr.cpp) refuses when the plane's method +0x98 says so, when the gun
+     manager's +0xbc5 is 0, or when no gun passes FUN_0051de50; the event / rank locks in it apply to the local player only and the
+     host's definition has no event lock (DelaysActive=no). The AI gun routine FUN_005f8d30 has no AI-host gate of its own.
+     Definition differences against the two where AI is known to fight (the offline practice a2g_training.cfg and the 2009 AI
+     definition TeamCombat.cfg): ours has [PlaneSettings] LimitedAmmo=0, both of those have 1; ours has no [ExtraParams] Difficulty.
+  NEXT TEST (files replaced in host_files and in C:\games\FA): AIPilots.cfg with LimitedAmmo=1 (compiles to the stock definition + our
+     script name + that one value); script 3 = script 2 + three lines that say whether the two camps count as enemies
+     (IsItEnemy(Camp(us),Camp(ge))) and what task the US flight really has (Task(us)).
+  SEEN AGAIN: each new flight costs an aircraft of another flight (0x0101 at 22:43:15, 0x0102 at 22:52:21, 0x0108 at 22:53:08, all exit
+     0xa0) - the one-grant-per-request start place. And once 'coordinate list entry of kind 0x00 (162 B)' - an entry form not read yet.
+
+
+2026-12-10 23:40 local  v968f12l - why the AI aircraft never fire (found in FA.exe), a new host definition + script 4, start places per aircraft, `aihost watch`
+  (the entry above is stamped '2026-12-11 01:20' in error - it was written on 12-10 just before 23:00)
+  ALON 23:13: 'killed aircraft don't animate, but leave that lets move on. still no gun fire from ai aircraft'.
+  RUN OF 23:00 (script 3, definition with LimitedAmmo=1; run_20261210_224234.log from 23:00:41, host messages40.log): the script's own
+     lines read 'enemies 1' and 'task 3' once and never again - US and GE count as enemies and the US flight kept its attack task for
+     the 9 minutes. The host's definition dump shows LimitedAmmo=1. The host sent no msg 28. So: not the ammunition setting, not the
+     camps, not a lost task. Those three are closed.
+  FOUND (FA.exe, read tonight):
+   - An AI aircraft does NOT pull the trigger in its attack task. ATTACKPLANEBYFIGHTERTASK::Update (0x639a50) asks FUN_0045cd00 first:
+     'aircraft flown by this machine and not a pilot's own plane' (+0x134 == 0 and +0x1aac == 0; +0x1aac is 1 only for PLAYER_PLANE).
+     For such an aircraft it only hands the target to the plane's listeners (plane+0x17f4, event 3). The trigger call at 0x639eee
+     (FUN_004a2b70) that I had been reading is the other branch - a pilot's own plane on autopilot. Byte 2 of the host's msg 4 plane
+     header (0x80) is this same flag: 'AI aircraft', not 'human'.
+   - The forward guns of an AI aircraft belong to a GUNNER: FUN_004a1ac0 (Gun_mngr.cpp) makes one gun device over all guns (PLNMULTIGUN) with a
+     PLNGUNNER brain (gunner.cpp, FUN_005bc130) - the same code that works a bomber's AI gunners. It looks for an enemy inside a box
+     of 850 m (FUN_004eb1b0, enemy mask of the camp), aims with a lead and a deliberate error, and fires bursts only while the aim
+     point is inside the guns' field. PLNMULTIGUN::Check (FUN_004ea5c0) suspends it whenever the aircraft is outside load limits
+     (-0.1..3.0 and -1.0..4.5), for (|a| + |b| + 3) x (1 - 0.1 x quality) x 0.7 seconds.
+   - Its quality is ONE global, DAT_00c7fe9c, set at game start (0x44312d): in an arena of Type training (3) it is the 'Difficulty'
+     of the offline practice dialog (DAT_00caf2ec) - a host never showed that dialog, so 0; in any other type it is the definition's
+     [AI] BomberGunnerQuality. Our definition is the stock ConfigurationTesting: Type=training AND BomberGunnerQuality=0. Quality 0:
+     aim error factor 0.7 (0.4 at 4, table 0xc0da40), a new target search only every 4 s, about 0.95 s before a burst, 2.1 s or more
+     of silence after every hard turn.
+   - The scripts so far gave it nothing to shoot at in those terms: v1 = US flights against US flights (an aircraft's own camp is
+     normally not in its enemy mask - no target at all); scripts 2 and 3 = GE defending against US attacking, a turning fight - loads above the limit almost
+     all the time, with the lowest quality.
+   NOT PROVEN that this is the whole reason - it is what the code says; the run below is the proof or the disproof.
+  HOST FILES (host_files and C:\games\FA; the old ones kept as host_files\AIPilots_cfg_v3_type_training_quality0.cfg and
+     AIPilots_v3_ge_defends_us_attacks.spp):
+   - GameDefsAI\AIPilots.cfg: Type=common (what the 2009 AI definitions BowlFFA / CanyonFFA / CircleFFA use; the host log of run 1
+     shows it as Type=0), BomberGunnerQuality=4 (the highest value any stock definition has), LimitedAmmo back to the stock 0,
+     Name='AI Pilots Test Arena' (a new name, so the server makes a NEW room with this definition - a room of the old name is used
+     again WITH ITS OLD STORED DEFINITION, and the pilots get the stored one). Compiled: differs from the stock file in Name,
+     Comment, Type, Script, BomberGunnerQuality only. SIDE EFFECT to know: BomberGunnerQuality is also the quality of the AI gunners
+     of a pilot's own bomber in that arena.
+   - GameDefs\AIPilots.spp = script 4: tg = 3 x Bf-109E-1/B flying the stock 5 km square at 2500 m (it does not fight), at = 3 x F4U-4
+     2 km behind it with ST_ATTACK on tg; either is made again when gone. A target that flies straight is the easiest shot there is.
+  SERVER v968f12l (AI host sessions only; a pilot's session runs none of it):
+   1. START PLACES: the host asks for a flight in one msg 23 ('17 0201ff 0201ff 0201ff') and its reply handler (FUN_004f6320) serves
+      ONE waiting aircraft per record of the answer. We answered one record: two of three stayed in its WaitingForStartPlaceList,
+      and the answer to the next flight's request went to the oldest of them - host log 23:00:43 'SP N 0 on AF 4 for (Bf-109E-1)'
+      then 'ExitEvent(271) MissExitCode=10'. That is the 'exit 0xa0' removal of every run. aihost_start_places(): n records in,
+      n records out (N = 0..n-1), not booked in the pilots' start-place table (the aircraft are put into the air by the script), and
+      past the pilot path's ask de-dup / Fly-button / tournament gates. Hooks at the three msg 23 entries, behind is_ai_host.
+   2. `aihost watch on|off` (off by default): every 5 s one log line per AI aircraft - altitude, speed, the nearest enemy (AI of
+      another camp or a flying pilot of another side), how many degrees that enemy is off the aircraft's COURSE (movement between two
+      frames, not the nose), the window's closest approach and how many frames had the enemy inside 850 m / within 700 m and 12 deg /
+      within 700 m and 6 deg, and every change of the flag bytes of its frames (0x1e..0x25, 0x34..0x35, 0x42..0x43), old > new.
+      If they still do not fire, this says whether they ever had a shot.
+  CHECKS: _scratch\test_12l.py 34 / 0 (the host's real msg 23, pad bytes behind it are not records; watch geometry on made-up positions and on the real coordinate list);
+     test_12i 60 / 0 (its loader now also takes the two new variables), test_12h 26 / 0, test_12g ALL PASS, test_12f 25 / 0,
+     test_12e 60 / 0, test_11k / 12a..12d ALL PASS; 10f / 10l / 10o / 10p / 11c fail exactly as before. Compiled with 3.10.12.
+  NOT TESTED: nothing of this has run against a host yet - three grants in one answer, Type=common on a host, quality 4, script 4.
+  FILES: server.py v968f12l (5c137f96b794), backup _scratch\server.py.bak_v968f12k (9a98bf27b137); patch _scratch\ai_pilots\patch_12l.py.
+     NOT deployed, NOT banked (Bank = v968f12a-stable, live = v968f12f).
+
+
+2026-12-10 23:58 local  v968f12m - the AI does fire (first AI kill); its gunfire is never sent by the game, the server now paints it; watch on by default
+  ALON 23:48: 'I saw a chat line that a US aircraft shot down a GE aircraft. didn't see the guns fire. after that I the US aircraft was
+     chasing the GE aircraft but not firing at them.'
+  RUN (run_20261210_233941.log; host messages42 / 43.log, his client messages44.log; definition Type=common, quality 4, script 4):
+   - The host took the new definition (its log: Type=0, BomberGunnerQuality=4) and the server made room 71 'AI Pilots Test Arena'.
+   - START PLACES (v968f12l) work: 'start places asked for 3 aircraft -> 3 granted' twice, host log 'SP N 0 / 1 / 2 on AF 2 for
+     (Bf-109E-1)' and 'SP N 0 / 1 / 2 on AF 4 for (F4U-4 Corsair)', six aircraft, no 'exit 0xa0' removal of a wingman any more.
+   - THE AI FIRES AND KILLS: 23:44:37 'aircraft 0x0107 (plane id 98, camp 3) LOST to object 0x010b' - a GE target shot down by a US
+     AI aircraft, 90 s after the flights were made (host: ExitEvent(263) ScoreEvent=3). The first AI kill of any run. (Host started
+     twice: 23:40:19..23:42:45 alone, no kill in those 2.4 minutes; 23:43:04 on, his client in from 23:44:19.) One kill in about
+     6 minutes of three attackers behind three straight-flying targets - they fire, not often. 23:47:00 he shot 0x010b down himself.
+   - `aihost watch on` was not typed, so there is no geometry of this run (how often they had a shot is not known).
+  WHY HE SAW NO GUNS (FA.exe, plane frame encoder FUN_004ca180 / decoder 0x4c95ab): 'guns firing' travels as bits 22 / 23 of the
+     word at 0x32 of the plane frame, taken from the gun manager's trigger flags (plane+0x1729 / +0x172a); the receiving client fires
+     the remote plane's guns from them. An AI aircraft's guns are fired by its gunner object straight at the gun (FUN_004ead00), the
+     manager's flags stay 0 - the bits are 0 in every frame an AI aircraft sends, and nothing else in the frame tells (0x46 is 'guns
+     broken or empty'). The same was true of the 2009 service: an AI fighter's gunfire was never visible to anybody but its host.
+     Also: 'out 28' of the host is NOT a sign of AI fire - a hit between two of its own aircraft is settled inside the host; my
+     earlier 'no msg 28, no trigger bits = never fires' was true only for 'never hit him' (the kills before tonight were all his).
+  v968f12m (AI host adapter only):
+   1. PAINTED GUNFIRE (`aihost guns on|off`, on): the nose direction is read out of each frame (bytes 9..14, FUN_007cccc0: unit vector
+      x 1e6, largest component dropped; checked on the seven real frames of 12-10 21:55 - nose within 3.3 deg of the flight path).
+      An aircraft with an enemy (AI of another camp or a flying pilot of another side) at 10..800 m whose position or lead point is
+      within 2.5 deg (+ 8 m of target at that distance) of its nose 'has a firing position'; for 0.8 s from such a frame the frames
+      passed on to the pilots carry bits 22 + 23 (byte 0x34 |= c0). These are the gunner's own limits (800 m, +-2.5 deg) - but an
+      ESTIMATE of when the host fires: its burst pauses, aim error and load limits are not known here. Cosmetic: what a shot hits
+      is decided on the host. Only frames of AI aircraft are touched; the stored frame is not changed.
+   2. WATCH on by default while this is a test (resets were costing the data); it now measures against the NOSE (was: course
+      between two frames) and takes the speed from the frame; the line also counts frames 'with a firing position' and frames
+      painted. `aihost watch off` stops the lines, the gunfire goes on.
+   3. SEEN 23:44:37.589 'group 0 entry names 0x0107 ... the rest of that entry (243 B) is skipped': the host goes on sending an
+      aircraft whose pilot has bailed (we take it out at its msg 33), and it stood first in its entry - its two wingmen lost their
+      frames while that lasted. A record of a number taken out in the last 300 s is now stepped over by its size.
+  CHECKS: _scratch\test_12m.py 26 / 0 (real frames for the nose; made-up geometry: dead ahead, 10 deg off, lead point, range, own
+     camp, pilots; the paint; the walker on the real seven-aircraft list); test_12l 16 / 0 (its watch checks moved to 12m),
+     test_12i 60 / 0 (loader + one case updated: it expected an entry to end at a number that the same test had just removed),
+     test_12h 26 / 0, test_12g / 12a..12d / 11k ALL PASS, test_12f 25 / 0, test_12e 60 / 0. Compiled with 3.10.12.
+  NOT TESTED: no client has received a painted frame yet. Host files unchanged (quality 4, script 4).
+  STILL OPEN from his message: whether the chasing aircraft really had shots they did not take - the watch lines of the next run say.
+  FILES: server.py v968f12m (4b7881cb5f3f), backup _scratch\server.py.bak_v968f12l (5c137f96b794); patch _scratch\ai_pilots\patch_12m.py.
+     NOT deployed, NOT banked (Bank = v968f12a-stable, live = v968f12f).
+
+
+2026-12-11 00:35 local  AI aircraft - run with v968f12m: painted gunfire seen; the watch numbers; next = gunner quality 6 + script 5 (both flights fight)
+  ALON 00:14: tracers from the US aircraft - 'yes'. 'they aren't managing to hit the target. thought one did hit me. their aim is off.
+     the GE aircraft are just fleeing and not engaging, they are much quicker than the US aircraft and the US fighters have a hard
+     time keeping up'.
+  RUN (run_20261211_000301.log, 00:04:03..00:14:19; host messages45.log, his client messages46.log; v968f12m, quality 4, script 4):
+   - No exception on the server, no error line in either client log. Painted gunfire reached his client (0x0105: 153 frames, 0x0103: 74).
+   - One hit on him, and it is real: 00:10:49 'AC2E_Bigalon^CO (obj 0x0106) is now DAMAGED by obj 0x0105' - the first hit of an AI
+     aircraft on a pilot in any run (msg 28 from the host).
+   - No AI kill in the 10 minutes. The one loss, 0x0102 at 00:11:08 (exit 0x53, hunter 0x0106), was his.
+   - WATCH, 685 lines, about 3.5 frames a second per aircraft:
+       US 0x0103: 2138 frames, 1484 with the nearest enemy inside 850 m, 268 within 700 m / 12 deg, 147 with a firing position
+       US 0x0104: 2138 frames,  603 inside 850 m,  18 within 700 m / 12 deg,  10 with a firing position (median distance 2.2 km,
+                  speed down to 37 m/s, altitude 468..3671 m - it fell out of the fight)
+       US 0x0105: 2138 frames, 1627 inside 850 m, 356 within 700 m / 12 deg, 227 with a firing position
+     So two of the three attackers spent 70..75 % of the time within 850 m of a target, but only 7..11 % of it with the nose on one
+     - and from about 105 s of firing position altogether came one hit and no kill. The shooting is the weak part, not the closing.
+   - SPEED: the GE targets cruise at a steady 122..124 m/s (110..165). The US aircraft: median 137 / 94 / 136 m/s, range 26..178 -
+     not slower on average; they lose their speed in their own turns and then fall behind. 'Fleeing' is script 4: the targets were
+     told to fly a square and nothing else.
+   - What he sees as their aim is partly mine: the painted fire starts whenever the geometry is there (the host's gunner pauses
+     between bursts and adds its error), and the tracers leave the remote plane's nose as his client draws it.
+  NEXT (host files only, in host_files and C:\games\FA; before: AIPilots_cfg_v4_common_quality4.cfg, AIPilots_v4_targets_on_a_square.spp):
+   - BomberGunnerQuality 4 -> 6. Gunner tables in FA.exe (0xc0da40): aim error factor 0.4 at 4, 0.2 at 5, 0.0001 at 6, 0 at 7; from
+     6 on the gunner does not pause between bursts (FUN_005bc130) and waits less after a hard turn. No stock arena used more than 4.
+   - script 5: GE and US each get ST_ATTACK on the other - both sides fight.
+   - NOTE: room 71 keeps its stored definition (quality 4) for the pilots; the AI runs on the host's own file (6). Only a pilot's own
+     bomber gunners would differ.
+  Server unchanged (v968f12m, 4b7881cb5f3f). Nothing deployed, nothing banked.
+
+
+2026-12-11 00:50 local  AI aircraft - quality 6 + script 5 flown: they kill each other; script 6 = five nations x four, each aircraft respawns by itself
+  ALON 00:25: 'AI aircraft now engage better! they shoot down aircraft and the shots are better. I didn't see GE manage to shoot down a US
+     aircraft but they did fire at each other. we can start with a 5 nation script so that each team has 4 or 5 aircraft and they all
+     engage each other. however each downed plane must respawn immediately and not wait for the whole flight to be shot down. next
+     it's names and pilot list.'
+  RUN (run_20261211_000301.log from 00:17:41; quality 6, script 5): five AI kills in 8 minutes, no exception. US shot the whole GE
+     flight down (0x0107 00:20:29, 0x0108 00:21:15, 0x0109 00:22:24); the script made a new GE flight 11 s later (00:22:35), and that
+     one shot down two US aircraft (0x010a at 00:23:30 by 0x010e, 0x010b at 00:25:24 by 0x0110) - after he had left ('0 holder(s)'),
+     which is why he did not see a GE kill. With quality 4 and script 4: none in 10 minutes.
+  SCRIPT 6 (GameDefs\AIPilots.spp in host_files and C:\games\FA; before: AIPilots_v5_two_flights_fight.spp; cfg unchanged, quality 6):
+   - 20 aircraft, pl[n*4 .. n*4+3] for nation n: US F4U-4, GB Spit-XIV, SU La-7, GE Bf-109K-4, JP Ki-84-1a (nicknames as in the
+     server's plane table; F4U-4 is the only one a host has made so far).
+   - EVERY AIRCRAFT IS ITS OWN UNIT (Unit(kind, 1, ..)): Exist() goes false for that one aircraft, and it alone is made again at its
+     nation's home point (ring of about 4 km, 2500 m, north-east of scene 2). One pass a second (Sleep(20) = 20 x 50 ms, handler
+     0x66a560).
+   - An aircraft without an attack task gets ST_ATTACK on one aircraft of another nation; nation and aircraft move on with the pass
+     counter, so in 16 passes each one is offered all 16 foreign aircraft (arithmetic checked: never its own nation, always 0..19).
+   - A type the host cannot make is reported once ('AI aircraft of this type was NOT created:' + the nickname) and not tried again.
+   - Written only with what the stock scripts use (while, <, ==, !=, /, int and string arrays, local ints); no Rand, no %, no >=.
+  NOT TESTED: script 6 has not been compiled by a client yet. 20 aircraft at once is also new for the adapter (start places for 20 in
+     one answer, 20 watch lines every 5 s).
+  NEXT (his order): names and the pilots list for the AI aircraft.
+  Server unchanged (v968f12m, 4b7881cb5f3f). Nothing deployed, nothing banked.
+
+
+2026-12-11 01:15 local  AI aircraft - script 6 flown (20 aircraft, five nations): works; script 7 = home airfields, spread, staggered, own headings, mixed types, two of four guard
+  ALON 00:46: 'Worked well. Combat looks ok. but the aircraft spawned in blocks of 4 all close to each other and each group flew in
+     formation initially. the ai aircraft ignored me and didn't attack me. all plane types were recognized by the client. I would have
+     the plane type randomized between the fighters so that each aircraft is different. also have the spawn point match real spawn
+     points for the map, GB team should spawn near the GB base'. 00:49: 'also stagger the spawn so they don't all spawn instantly and
+     have slightly different orientations to start with'.
+  So script 6 compiled on a host (unit arrays, while loops), all five types exist under the table's names, 20 aircraft ran.
+  WHY THEY IGNORED HIM: every aircraft had ST_ATTACK on another AI aircraft, and that is all its pilot flies for (its gunner shoots at
+     any enemy in front, the pilot does not turn for one). No script call gives a pilot's plane as a unit on a host (Player() is the
+     LOCAL player = 0 there). The stock way an AI flight picks its own enemies is the patrol, ST_DEFENSE on a scene of its own camp
+     (PATROLFACTORY 0x63e5d0: not an enemy scene, plane class 0..1) - script 2 had GE on it and he reported then that they 'sort of
+     engage ... player aircraft'.
+  SCRIPT 7 (GameDefs\AIPilots.spp in host_files and C:\games\FA; before: AIPilots_v6_five_nations_fixed_types.spp; cfg unchanged):
+   - HOME AIRFIELDS of the Circle map (mapdata\fa_scene_profiles_trn05.json: scene 0 GB, 1 SU, 2 GE, 3 JP, 4 US): each aircraft is made
+     near its nation's field, up to 2.5 km off it either way, 1200..3200 m - not on top of its team-mates.
+   - STAGGER: one new aircraft at a time, nations in turn, 2..4 s apart (20 up in about a minute; a downed one is back in seconds).
+   - HEADING: 0..359 degrees each, through intrinsic 129 (DummyA(unit, x, y, z, rad, angle), handler 0x66b900: degrees, sets the
+     place's direction). Declared in the script under a name of its own ('import UNIT PlaceHdg(...) : 129;'), since the fa3.sh
+     copies in the archives differ (Data00 lists 142 calls, Data07 92) and which one a host reads is not known.
+   - TYPE: drawn from eight piston fighters of the nation (US F4F-4 P-40E-1 F6F-3 P-47D P-51D P-38L F4U-1a F4U-4; GB Hurr-IIC
+     Spit-Vb_F Typhoon Spit-IXc Seafire Spit-IXe Spit-XIV Tempest; SU MiG-3 LaGG-3 Yak-1b La-5FN P-39Q Yak-3 Yak-9U La-7; GE
+     Bf-109E-4/B Bf-109F-4/B FW-190A-4/U3 Bf-109G-6/R2 FW-190A-8/R2 FW-190D-9 Bf-109K-4 Ta-152H-1; JP A6M2 Ki-43-IIa Ki-44-IIc
+     A6M5a Ki-61 J2M3 N1K2-J Ki-84-1a); a type a living team-mate flies is passed over, so the four of a nation differ. A type the
+     host cannot make is named once in chat and left out.
+   - TASKS: slots 0, 1 of a nation hunt (ST_ATTACK on a foreign aircraft, rotating as in script 6); slots 2, 3 guard the home field
+     (ST_DEFENSE on its scene). If the game refuses the guard task, one chat line says so and all four hunt.
+   - Rand(a, b) = a + r mod (b - a + 1), both ends included (handler 0x66ab60). Dummy(unit, x, y, ..) offsets are in the UNIT'S OWN
+     frame (0x66b580), which does not matter for a random spread.
+  NOT TESTED: nothing of script 7 has been compiled by a client - the import line, Rand, the guard task, 36 of the 40 type names.
+  Server unchanged (v968f12m, 4b7881cb5f3f). Nothing deployed, nothing banked. NEXT (his order): names and the pilots list.
+
+
+2026-12-11 01:25 local  AI aircraft - script 7 crashed the host (my script: a call the game's script VM cannot make); script 8
+  ALON 00:57: 'ai client ctds'.
+  HOST LOG (messages51.log): 'Compiling GameDefs\AIPilots.spp ... OK', 22:57:05 'AI script 7 started', then 'Exception in Fighter Ace
+     engine: logical error / Assertion failed (false) / SCRIPT\vm.cpp, line 408'.
+  CAUSE: script 7 took its heading from intrinsic 129, DummyA(unit, x, y, z, rad, angle). The VM's call dispatcher (FA.exe 0x670824:
+     cmp type, 0x14 / jmp [type*4 + 0x671448]) has no case for call type 0x0e - its table entry is the assert at 0x670bba - and 129
+     is the ONLY registered call of that type (six arguments). The game registers it and can never call it. I used a call no stock
+     script uses without checking how the VM calls it; the compile passing says nothing about that.
+  CHECKED NOW for every call script 8 makes: Exist / Scene / GetUnitPosX / GetUnitPosY / Task(1) type 9, Rand / Task(2) 0x0a,
+     Unit / Task(3) 0x0b, PlaceHdg = 127 type 0x0d (the type of Dummy(unit, x, y, z, rad), used since script 2), Message 1,
+     Insert2World / Sleep 2 - all have a case in the table.
+  SCRIPT 8 (GameDefs\AIPilots.spp in host_files and C:\games\FA; the crashing one kept as AIPilots_v7_CRASHES_six_argument_call.spp):
+     script 7 with the place made by intrinsic 127, DummyA(x, y, z, rad, angle) in map coordinates: x, y = GetUnitPosX / GetUnitPosY
+     of the nation's home scene (handlers 0x66a9a0 / 0x66a9d0 = the first two components of the unit's position, the same two the
+     place takes) plus the random spread. Everything else as written for script 7 (home fields, one at a time 2..4 s apart, own
+     headings, mixed types, two of four on guard).
+  NOT TESTED: script 8 has not run. Whether an aircraft takes the place's heading is not known either - if not, they start spread and
+     staggered but facing one way.
+  Server unchanged (v968f12m, 4b7881cb5f3f). Nothing deployed, nothing banked.
+
+
+2026-12-11 01:40 local  AI aircraft - script 8 ran but crawled: the script VM does ONE instruction per frame; script 9 runs each pass inside lock { }
+  ALON 01:04: 'aircraft are not returning to the center of the map for combat and just keep the initial heading. also spawning of AI
+     planes is too slow'.
+  RUN (run_20261211_000301.log from 00:59:46, host messages52.log): 'AI script 8 started' 01:00:18, no crash, no refusal line. Aircraft
+     announced at 01:00:23, 01:01:58, 01:03:36 - ONE EVERY 95 s, not every 2..4 s. (So the place call 127 works, and the types made
+     were plane ids 4, 20, 31 = three new names accepted.)
+  CAUSE (FA.exe): the script scheduler FUN_006698b0 gives every script ONE call of the VM step FUN_00670560 per tick, and that step
+     returns after ONE bytecode instruction (0x671307: leave unless the lock flag is set). Sleep(n) puts n x 50 into a counter that
+     the same step counts down - so Sleep(n) is n SECONDS at 50 frames a second, and a script runs about 50 instructions a second.
+     MY ERROR of 00:50: I read 'n x 50' as milliseconds and wrote 'Sleep(20) = one pass a second'. It was 20 s, plus the pass itself.
+     Script 6 was short enough not to show it (20 aircraft in 26 s = about 65 instructions each). A pass of script 8 (type draw with
+     its inner loops, 20 task checks) is a few thousand instructions: over a minute a pass. Tasks were handed out at that pace too,
+     and a hunter only gets one once its target exists - with 3 aircraft up, nobody had anything to do: 'keep the initial heading'.
+     The one exception in the VM is lock { } (opcode 0x1e sets the flag, the step then runs on to the matching end, opcode 0x1f) -
+     the stock training scripts wrap their message blocks in it.
+  SCRIPT 9 (GameDefs\AIPilots.spp in host_files and C:\games\FA; before: AIPilots_v8_one_instruction_a_frame.spp):
+   - the whole pass is ONE lock block (all loops in it are counted: 20, 8, 4 - none can run on), then Sleep(1) = one second.
+     Setup's body is a lock block too.
+   - one new aircraft every 1..3 passes = seconds (was 2..4): 20 up in about 40 s. Tasks are checked every second.
+   - nothing else changed: home fields, own headings, mixed types, slots 0-1 hunt, slots 2-3 guard the home field.
+  NOT TESTED: loops inside a lock block (the stock scripts only have plain statements and ifs in theirs); the guard task (script 8
+     never got as far as showing whether the game takes it).
+  ABOUT 'the center of the map': nothing sends them there - hunters go to their target, guards stay around their own field.
+  Server unchanged (v968f12m, 4b7881cb5f3f). Nothing deployed, nothing banked.
+
+
+2026-12-11 01:55 local  AI aircraft - script 9: nothing stayed (an aircraft made inside lock { } is thrown away by the host); script 10
+  ALON 01:10: 'nothing spawned'.
+  RUN (run_20261211_000301.log from 01:07:27, host messages53.log): 'AI script 9 started', then a start-place request for ONE US
+     aircraft every 1.08 / 2.16 / 3.24 s (= the script's passes, cool 1..3), for two and a half minutes - always nation 0, slot 0.
+     Host log for each: 'out 23', 'in 23', 'SP N 0 on AF 4 for (<type>)', 'DelObject -1' in the same millisecond. So the lock block
+     works (a pass a second) and Rand works (F4U-4, F4F-4, F6F-3 ..) - but every aircraft was deleted by the host's own start-place
+     handler (FA.exe FUN_004f6320: the branch 'slot -1 or the aircraft's +0x18b4 changed' -> vtbl+0x54) the moment its place came
+     back, pl[0] never existed at the next pass, and the script made it again. Four got as far as their announcement and were
+     removed at the next pass (0x0134, 0x0136, 0x0137, 0x0138, exit 0xa0).
+  WHAT DIFFERS from script 8, whose three aircraft lived: the place, Unit() and Insert2World() ran inside ONE frame (the lock). In
+     every script that worked they were frames apart. Exist() and Task(unit) in the same frame are plain look-ups (0x66a700, 0x66ac80),
+     and no task was given (slot 0 hunts and had no target). WHY the host cannot take a unit made and inserted in the same frame I
+     have NOT found - it is the one difference, not a proven cause.
+  SCRIPT 10 (GameDefs\AIPilots.spp in host_files and C:\games\FA; before: AIPilots_v9_FAILS_create_inside_lock.spp):
+   - lock block 1: choose WHICH aircraft is missing and WHAT type it gets (the loops) - makes nothing.
+   - unlocked, instruction by instruction as in scripts 6 and 8: home position, place with heading, Unit, Insert2World, Exist.
+   - Sleep(1); lock block 2: the tasks. A new aircraft gets its task one pass after it was made (age[]), and is not given as a
+     target before that.
+   - one new aircraft about every 2..4 s (python model of the pass logic: 20 made in about 60 s, nations in turn).
+  NOT TESTED. Server unchanged (v968f12m, 4b7881cb5f3f). Nothing deployed, nothing banked.
+
+
+2026-12-11 01:40 local  v968f12n - the AI aircraft get PILOTS: names, name tags, the player list, the lobby (AI host adapter)
+  (the entry above is stamped 01:55 - written about 01:12; its stamp was ahead of the clock)
+  ALON 01:20, script 10: 'works. looks much better. looks like the guard worked. combat and aircraft spacing and engagement looks
+     much better. mixed aircraft, work well. now for player names and listing in the player list'.
+     So script 10 stands (choose in a lock, make the aircraft unlocked, task one pass later) and the guard task (ST_DEFENSE) is
+     taken by the game.
+  WHAT A PILOT IS ON A CLIENT (FA.exe, read tonight):
+   - player list = REMOTE_PLAYER table, msg 62 [PlayerIndex u32][camp][field][name] (FUN_004fa5f0).
+   - name tag / named kill line = the aircraft bound to a STATION: msg 2 [client record 41 B: St, PlayerIndex, name] + the plane
+     record with bit 7 of its tag and that St (FUN_004f26b0 case 1: bit 7 -> FUN_004f2560(St) must exist -> FUN_00427530 binds
+     plane+0x128). Without bit 7 (12i..12m): a drone, called '<type>(<number>)' ('USA F4U-1a(332) destroyed GBR Hurr-IIC(317)').
+   - a client record for a station the client still has: 'Client %i already exist' (0x7e4f4f), skipped, the parse goes on.
+     A station with no object left is dropped by the client itself. So the record goes with EVERY create.
+   - rank / aces of a station: msg 88 only (FUN_004f4120), random memory before it.
+   - kill entry, hunter (FUN_004f8d10): hunter object bound to a station -> that station's PlayerIndex must equal entry+7, else
+     the line keeps 'unknown plane' (early return). The host writes its own client number / PlayerIndex there.
+   - msg 3 (FUN_007e3bb0): an OBJECT entry with more than 2 bytes behind it is read as an exit entry - several bare object
+     deletes cannot share one msg 3 (they go as separate members of a msg 13); CLIENT entries (bit 15) are always 2 bytes.
+  CHANGE (server.py, sha1 b407b40a3d05; before: _scratch\server.py.bak_v968f12m 4b7881cb5f3f; patch _scratch\ai_pilots\patch_12n.py):
+   1. AI pilots (AIPILOTS, per room): AI_Pilot_1.. in the order the host makes aircraft; station number = PlayerIndex = 0x180 + k
+      (384..; pilots' own numbers are small, the AI station is 0x1f0, HOST 0x1fd); a pilot has the side of his first aircraft.
+      His aircraft lost -> he is 'in the hangar' and flies the next aircraft the host makes for his side. Up to 32 per arena;
+      an aircraft beyond that flies as a drone (the 12m form). With script 10 that is AI_Pilot_1..20 (Alon's ruling says 16 -
+      the count is the script's; the 16-minus-real-pilots rule is not built yet).
+   2. to a real pilot: msg 62 for every AI pilot at his arena entry (before he is in the world - no 'entering game' lines), one
+      msg 62 when a new AI pilot appears later, and the create as msg 13 { [62 only for a pilot he does not hold], 2: (client
+      record + plane record with the human bit) x n, 88 x n }, 3 aircraft a message (< 385 B). Never a second msg 62 for a
+      pilot he holds (_aipl_have): a re-add frees what a live aircraft points at (v191).
+   3. kill entries (the host's msg 33 turned into an exit entry, and its msg 3): when the hunter is an AI aircraft with a pilot,
+      +5 / +7 become that pilot's station / PlayerIndex.
+   4. the host is machinery (aih_hidden): not in a real pilot's entry roster or re-fly roster, its entry is not announced to the
+      pilots (the pilots' entries ARE announced to the host), not in the lobby counts (213), the arena's pilot list (213 / 224),
+      or the website feed. The AI pilots are counted per side and listed in the lobby instead.
+   5. the host goes: per pilot ONE ordered send - msg 13 { delete of each aircraft he holds, then the stations }, then msg 63
+      REMOVE of the AI pilots he has listed.
+   6. a private message to an AI pilot: 'That pilot does not read private messages.'
+   7. console: `aihost names on|off` (taken when a host is accepted; off = that host is handled exactly as in 12m), `aihost pilots`.
+  NOT IN IT: score for or by an AI pilot (the list shows them with whatever the client itself counts), parachutes of AI pilots,
+     AI pilots on the website's who's-online list, the 16-minus-pilots rule, the website dial.
+  CHECKED: _scratch\test_12n.py 57 / 0. The whole _scratch\test_*.py set run against 12m and against 12n: identical last lines
+     (the known failures 10f 10l 10o 10p 11c 8v.. unchanged). test_12m.py: its loader list got the three new names the console's
+     status line prints (before: test_12m.py.bak_pre12n).
+  NOT TESTED WITH A CLIENT. What can only be seen there: the name tags, the list, the kill lines, and that a client takes a
+     station numbered 0x180+ (the highest in use so far were small numbers and 0x1f0).
+  Nothing deployed, nothing banked. LIVE is v968f12f; `aihost` is off there.
+
+
+2026-12-11 08:25 local  v968f12o - a lost AI aircraft falls (wreck flown by the server); the AI pilots on the website's who's-online list
+  ALON 08:07 (v968f12n flown, run_20261211_075712): name tags and kill lines 'confirmed working', the player list 'confirmed working',
+     the lobby count and pilot list 'confirmed working', the host hidden 'confirmed', private messages 'confirmed'. The website
+     list: 'I do because we need the make players think we have real players in an arena'. 'next aircraft destruction needs working on'.
+     (taken as the open point of 12-10 22:37 / 23:13: a shot-down AI aircraft just disappears.)
+  WHAT THE HOST DOES AT A LOSS (36 cases in its logs of 12-10 / 12-11, messages34..56, against our run logs):
+     t         'out 33' type 0x13 (MEC 1, the AI pilot bails; then 'out 76', then 'out 4'15' = his parachute) or 0x43 (MEC 4, pilot
+               killed); 'ExitEvent(n). IsDelete=0'. Its coordinate datagram loses that aircraft's entry at once: flight recorder
+               AI_Host_20261210_221256, +558.424 598 B -> msg 33 at +558.473 -> +558.699 511 B (87 B = one aircraft's entry).
+               The script's unit is gone as well - the next aircraft of that slot is asked for about 2 s later.
+     t + T     'ExitEvent(n). IsDelete=1, MissExitCode=5' -> 'out 3'4' [n][0x50]: the wreck, flown inside the host only, is down.
+               T against the height at the loss (our watch lines): 406 m 2.7 s, 471 m 11.3 s, 921 m 15.0 s, 1346 m 19.9 s,
+               2662 m 32.9 s, 4260 m 47.2 s, 8099 m 58.1 s, but also 1954 m 14.4 s and 3284 m 72.8 s - no one curve (a fit of
+               lag + terminal speed leaves +-400 m at the host's time): some wrecks glide, some dive. So the host's time cannot
+               be used to place our wreck on the ground, and the server has no terrain heights.
+     (v968f12k..n removed the aircraft on the pilots' clients at t with the kill entry: 'ExitDataArrive. Number=260. MEC=5, EEC=3.
+      (AI_Pilot_5)', 'GBR Cpt AC2E_Bigalon^CO destroyed JPN Cdt AI_Pilot_5', DelObject - it was gone in the air.)
+     An aircraft that flies into the ground WITH its pilot (the host's msg 3 [n][0x53][hunter], no msg 33 before - 0x0109 at
+     08:05:20) is sent by the host all the way down; that case always looked right and is unchanged.
+  THE PLANE FRAME, more of it read (FA.exe encoder FUN_004ca180; Ghidra was not running - objdump):
+     0x09..0x11  nose + up vector: FUN_007cd7b0 = FUN_007cccc0 (nose) + FUN_007cd620 (up: ONE component as s21 x 1e6, bit 21 which
+                 root, bits 22..23 its index, and bit 23 of the nose's second word = sign of the other one), read back by
+                 FUN_007cd070 (a quadratic: up is at a right angle to the nose and of length 1). Constants 4.0, 0.5, 0.0.
+     0x18..0x1d  turning rates x 4000 (+0x630 / +0x634 / +0x638), clamped to +-32760
+     0x1e        state (+0x30c) & 0x0f | bit 4 + n = engine n running (FUN_0052ff90). Seen: 0x11, 0x31 (two engines), 0x01 (stopped)
+     0x20        u16 = +0x310 & 0x3ff (| 0x1000 on the local pilot's plane in one mode)
+     0x36        dword +0x334 (plane flags)      0x4a  +0x338 & 0x7fffffff      0x4e  byte +0x1b24
+     0x3a, 0x3e  packed 7- and 6-bit amounts (from +0x33c, +0x340, +0x3b0, +0x3b4, ..), which of them are present is said by
+     0x44        u16 = (+0x3f0 | +0x3f2) & 0x1ff - the damage / leak effects. NOT decoded further.
+     0x42        u16: bits 0..3 = engine n's vtbl+0x44 (never seen set), bits 4..11 = per gun group firing / the other state
+                 (0x0100 / 0x0200 seen) - so NOT 'engine fire / smoke' as noted on 12-10.
+  CHANGE (server.py, sha1 8b6da3c31fde; before: _scratch\server.py.bak_v968f12n b407b40a3d05; patch _scratch\ai_pilots\patch_12o.py):
+   1. plane_ori_decode / plane_ori_encode: the nine bytes <-> nose and up vector.
+   2. wrecks (`aihost wrecks on|off`, on, read when a host is accepted): at the host's msg 33 (event & 0x0f == 3) the aircraft is
+      NOT removed. From its last frame the server flies it: the wings carry less and less over 5 s, terminal speed 170 m/s, the
+      forward speed dies with a 9 s time constant, the nose follows the path (1.5 s lag), the roll starts at 15 deg/s and grows
+      by 20 deg/s every second up to 150; a frame every 0.2 s at most (it is driven by the host's datagrams, about 3.5 a second),
+      engines stopped, trigger and turning rates cleared, every other byte of the last real frame kept (so the damage it showed).
+      It ends at sea level, or 20 s after the host's own wreck came down, or after 100 s. 1500 m takes 21 s.
+      When the host does keep sending a lost aircraft (a group with living members - 12-10 23:44) its own frames are used and
+      its msg 3 ends the wreck.
+   3. the kill line: everybody who holds the aircraft gets the kill entry [n][0x53][hunter tail] when the wreck is down. The
+      pilot who shot it gets, at the loss, the host's own msg 33 (bail only) and a msg 76 (his cyan line - what the 2009 service
+      sent), and at the end the plain entry [n][0x50]: no second line, no second count.
+   4. the AI pilot is free at the loss (his next aircraft comes within seconds); while the wreck falls his station has two
+      aircraft on a client.
+   5. a wreck is no target for the painted gunfire and has no watch line.
+   6. who's-online feed (web_online_players): the AI pilots as pilots - name, arena, side, flying / arena, minutes - and in the
+      totals. `aihost web on|off` (on). The admin console's own counts (web_player_counts) are the real sessions, as before.
+  NOT IN IT: smoke / fire of our own making (0x44 and the amounts are not decoded - the wreck shows what its last frame showed),
+     an explosion when it reaches the ground, the AI pilot's parachute, terrain height (over land the wreck goes into the ground
+     and is removed below it), score.
+  CHECKED: _scratch\test_12o.py 44 / 0 (the codec on ten real frames - same nine bytes back, up = +altitude, nose along the
+     velocity - and on 4000 random attitudes; the fall; who is sent what and when; the host's msg 3; wrecks off; the website
+     rows). test_12n 57 / 0, 12m 26 / 0 (their loader lists got the two new names of the console's status line; before:
+     test_12n.py.bak_pre12o, test_12m.py.bak_pre12o), 12l 16 / 0, 12i 60 / 0, 12h 26 / 0, 12g, 10g, 10q pass.
+  NOT TESTED WITH A CLIENT: how the fall looks, whether the client shows anything when the wreck is removed, the cyan line.
+  Nothing deployed, nothing banked.
+
+
+2026-12-11 08:45 local  v968f12p - the ticker counts the AI pilots; v968f12o flown once (the wrecks fall); one double kill line, parked
+  ALON 08:33: 'The AI host machine shows the ai aircraft damaged correctly' (seen before the new build was run).
+  ALON 08:41 (v968f12o, run_20261211_083331): 'got a double kill on an aircraft probably because I killed the pilot in the cockpit.
+     then I destroyed his aircraft. kill line reads wrong. I don't want to work on that now because that is an edge case.
+     webserver still shows only the ai host and me not the fake ai pilots'.
+  THE RUN: eight wrecks flown by the server, e.g. 0x0100 from 631 m in 15.4 s (the host's own: 15.4 s), 0x010a from 1774 m in
+     26.9 s, 0x010e from 2653 m in 32.4 s, 0x0104 from 1651 m in 22.6 s - ended at sea level, the kill entry then ('SU Cdt
+     AI_Pilot_3 destroyed JPN Cdt AI_Pilot_10' at the wreck's end). Event type 0x03 (MEC 0: 0x010d, destroyed in the air - the
+     host deletes it 0.2 s later) ended with the host's msg 3 after 0.4 s, as it should.
+     His client once: 'Get coord for missing object 256' 22 ms after the removal - our last frame, made in the same pass as the
+     end, arrived behind the removal. Harmless there; no longer sent (2. below).
+  THE WEBSERVER: the who's-online FEED (/whosonline) had the AI pilots in 12o. What still said 2 was web_player_counts - and
+     that is not only the admin console's header (as the 12o entry says) but the public /ticker badge too
+     (web_server.py '/ticker.json': 'connected / in arena / flying'). Wrong in the 12o entry, corrected here.
+  THE DOUBLE LINE (not worked on, as he asked - only what the logs show): 08:38:28 cockpit kill (the host's msg 33 type 0x43)
+     of 0x0100, which was the host's 'own number' at that moment. For that one aircraft the ordinary pilot path still runs
+     ('COCKPITKILL AI_Host reports PILOT KILLED in the cockpit of obj 0x0100 ... instant banner-76 -> killer', v542f5) and the
+     new wreck code sent its msg 76 as well: his client has 'in 76'5' twice in the same millisecond. One of the two is
+     surplus whenever a pilot kills the AI pilot of the host's 'own number' aircraft in the cockpit. PARKED.
+  CHANGE (server.py, sha1 5661106c5c20; before: _scratch\server.py.bak_v968f12o 8b6da3c31fde; patch _scratch\ai_pilots\patch_12p.py):
+   1. web_player_counts: an AI host with pilots is not counted; its AI pilots are counted as connected and in the arena, and as
+      flying while they have an aircraft (`aihost web on|off`). The admin console's header line shows the same numbers - the
+      real picture is the server console's `aihost` / `aihost pilots`.
+   2. a wreck's frame at or below the floor is not sent.
+  CHECKED: test_12o.py 47 / 0 (3 new), 12n 57 / 0, 12m 26 / 0, 12l 16 / 0, 12i 60 / 0, 12h 26 / 0.
+  Nothing deployed, nothing banked.
+
+
+2026-12-11 08:52 local  v968f12q - the wreck turns between its frames (turning rates sent), starts from the host's last frame; one msg 76
+  ALON 08:48: the who's-online list - 'correct my mistake' (it did list the AI pilots; the 2 he saw was the ticker count, fixed in
+     12p). The fall: 'not entirely good. but better than nothing. it doesn't look smooth'. The double cyan line: 'only if it
+     doesn't affect real players'.
+  WHY NOT SMOOTH (from what 12o sent, not from a client): a frame about every 0.28 s (the wreck is driven by the host's datagrams),
+     roll up to 150 deg/s = up to 40 degrees from one frame to the next, and the three rate fields at 0x18 sent as zero - the
+     client could only jump. Second: the fall was counted from the moment of the msg 33, but started at the position of the
+     host's last frame, up to 0.5 s older - at 100 m/s a step back of up to 50 m at the loss.
+  THE RATE FIELDS (FA.exe, objdump; Ghidra not running): plane+0x630 / +0x634 / +0x638, x 4000 in the frame. Rates about the
+     aircraft's own axes: the hit code adds to +0x630 by the hit's arm along the up vector (+0x460.., 0x4c23b6) and to +0x638 by
+     the other arm; the AI's control laws take them one by one (0x5ef101..). Order (right, up, nose) = pitch, yaw, roll.
+     SIGNS are read from ONE datagram (the seven aircraft of 12-10 21:55, banked 2..45 degrees to the same side, roll field +0.16
+     .. +0.37 rad/s, pitch and yaw above zero in the steepest): pitch + = nose towards the up vector, yaw + = nose towards
+     (up x nose), roll + = up vector towards (up x nose). NOT PROVEN. A wrong sign shows as a twitch back between frames.
+  CHANGE (server.py, sha1 697b81b4544d; before: _scratch\server.py.bak_v968f12p 5661106c5c20; patch _scratch\ai_pilots\patch_12q.py)
+     - AI wreck code only, nothing a pilot's own aircraft or messages go through:
+   1. a wreck frame carries pitch / yaw / roll rates of the step that led to it (AIPL_WRECK_RATES = 1.0; console
+      `aihost wreckrates 1|-1|0` takes effect at once: -1 reverses the signs, 0 sends none as in 12o).
+   2. roll: 15 deg/s growing by 20 deg/s every second, now to 90 at most (was 150).
+   3. the fall is integrated from the time of the host's last frame of the aircraft.
+   4. the double msg 76: when the host's msg 33 is for its 'own number' aircraft and the ordinary cockpit-kill path has just
+      sent the msg 76 (it marks the host session: _cockpit_banner76_sent / _banner76_native_obj == that aircraft), the wreck
+      code sends nothing and counts the pilot as told (plain entry at the end). The ordinary path itself is untouched.
+  CHECKED: test_12o.py 54 / 0 (7 new: the rates of a frame applied backwards give the frame before in 95 % of frames or more,
+     roll capped, start time, the single msg 76), 12n, 12m (loader lists + AIPL_WRECK_RATES), 12l, 12i, 12h pass.
+  NOT TESTED WITH A CLIENT. Nothing deployed, nothing banked.
+
+
+2026-12-11 19:55 local  v968f12r - the AI host in a REAL arena (by the arena's name), script 11 for any map, wrecks 10 times a second
+  ALON 09:21 (v968f12q flown, run_20261211_091548): the fall is 'smoother, can be smoother yet'; 'didn't manage to get a cockpit
+     kill'; 'I need to be able to place the ai aircraft in a real existing arena on the server like TC or NAW or FFA'.
+     (the turning rates of 12q were therefore taken with the right signs - the fall got smoother, not worse.)
+  WHAT WAS THERE: `aihost room <id>` (12h) attaches the host to one open arena of the same terrain - one console value for every
+     host, never flown. The host flies the map of ITS definition; its script (10) names the five airfields of the Circle map by
+     scene number. Local arenas: 48 'Nations at war' terrain 5, 52 'Free For All' terrain 5, 49 'Territorial Combat 1' terrain 2.
+  CHANGE (server.py, sha1 5b7a25a556d5; before: _scratch\server.py.bak_v968f12q 697b81b4544d; patch _scratch\ai_pilots\patch_12r.py):
+   1. ARENA BY NAME (ai_host_pick_room; `aihost byname on|off`, on): a host definition whose Name is the name of an open arena
+      (case ignored, not one made by AI_Host; the lowest room id when two share it) joins that arena. Same terrain needed -
+      else refused, and the log names the Terrain to set. `aihost room <id>` still comes first. A name no arena has: the host's
+      own arena as before. So one definition file per arena, and several hosts can serve several arenas.
+   2. the script's Message() lines (msg 66) are LOGGED ONLY ('script text "..." - logged only'); `aihost text on` shows them
+      to the pilots as before. In a real arena they are noise, and script 11 uses them to report what it found.
+   3. wrecks: a thread of their own ('aipl_wrecks', started with the first wreck - a server with no AI host never has it) moves
+      every wreck 10 times a second and sends the frame (`aihost wreckhz <n>`, 0 = with the host's datagrams as in 12q). It
+      ends nothing and takes nothing out of AIPL; the end stays with the host's datagrams, both under one lock. And a wreck's
+      frame now has neutral controls and closed throttles: 0x26 / 0x2a = six control positions (plane+0x72c.. x 1023 or x 511),
+      0x2e / 0x32 bits 0..21 = throttles of engines 1..4 x 1023 (FA.exe 0x4ca401..0x4ca5d8) - they were the AI pilot's last.
+  HOST FILES (my own files; in _scratch\ai_pilots\host_files and copied to C:\games\FA):
+     GameDefs\AIArena.spp = SCRIPT 11, for any map: CountOfScenes / Scene / Camp / SceneType (intrinsics 28 / 27 / 26 / 69, all
+        with call types the VM has a case for: 8 and 9) instead of fixed scene numbers. Four aircraft for each nation that owns
+        a scene at that moment; a new one is made near a scene of its nation drawn by chance (airfields first: type below 2);
+        guards take ST_DEFENSE on the scene they were made at, another of their nation's when it has changed hands, and hunt
+        when the task is refused; hunters take the first living aircraft of another nation from a start that moves every pass.
+        At its start it reports the scenes to the log: the count, then scene x 1000 + (camp + 1) x 10 + type for each.
+     GameDefsAI\AI_NAW.cfg (Name=Nations at war, Terrain=5), AI_FFA.cfg (Name=Free For All, Terrain=5), AI_TC.cfg
+        (Name=Territorial Combat 1, Terrain=2) = AIPilots.cfg with those lines and Script=GameDefs\AIArena.spp.
+        Start the host with /AI:AI_NAW, /AI:AI_FFA or /AI:AI_TC. AIPilots.cfg / AIPilots.spp (the test arena, script 10) unchanged.
+  NOT KNOWN UNTIL FLOWN: whether script 11 compiles (it uses only what scripts 6..10 used, plus the four new intrinsics and a
+     string-returning call inside Message()); what SceneType returns for an airfield (fa3.sh has two lists: ST_AIRFIELD_FIGHTER 0
+     and SC_AIRFIELDF 1 - the script takes 'below 2' and falls back to any scene of the nation); whether the host as a client of
+     a real arena meets anything of that arena it cannot take (the Territorial Combat ground war, ships, an arena reset).
+  NOT IN IT: the arena's own plane set / year (the AI flies the eight types of its nation whatever the arena allows), hunters do
+     not go for pilots (the guards do), the 16-minus-pilots rule, more than one host at a time on one PC.
+  CHECKED: _scratch\test_12o.py 68 / 0 (14 new: the thread's pass, neutral controls, the text switch, the arena by name in seven
+     cases). test_12n 57, 12m 26, 12l 16, 12i 60, 12h 26 pass - their loader lists got the new names; test_12h switches the
+     name rule off for its own checks (it uses a real arena's definition as the host's), test_12i switches the text on for
+     its relay check (before: test_12h/12i/12m/12n.py.bak_pre12r).
+  Nothing deployed, nothing banked.
+
+
+2026-12-11 20:12 local  v968f12s - the host's CTD in Territorial Combat: msg 71 is not sent to an AI host; script 11 flown in Nations at war
+  ALON 20:06 (v968f12r, run_20261211_195432): /AI:AI_NAW 'works'; /AI:AI_TC 'CTDs the ai host client'.
+  NATIONS AT WAR (20:03:39): 'ACCEPTED: attached to arena 48 "Nations at war" (the host definition has its name)'. Script 11
+     compiled and ran; its report: 5 scenes - 20, 1030, 2040, 3050, 4010 = scene 0 GB, 1 SU, 2 GE, 3 JP, 4 US, every one of TYPE 0.
+     So SceneType returns the ST_ list of fa3.sh (ST_AIRFIELD_FIGHTER 0), and 'below 2 = airfield' in the script is right.
+     AI_Pilot_1..20 made within 40 s.
+  TERRITORIAL COMBAT (20:01:29 and 20:02:51, host logs messages66 / messages67): attached to arena 49, entered, script 11 reported
+     60 scenes, scene 0 = 23 (GB, type 3), scene 1 = 1043 (GE, type 3) - and three seconds after its entry:
+        in 71'671
+        Exception in Fighter Ace engine: bounds error  class PARR<class TRN_SCENE *>[6750] 0..59   (the first time [5750])
+     'in 71'671' is our entry refresh (broadcast_production_info_71_all, to=<the session>, 3 s after entry): [47][u32][u16] +
+     8 x 83-byte INFO records. A pilot's client takes it as INFO. The client in /AI mode takes an inbound msg 71 for the QUERY
+     ([47][u32][u16] + u16 scene numbers - what a pilot's map screen sends, v437f5) - in 2009 the AI host answered those - and
+     reads the INFO bytes as scene numbers; 5750 / 6750 is a stock figure of a record (1000 more 80 s later).
+  CHANGE (server.py, sha1 e1c677983d96; before: _scratch\server.py.bak_v968f12r 5b7a25a556d5; patch _scratch\ai_pilots\patch_12s.py):
+     broadcast_production_info_71_all and broadcast_production_info_71 leave AI hosts out of their recipients (the entry
+     refresh, the room refresh, the paced refresh). For a pilot nothing changes - the filter only ever removes a host.
+  CHECKED: _scratch\test_12s.py 6 / 0; test_12o 68, 12n 57, 12i 60, 12h 26 pass.
+  NOT KNOWN: what else of the ground war the host cannot take. Seen arriving at it without harm in these two runs: msg 42 (60
+     scenes), 43 (x10), 96, 62, 67. Not yet met: a scene being damaged or captured (36 / 42), a supply grant (60), trains.
+  Nothing deployed, nothing banked.
+
+
+2026-12-11 20:35 local  v968f12t - the host must seat the countries as the arena does; names for the AI pilots from a list; script 12 (made at the front)
+  ALON 20:25 (v968f12s, run_20261211_201054, the host in Territorial Combat - no CTD any more): 'team orientation on the AI host
+     doesn't match the actual orientation the clients see. teams are in the wrong order on the AI Host client. other than that
+     aircraft spawned. engage. very nice. I would have them spawn closer to the center of the map where the fronts meet so that
+     they can engage them. I would like to add a list of "real looking" names to the AI Pilots so they can blend in on the
+     real server'.
+  THE WRONG ORDER: arena 49 is in its third team rotation - territory table in force [4, 3, 0, 1, 2] ('ROTATE team rotation in
+     force: room 49 map [4, 3, 0, 1, 2] (GAME_DEF [0, 1, 2, 3, 4], rotated 3x)'). Pilots get that table in their GAME_DEF and the
+     scene owners as msg 42. The host builds its world from its own cfg (its msg 214 GAME_DEF parses to [0, 1, 2, 3, 4, 5, 6, 7])
+     and does nothing with msg 42: 'in 42'61' is in its log, and script 11 then still reported scene 0 GB, 1 GE, 2 SU, 3 US,
+     4 JP, 5 GB .. - the map's own order. So every AI aircraft was made over ground that the arena gives to another country.
+     In a cfg file that table is the line Translation= ('territory of - held by'; stock files: 29 x identity, and for the two-
+     country trainings 'US-SU,GB-SU,SU-SU,GE-GE,JP-GE' with Camps=2-3).
+  CHANGE (server.py, sha1 d77b623c6bfe; before: _scratch\server.py.bak_v968f12s e1c677983d96; patch _scratch\ai_pilots\patch_12t.py):
+   1. ai_host_gamedef_teams_differ: a host that asks for an arena of the pilots (not its own) is REFUSED when the territory
+      table of its definition is not the arena's table in force, and the reason carries the line to write, e.g.
+      'arena 49 seats the countries as [4, 3, 0, 1, 2] .. write  Translation=US-JP,GB-GE,SU-US,GE-GB,JP-SU  into the host's cfg'.
+      (dry run with the real database and the host's last msg 214: exactly that line.) An arena whose table cannot be read:
+      no objection. AFTER A TEAM ROTATION the line has to be changed and the host started again - the server cannot write
+      the host's files; nothing drops a host at a rotation yet.
+   2. names: ai_pilot_names.txt beside server.py (48 made-up call signs to start with; one per line, '#' comment), read when a
+      host is accepted, shuffled. Not used: over 15 characters, a blank or non-ASCII in it, twice, and the name of ANY PILOT IN
+      THE DATABASE OR ONLINE. The rest of the pilots are AI_Pilot_<n>. No file / empty file = all AI_Pilot_<n>.
+      A listed pilot gets a rank from (1, 1, 2, 2, 2, 3, 3, 4, 5) in his msg 88 (rank 0 for all of them reads 'Cdt' on every
+      name tag), and a private message to him is taken without the server line 'does not read private messages'.
+  HOST FILES: GameDefsAI\AI_TC.cfg now has Translation=US-JP,GB-GE,SU-US,GE-GB,JP-SU (before: AI_TC_cfg_v1_identity_translation.cfg).
+     GameDefs\AIArena.spp = SCRIPT 12 (before: AIArena_v11_spawn_at_any_own_scene.spp): a new aircraft is made at the front - the
+     middle of all scenes of the other countries is worked out, the country's own scene nearest to it (with some chance in
+     it) is the front scene, and the aircraft appears three tenths of the way from there towards that middle, up to 2 km off.
+     Python model: Circle map about 3.9 km from the centre instead of 6.3; a two-sided map just across the middle line.
+     The guards take ST_DEFENSE on that front scene. Script 11's report of TC: all scenes read so far are of type 3, none below 2.
+  NOT KNOWN UNTIL FLOWN: that the client compiles Translation= into the table the way the stock files suggest (the check above
+     says so at the next start: accepted = yes); script 12 compiling (new: sums, a product, a division by 100, more locals).
+  CHECKED: _scratch\test_12t.py 16 / 0; test_12s 6, 12o 68, 12n 57, 12m 26, 12i 60, 12h 26 pass.
+  Nothing deployed, nothing banked.
+
+
+2026-12-11 20:50 local  v968f12u - Territorial Combat: script 13 (made over their own bases; strike, escort, guards); the host's ground-damage reports are not applied
+  ALON 20:40 (v968f12t, run_20261211_203251 - host accepted into arena 49 with the Translation line, 20 named pilots):
+     'OK names work. most aircraft spawn in the center of the map and just dogfight in one big furball like in FFA or NAW.
+     I need them to spawn over their teams bases and proceed to attack targets and defend them'.
+  WHY THE FURBALL: script 12 is the Free For All script - everybody is made three tenths of the way from his front scene to the
+     middle of the enemy's scenes (asked for at 20:25), half of them hunt aircraft and the guards guard that same front scene.
+     On the Territorial Combat map that puts all twenty within a few kilometres of each other.
+  HOST FILES (nothing of the game's own is touched):
+     GameDefs\AITC.spp = SCRIPT 13, new, for Territorial Combat. GameDefsAI\AI_TC.cfg: Script=GameDefs\AITC.spp
+     (before: host_files\AI_TC_cfg_v2_script_12_AIArena.cfg). AIArena.spp (script 12) stays the script of AI_NAW / AI_FFA.
+     Four aircraft for each country THAT HOLDS A SCENE (a country without one gets none):
+       slot 0  STRIKE  a bomber of the country - US SBD-2 / A-20Gu / B-25J, GB Mosquito_FB_VI / Dauntless / Mitchell_III,
+               SU IL-2 / Pe-2 / Tu-2, GE Ju-87D-3 / Ju-88 / Do-217E-2, JP D3A / B5N2 / Ki-67. Task: ST_ATTACK on the enemy scene
+               nearest to it (intrinsic 16, NearestEnemyScene); the task over, the nearest again.
+       slot 1  ESCORT  a fighter, ST_DEFENSE on that bomber; no bomber alive: it hunts an enemy aircraft.
+       slot 2  GUARD   a fighter, ST_DEFENSE on the scene it was made over.
+       slot 3  GUARD at the front: made over, and guarding, the country's scene nearest to the middle of the enemy's scenes.
+     Everybody is made over a scene of his own country drawn by chance (an airfield when the map has one of his - scene type
+     below 2; the TC scenes read so far are all type 3, so any own scene), up to 2 km off, 1500..3000 m up, own heading.
+     A guard whose scene changed hands takes another of his country's. A task the game refuses is replaced by hunting, and
+     the refusal is written once (host's msg 66 -> server log 'AIHOST', not shown to pilots since v968f12r).
+     A bomber type the host cannot make is written once and not drawn again; all three failing = a fighter flies the strike.
+  CHANGE (server.py, sha1 d04c62b44389; before: _scratch\server.py.bak_v968f12t d77b623c6bfe; patch _scratch\ai_pilots\patch_12u.py):
+     _handle_ground_damage_31: a report from an AI HOST is counted and logged (first record and every 50th: 'ground-damage
+     report (msg 31) .. NOT applied', with aircraft number, object, damage) and goes no further. Without this the strike
+     aircraft would run the pilots' path under the host's session: building life, msg 36, score and the capture triggers for
+     a session that has no country and is no pilot. A pilot's msg 31 is untouched (first line of the function, host only).
+     SO IN THIS BUILD AI BOMBS AND GUNS DO NOT HURT BUILDINGS, AA OR SHIPS. Whether they should - and then for which country,
+     with or without score, able or not to bring a scene to its capture trigger - is Alon's ruling; the log will show what
+     the host reports.
+  NOT KNOWN UNTIL FLOWN: that a plane takes ST_ATTACK on a SCENE (the stock scripts give planes only ST_ATTACK / ST_DEFENSE on
+     a unit and ST_GOTO; FA.exe has the factories PLNGRDATTACKFACTORY, PLNDIVEBOMBINGFACTORY, PLNLEVELBOMBINGFACTORY) - the
+     script says so itself ('the strike task .. was refused'); what a bomber does over the scene (dive, level, strafe) and
+     whether its bombs are seen by the pilots; bombers as AI aircraft on the server at all (gunners, four engines, the
+     wreck); that the host makes each of the fifteen bomber types by these names (they are the server roster's names, and
+     test_12u checks country and class of all 55 names against the roster).
+  CHECKED: _scratch\test_12u.py 124 / 0; test_12t 16, 12s 6, 12o 68, 12n 57, 12m 26, 12l 16, 12i 60, 12h 26, 12g pass.
+  Nothing deployed, nothing banked.
+
+
+2026-12-11 21:02 local  (server unchanged, v968f12u) - HOST FILES: script 14 - the escort task took the host down; cover over the target instead
+  ALON 20:56 (run_20261211_204928, script 13): 'I witnessed an attack on a scene by one of the AI pilots' - 'AI host client CTD
+     when one of the aircraft crashed into the ground on a ground attack'.
+  THE RUN: 20 pilots, five bombers made by their names (B-25J, Mosquito_FB_VI, Pe-2, Ju-87D-3, Ki-67) - no type refused.
+     GB Mosquito (Redtail, 0x0102) came down from 2550 m, hit ground object 1118 with 148 (guns; the server's 'ground-damage
+     report .. NOT applied', 20:54:41) and flew into the ground at 20:54:44 at about 170 m/s. So A PLANE DOES TAKE ST_ATTACK ON A
+     SCENE. Alon's client: 'GBR 2Lt Redtail has crashed' - the right line. The Ki-67 shot a GE fighter down (its gunners).
+     B-25J 1705 m level and straight, Pe-2 / Ju-87 / Ki-67 straight in a slow climb - a bombing run or no task: not known.
+     One 'strike task .. was refused' line at 20:51:30 (which aircraft: not known - script 13 said it once, without a number).
+  THE CTD (DebugLogs\debug91.htm, messages77.log): 'Access violation at game, address:0x4036C3, type:0 v.addr:0x34', in the frame
+     of 'GBR Mosquito FB VI(0) has crashed / DelObject 258', after 'NAVIGATOR A' and before 'REGULATE A'.
+     0x4036c0 is InterObj's position getter (InterObj.hpp line 122, 'Object3D!=NULL'); it read [this+0x34] with this = NULL.
+     The escort strategy (RTTI PLNSTRATEGYESCORT, methods 0x63fd30 / 0x63fd80 / 0x63fe30) does: escorted group = [this+0x70];
+     if it is there, lead aircraft = [group+0x64], and when THAT is null it calls the getter with a null object. A group of one
+     that has just lost its aircraft is exactly that: the group still there, no lead aircraft. GB slot 1 (Typhoon 0x0119) held
+     ST_DEFENSE on the Mosquito's group. The same loss of an aircraft under ST_ATTACK (hunters) and of guards under ST_DEFENSE on
+     a scene was flown six times this morning without a fault (messages58.log). The caller itself is not in the crash line (no
+     stack) - the fit is the code path, the null, the frame and that nothing else was new.
+     => ST_DEFENSE ON AN AIRCRAFT IS NOT USABLE: the host falls whenever the escorted aircraft is lost, crash or kill, and no
+     script can take the task away in the same frame.
+  HOST FILES: GameDefs\AITC.spp = SCRIPT 14 (before: host_files\AITC_v13_CRASHES_escort_on_an_aircraft.spp). Slot 1 is now
+     COVER: a fighter with ST_DEFENSE (the patrol, the guards' task) over the enemy scene nearest to its country's bomber - the
+     bomber's target - or nearest to itself when there is no bomber; refused = it hunts. Nothing else changed in the jobs.
+     New reports, once for every strike and cover aircraft after its first tasking: the number slot*1000 + the task the game
+     then reports (slot = country*4 + 0 strike / 1 cover; task 0 none, 2 goto, 3 attack, 4 defense, 5 move) - e.g. '4003' =
+     GB strike, attack taken; '5004' = GB cover, patrol taken; '0' / '1000'.. ending in 0 = nothing taken.
+  NOT KNOWN UNTIL FLOWN: the patrol over a scene of ANOTHER country (the guards' patrol is over their own); what the level
+     bombers do at their targets.
+  SEEN IN THE SERVER LOG, NOT TOUCHED: when a host dies its aircraft hang for 73 s (idle reap) before they are removed, and
+     the departure is booked like a pilot's - 'AI_Host left while AIRBORNE .. booked as a crash', score -45, deaths +1 for the
+     pilot row AI_Host, and 'room 49 AI: AI_Host dropped from the game while in the air - counted as a loss -> 1'.
+  CHECKED: _scratch\test_12u.py 125 / 0 (new: no ST_DEFENSE on an aircraft in the script).
+  Nothing deployed, nothing banked.
+
+
+2026-12-11 21:10 local  v968f12v - a pilot's kill of an AI aircraft is booked like the kill of a pilot's aircraft
+  ALON 21:03: 'we need scoring now for the kills. if a player shoots down one of our AI planes the score and kills need to count,
+     and this needs to look like a real score'.
+  READ AS: everything a real kill gives the killer - career included. That takes the place of the 12-10 ruling (in-arena score
+     only, not the career ladder, not aces): this server shows a pilot no score other than the database's (msg 25 is filled
+     from it at every refresh), so a kill that is to look real has to be in it. One switch takes it all away: `aihost score off`.
+  CHANGE (server.py, sha1 1705925ddf8a; before: _scratch\server.py.bak_v968f12u d04c62b44389; patch _scratch\ai_pilots\patch_12v.py):
+   1. aipl_book_kill = THE KILLER'S HALF OF score_on_death, with the same functions:
+        db_credit_kill(killer, no victim): kills +1, Kills > Fighters or > Bombers by what was shot down, kills in a row +1,
+          kills_<mode> (the ladder board of FFA / TC / Events), the squadron, player of the week / month, Country Scores
+          'fighters / bombers destroyed' for his country; for the AI aircraft's country 'planes lost' +1 and 'pilots lost' +1
+          unless the AI pilot bailed out (host event type 0x1_).
+        points: TC_ECONOMY_2004 (on) = plane_value(the AI aircraft's type, the arena's column) + Destroy Plane Bonus 500;
+          otherwise the 2001 formula against the AI pilot's rank. db_apply_score_delta: fighter or bomber score by what the
+          KILLER flies, the mode's board, rank recomputed ('PROMOTED' line as usual).
+        LIVE_ACE_TRACKING: every 5th kill in a row an ace, the same lines in the log.
+        his msg 88 and stat block 25 at once (a thread, as after a pilot's kill); evs_on_kill with the AI pilot as victim.
+      Once per aircraft (o['scored']) - the two host events of a cockpit kill followed by the airframe cannot book twice.
+      NOT booked, each with its log line: the hunter is an AI aircraft; the pilot is of the AI aircraft's own side (TEAM KILL,
+      as for pilots; arenas where everyone is hostile excepted); the arena has no scoring (Custom Arenas - THE AI TEST ARENA 71
+      IS ONE: kills there change nothing, as for pilots).
+   2. Who the pilot is: his current aircraft number, else the retired-number history the pilots' own kills use (he may have a
+      new aircraft or sit in the lobby when the host reports) - but never for a number that is an AI aircraft now or was one
+      in the last 300 s (numbers are reused; a pilot's old number can be an AI aircraft's today).
+   3. Called from the host's msg 33 'lost to a hunter' (with or without the wreck; before the wreck starts, so the points are
+      there when his cyan line is) and from the host's msg 3 when its exit entry names a hunter. The AIHOST 'LOST to' line now
+      ends '; booked for <pilot>: +<points>' / '; not booked (team kill)' / '; no pilot to book it for'.
+   4. `aihost score on|off` (default on, at once), in the `aihost` status line and MODERATION.md.
+  NOT IN THIS BUILD: assists on AI aircraft (hits on them are not recorded per pilot); a kill for the last pilot who hit an
+     AI aircraft that then flies into the ground on its own (the 90 s hit-record rule of the pilots' path); nothing on the AI
+     pilot's side - he has no row, so no deaths / score for him; a pilot shot down BY an AI aircraft is still booked as
+     'no creditable shooter' (Planes Lost), not 'lost to AI'.
+  NOT KNOWN UNTIL FLOWN: the look on the client - the cyan line comes from msg 76 as before; the score screen from msg 25.
+  CHECKED: _scratch\test_12v.py 35 / 0 (the server's own functions with the database calls recorded: points, columns, once
+     only, team kill, FFA, no-scoring arena, AI hunter, reused number, retired number, bomber classes, the fifth kill, both
+     host messages, the switch); test_12u 125, 12t 16, 12s 6, 12o 68, 12n 57, 12m 26, 12l 16, 12i 60, 12h 26, 12g pass
+     (12h..12o now set AIPL_SCORE off after loading - their fixtures have no database; backups *.bak_pre12v).
+  Nothing deployed, nothing banked.
+
+
+2026-12-12 12:55 local  v968f12w - THE DRAIN (AI aircraft leave as real pilots fill a country); script 15; AI pilot names after the live ladder
+  ALON 12:38 (after run_20261211_211033, v968f12v + script 14): 'ran I think it's ok. kills and scores confirmed. now I need the
+     drain of AI pilots after real players enter the arena. So once we have a good number real pilots in then we need to drain
+     some of the AI pilots, but keep the teams balanced. initially I thought of 16 to 20 AI planes and then having them drained
+     one by one per real pilot, but then the arena numbers will still be low. and we are trying to convince real pilots to
+     join in .. Please look into the online server database for pilot names, the names you came up with are great but I need
+     them to resemble real ones, so check the formatting and type of names from the real server'.
+  THE RUN OF 12-11 21:10 (7 min): the kill of MakoShark booked (+1300 = 800 Yak-3 + 500, KILL line) - the score works.
+     Script 14's reports: EVERY strike and cover aircraft read task 0 in the pass it was tasked (0, 4000, 8000, 12000, 16000,
+     1000, 5000 ..). Why, from FA.exe:
+       Task(unit,task,target) (0x66ad00) -> SetTask 0x5b7d50: walks the task factories of that task type; a factory says
+       take / refuse / not mine; none taking = nothing is set and the unit keeps the task it had (type 0).
+       ground attack (PLNGRDATTACKFACTORY 0x634710): the target must be a scene; the aircraft's state [plane+0x304] must be < 2.
+       patrol (PATROLFACTORY 0x63e5d0) and escort (0x63f480): the target must NOT be an enemy of the unit (0x5b7e40); patrol
+       wants state <= 1. So ST_DEFENSE on an ENEMY scene is never taken - script 14's 'cover over the target' could not work.
+       A new aircraft is not in that state for its first seconds: the first tasking is always refused. Scripts 13 / 14 read
+       that as 'refused for good' and gave the aircraft an enemy AIRCRAFT to hunt in the same pass; whether it struck or
+       guarded afterwards was chance (script 13's Mosquito did strike). The same check sat in the guards since script 11.
+  THE RULE (script 15, GameDefs\AITC.spp; before: host_files\AITC_v14_cover_refused_tasks_checked_too_early.spp):
+     a country flies  nfill - its real pilots  AI aircraft, at most 4, at least nkeep. nfill = 6, nkeep = 0 (set at the top
+     of Setup()). Real pilots in a country: 0, 1, 2 -> 4 AI; 3 -> 3; 4 -> 2; 5 -> 1; 6 and more -> none. Empty arena 20;
+     the first two real pilots of each country ADD to the arena (up to 30), from the third on each one replaces an AI
+     aircraft of HIS OWN country - so the countries stay the same size whichever country the pilots pick.
+     The real pilots are counted by the game on the host: intrinsic 117 PlayerCount(camp) (0x66cb10) walks the player list
+     0xc84540 - the list msg 62 / 63 fill; the server sends the host the real pilots only, never the AI pilots.
+     Fewer AI than allowed -> one is made (lowest free slot). More -> the script writes  50000 + country*10 + too many
+     (one request a country in six passes); every 40 passes  600000 + its five counts as digits.
+     JOBS: slot 0 strike (ST_ATTACK on the nearest enemy scene), slot 1 SWEEP (hunts enemy aircraft - in place of the cover),
+     slots 2 / 3 guards (ST_DEFENSE on an own scene). A task is given and looked at again two passes later; an aircraft
+     that has any task is left alone; idle -> its job again; six times idle in a row -> it hunts ('70000 + slot').
+     Report once an aircraft, when first seen busy: slot*1000 + task (a strike should read ..3, a guard ..4).
+  CHANGE (server.py, sha1 3863f3cddd0c; before: _scratch\server.py.bak_v968f12v 1705925ddf8a; patch _scratch\ai_pilots\patch_12w.py):
+   1. aihost_text_66: a script line that is a number goes to aihost_script_number first.
+        50000..50049 -> aipl_retire(host, country): ONE aircraft of that country - not a wreck, a fighter before the bomber, the
+          one farthest from every flying pilot - is deleted on every pilot's client (the silent form: no kill line, no wreck),
+          then its station, then its pilot leaves the player list (msg 63), one ordered send per client; the pilot is taken
+          out of AIPILOTS (lobby count, website); his name goes back to the far end of the name list; THE HOST IS SENT MSG 3
+          FOR THE AIRCRAFT'S NUMBER. Client code: the msg 3 handler (0x7e3cf5 'Server require delete object') looks the
+          number up in the table [net+0x80c+N*4] - the table ServerConfirm puts the host's own objects into (0x7e4371) and
+          its own crash path checks against (0x7e53e1) - marks the object [+0x24] = 1 and deletes it.
+          One aircraft per 5 s per host. A host that still sends coordinates for a retired aircraft after 20 s does not
+          obey: logged once, no further aircraft is taken for it (the script would ask for ever).
+        600000..699999 -> the script's counts are logged beside the server's own (aipl_real_counts) when either changes,
+          'NOT THE SAME' when they differ.
+   2. `aihost drain on|off` (on); status line: aircraft taken out, host obeys / DEAF, the script's counts. MODERATION.md.
+  NAMES: ai_pilot_names.txt rewritten (before: _scratch\ai_pilots\ai_pilot_names_v1_call_signs.txt), 148 names. Source of the
+     formats: the public ladder page of the live server (first table, 330 names; the page was read to 100,000 of its 247,914
+     characters - the rest repeats the names in other orders). Shares there: plain one word 34 %, SQUADTAG_name 25 %,
+     two_words 12 %, CamelCase 9 %, name+digits 8 %, _wrapped_ 7 %, @HQ / @FA / @HOST 5 %; 8 names over 15 characters.
+     The new list follows those forms. Checked against the ladder: no name of it, no name whose last word is a ladder
+     name's, no squadron tag seen there (the tags are invented: JG52, JG54, VF17, VF31, RAF303, RAF92, 357th, 352nd, VMF312,
+     99th, ZG76, NJG1, 4FG, IJN, VVS), no @.. and no CO / XO marks. The server still drops any name that is a pilot in the
+     database or online when the list is read. The squadrons page needs a login - not read.
+  NOT KNOWN UNTIL FLOWN: that the host deletes its own aircraft on msg 3 without harm (read from the code, never sent before);
+     what PlayerCount reads on the host (its own entry may count for one country - the '6xxxxx' line against the server's
+     count shows it); that script 15 compiles (new: intrinsic 117, three more arrays, the rewritten task block).
+     If the host misbehaves on the delete: `aihost drain off` - the script then only stops replacing lost aircraft.
+  NOT DONE: Free For All / Nations at War (AIArena.spp, script 12) have no drain yet; the website dial.
+  CHECKED: _scratch\test_12w.py 24 / 0 (pick order, the three sends and their order, lists, name back, gap, bomber last, wreck
+     never, other country untouched, count lines, through msg 66, switch, deaf host); test_12v 35, 12u 125, 12t 16, 12s 6,
+     12o 68, 12n 57, 12m 26, 12l 16, 12i 60, 12h 26, 12g pass.
+  Nothing deployed, nothing banked.
+
+
+2026-12-12 12:58 local  (server unchanged, v968f12w) - HOST FILES: script 16 - the drain for Nations at War and Free For All
+  ALON 12:57: 'make the NAW and FFA drain also.'
+  GameDefs\AIArena.spp = SCRIPT 16 (before: host_files\AIArena_v12_spawn_at_the_front.spp, identical to what was in place).
+     AI_NAW.cfg and AI_FFA.cfg name that file - nothing in them changes. Script 12 plus, word for word from script 15:
+     the count / allowance / request block (PlayerCount per country, nfill 6 and nkeep 0 at the top of Setup(), line
+     50000 + country*10 + too many, count line 6xxxxx every 40 passes) and the gate on making an aircraft.
+     Tasks: the guards (slots 2 and 3) had script 12's 'refused in the same pass -> hunt' check; now the task is read once
+     a pass, a guard with any task is left alone, idle -> the patrol again, six times idle -> it hunts (70000 + slot).
+     First-busy report slot*1000 + task for every aircraft. Hunters (slots 0 and 1) and the front spawn are as they were.
+     With fewer than four allowed the hunters are made first (lowest free slot).
+  The server needs nothing new: aipl_retire takes the aircraft of the country the script names; in these two arenas all
+     AI aircraft are fighters, so the one farthest from every flying pilot goes.
+  NOT KNOWN UNTIL FLOWN: that script 16 compiles; everything listed under v968f12w.
+  CHECKED: _scratch\test_12w.py 38 / 0 (new: both scripts - the drain lines, brackets, operators, no escort, the task read
+     once a pass, forty roster types, the game folder's copy is the checked file); test_12u 125.
+  Nothing deployed, nothing banked.

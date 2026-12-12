@@ -359,7 +359,7 @@ for _stream in (sys.stdout, sys.stderr):
 # what a session log is read against when reconstructing which code served a run - so it must never
 # drift from the docstring again. v286 shipped with the banner still hardcoded to 'v285', which made
 # a live log claim the wrong build and sent a diagnosis down the wrong path. Bump VERSION only.
-VERSION = 'v968f12g'
+VERSION = 'v968f12w'
 
 HOST = "0.0.0.0"; PORT = 38999
 FA_EPOCH = 0x7C558180; STATUS_INDEX = 0x1FF
@@ -9295,6 +9295,8 @@ def console_handler():
                 log('CONSOLE', f'killscore buildings = {"on" if GK36_FIGHTER_TOTAL else "off"}: on = the msg 36 of a booked building kill carries a running total of the score '
                                f'the client files the plane under, so each line reads "Score:<points of that object>"; off = the wire of v968f11k '
                                f'(a fighter line reads "Score:0", a bomber gets one number for the whole pass). `killscore buildings on|off`')
+            elif cmd == 'aihost':                                                       # v968f12h: the AI host client (FA.exe /AI:<name>)
+                ai_host_console(parts[1] if len(parts) > 1 else '', _src)
             elif cmd == 'ailist':                                                       # v968f9o: the AI station in the clients' people lists
                 global AI_STATION_LISTED
                 _a = (parts[1].split() if len(parts) > 1 else [])
@@ -11811,6 +11813,1719 @@ NEWS_MIN_INTERVAL_S  = 1.5     # v741f5: collapse only near-simultaneous pushes 
                                # and the page's own 0xca). Anything longer would leave a re-opened
                                # page blank, because the client clears the pane before it re-requests.
 
+# --- v968f12h AI HOST (experimental, OFF by default) -----------------------------------------------------------------
+# Alon 12-10: 'please start with the existing AI aircraft from the training missions, I want to be able to spawn them
+# in a real arena'. Those aircraft are made by a MISSION SCRIPT (GameDefs\*.spp: Unit("F4U-4", 3, where, camp),
+# Insert2World, Task(group, ST_ATTACK, target)) and flown by the game's own AI - inside a game client. FA.exe starts
+# the script named by [Main] Script only when it is offline or when it is an AI HOST (0x443d5c: DAT_00c6e8a4 set, or
+# no network), never on an ordinary online client. The AI host is the stock client started with /AI:<name> (or
+# /AIR:<a,b,c>), the way the 2009 service ran its "(AI)" station:
+#   lobby state FUN_0043e370: loads GameDefsAI\<name>.cfg and sends msg 214 = [0xd6][its serialised GAME_DEF];
+#   waits (FUN_0043e030, 30 s) for msg 214 back = [0xd6][u32 result] (handler FUN_004f3800 -> DAT_00bfedc8):
+#   result > 0 = the GameIndex of its arena, 0 = "Can't create game by AI Client" and the client leaves;
+#   then (0x443dcb) it sends the ordinary msg 200 EnterToGame with that GameIndex under the fixed name
+#   '~!@#$%%AI^&*()_' (0xa28268) and runs the script of ITS OWN cfg.
+# This block answers the 214 and nothing more: what the host sends once it is inside (its AI planes, their frames,
+# hits and deaths) is not known yet - the first runs are for reading the log. Nothing here runs for a client that
+# does not send msg 214, and with `aihost off` (the default) a 214 is refused with result 0.
+AI_HOST_ENABLED  = False            # console `aihost on|off`
+AI_HOST_ACCOUNTS = set()            # lower-case account names that may be an AI host (console `aihost account <name>`); empty = nobody
+AI_HOST_ROOM     = None             # console `aihost room <id>`: attach the host to this open room instead of making its own
+AI_HOST_BYNAME   = True             # v968f12r `aihost byname on|off`: a definition named like an open arena joins that arena
+AIPL_TEXT        = False            # v968f12r `aihost text on|off`: the host script's Message() lines are shown to the pilots (off: logged only)
+AI_HOST_PILOT    = 'AI_Host'        # creator name of a room the host makes, and the session's pilot if it selected none
+AI_HOST_NAME     = '~!@#$%%AI^&*()_'   # the name the host enters the game with (FA.exe 0xa28268)
+AI_HOST_DUMP_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'logs', 'aihost')
+
+def ai_host_result_214(value):
+    """msg 214 answer: [0xd6][u32 result] - above 0 = GameIndex, 0 = refused."""
+    return build_ingame_pkt(bytes([0xd6]) + struct.pack('<I', value & 0xffffffff))
+
+def ai_host_norm_gamedef(blob):
+    """The host's msg 214 carries the bare serialised GAME_DEF; a room made with msg 220 is stored with 8 more bytes
+    in front (the tail of the 220 header), so its version byte 0x8a sits at offset 14 - every reader of
+    rooms.game_def_raw counts on that. Returns the blob padded to that form, or None when no version byte is found
+    where one can be."""
+    b = bytes(blob or b'')
+    i = b[:15].find(0x8a)
+    if i < 0:
+        return None
+    return bytes(14 - i) + b
+
+def ai_host_pick_room(account, game_def):
+    """(room_id, creator, slot, why) for the host's arena, or (None, None, None, why). An attached room (AI_HOST_ROOM)
+    must be open and on the same terrain as the host's own definition - the host flies on the map of ITS cfg."""
+    name = extract_name_from_gamedef(game_def) or 'Unnamed'
+    terrain = extract_terrain_from_gamedef(game_def)
+    rooms = db_get_open_rooms()
+    if AI_HOST_ROOM is not None:
+        for r in rooms:
+            if r[0] == AI_HOST_ROOM:
+                if r[7] != terrain:
+                    return None, None, None, f'room {AI_HOST_ROOM} is on terrain {r[7]}, the host definition "{name}" on {terrain}'
+                return r[0], (r[2] or r[1] or 'Arena'), (r[5] or (r[0] & 0xff)), f'attached to room {r[0]} "{r[1]}"'
+        return None, None, None, f'room {AI_HOST_ROOM} is not open'
+    # v968f12r (Alon 12-11 09:21: 'I need to be able to place the ai aircraft in a real existing arena on the server like TC or
+    # NAW or FFA'): a definition that carries the NAME of an open arena joins that arena. No console state, so several hosts
+    # (one definition file each) can serve several arenas. The lowest room id wins when two arenas share a name.
+    if AI_HOST_BYNAME:
+        _nm = name.strip().lower()
+        _same = sorted((r for r in rooms if (r[1] or '').strip().lower() == _nm and r[2] != AI_HOST_PILOT), key=lambda r: r[0])
+        if _same:
+            r = _same[0]
+            if r[7] != terrain:
+                return None, None, None, (f'arena {r[0]} "{r[1]}" is on terrain {r[7]}, the host definition of that name on {terrain} - '
+                                          f'set Terrain={r[7]} in the host\'s cfg')
+            return r[0], (r[2] or r[1] or 'Arena'), (r[5] or (r[0] & 0xff)), f'attached to arena {r[0]} "{r[1]}" (the host definition has its name)'
+    for r in rooms:                                    # a room this host made before (same name) is used again
+        if r[2] == AI_HOST_PILOT and r[1] == name:
+            return r[0], r[2], (r[5] or (r[0] & 0xff)), f'own room {r[0]} "{name}" used again'
+    rid = db_create_room(AI_HOST_PILOT, account or '', bytes(game_def), 35)
+    return rid, AI_HOST_PILOT, 35, f'new room {rid} "{name}" (terrain {terrain})'
+
+# v968f12t [THE HOST MUST SEAT THE COUNTRIES AS THE ARENA DOES]. Alon 12-11 20:25 (Territorial Combat): 'team orientation on
+# the AI host doesn't match the actual orientation the clients see. teams are in the wrong order on the AI Host client.'
+# Which country holds which part of a map is the 'Assign 5 territories' table of a GAME_DEF (territory -> country; in a cfg
+# file the line Translation=US-US,GB-GB,SU-SU,GE-GE,JP-JP = 'territory of - held by'). The pilots get the arena's table in
+# their GAME_DEF and the owners again as msg 42; arena 49 runs [4, 3, 0, 1, 2] after three team rotations. The host builds
+# its world from ITS OWN definition file ([0, 1, 2, 3, 4]) and takes no notice of msg 42 ('in 42'61' arrives; its script
+# still reads scene 0 GB, 1 GE, 2 SU, 3 US, 4 JP - the map's own order). So its aircraft were made over other countries'
+# ground. There is nothing the server can send it; the table has to be in its file. Checked here: a host whose table is
+# not the arena's table IN FORCE is refused, and the log says which Translation= line to write. After a team rotation the
+# line has to be changed again and the host started again (the server cannot write the host's files).
+def ai_host_gamedef_teams_differ(rid, game_def):
+    """None when the host's definition seats the countries as the arena does now (or it cannot be told) - else the reason,
+    with the cfg line to set."""
+    try:
+        _hn, htab = parse_gamedef_territories(game_def)
+        _an, base, _t = room_territory_base(rid)
+        if htab is None or base is None:
+            return None
+        ap = ROOM_TERRITORIES_APPLIED.get(rid)
+        eff = [int(x) for x in (list(ap[1]) if ap else rotation_effective_tmap(rid, base, discard=False))[:8]]
+        htab = [int(x) for x in list(htab)[:8]]
+        if htab == eff:
+            return None
+        codes = ('US', 'GB', 'SU', 'GE', 'JP')
+        line = ','.join(f'{codes[i]}-{codes[eff[i]]}' for i in range(5) if 0 <= eff[i] < 5)
+        return (f'arena {rid} seats the countries as {eff[:5]} (territory -> country), the host definition as {htab[:5]} - '
+                f'write  Translation={line}  into the host\'s cfg and start it again')
+    except Exception:
+        return None
+
+def ai_host_create_214(s, data, via=''):
+    """data = [0xd6][GAME_DEF]. Answers with the GameIndex of the host's arena, or 0."""
+    raw = bytes(data[1:])
+    game_def = ai_host_norm_gamedef(raw)
+    acct = (getattr(s, 'account', None) or '')
+    try:
+        _nm, _tr = (extract_name_from_gamedef(game_def), extract_terrain_from_gamedef(game_def)) if game_def else (None, None)
+    except Exception:
+        _nm, _tr = None, None
+    log('AIHOST', f'account "{acct}" pilot "{s.current_pilot}": msg 214 create-game{via}, GAME_DEF {len(raw)} B '
+                  f'(head {raw[:16].hex()}), name "{_nm}", terrain {_tr}', level='INFO')
+    try:
+        os.makedirs(AI_HOST_DUMP_DIR, exist_ok=True)
+        _p = os.path.join(AI_HOST_DUMP_DIR, 'gamedef_' + datetime.now().strftime('%Y%m%d_%H%M%S') + '.bin')
+        with open(_p, 'wb') as _f:
+            _f.write(raw)
+    except Exception:
+        logx('AIHOST', 'GAME_DEF dump failed')
+    why = None
+    if not AI_HOST_ENABLED:
+        why = 'aihost is off'
+    elif acct.lower() not in AI_HOST_ACCOUNTS:
+        why = f'account "{acct}" is not an AI host account (console: aihost account {acct or "<name>"})'
+    elif game_def is None or not _nm or _tr is None:
+        why = 'the GAME_DEF does not parse'
+    rid = None
+    if why is None:
+        try:
+            rid, creator, slot, why_room = ai_host_pick_room(acct, game_def)
+        except Exception:
+            logx('AIHOST', 'room for the host failed')
+            rid, why_room = None, 'room creation failed'
+        if rid is None:
+            why = why_room
+        elif creator != AI_HOST_PILOT:                     # v968f12t: an arena of the pilots - the countries must sit alike
+            _td = ai_host_gamedef_teams_differ(rid, game_def)
+            if _td:
+                why = _td
+    if why is not None:
+        log('AIHOST', f'REFUSED ({why}) -> result 0, the client reports "Can\'t create game by AI Client" and leaves', level='INFO')
+        threading.Thread(target=lambda: send_rel(s, ai_host_result_214(0), '<- AI host 214 result 0 (refused)', to=5.0), daemon=True).start()
+        return False
+    gi = int.from_bytes(_arena_gameindex(creator, rid), 'little')
+    s.is_ai_host = True
+    s.__dict__['_aih_names'] = bool(AIPL_NAMES)          # v968f12n: its aircraft get pilots (read once, here)
+    s.__dict__['_aih_wrecks'] = bool(AIPL_WRECKS)        # v968f12o: a lost aircraft is flown down by the server
+    try:                                                 # v968f12t: the names for its pilots
+        s.__dict__['_aih_name_pool'] = aipl_names_load() if AIPL_NAMES else []
+        log('AIHOST', f'{len(s.__dict__["_aih_name_pool"])} name(s) for its AI pilots from ai_pilot_names.txt'
+                      + ('' if s.__dict__['_aih_name_pool'] else f' - they will be {AIPL_NAME_FMT % 1}..'), level='INFO')
+    except Exception:
+        s.__dict__['_aih_name_pool'] = []
+    s.current_room = rid
+    s.room_slot = slot
+    if not s.current_pilot:
+        s.current_pilot = AI_HOST_PILOT
+    log('AIHOST', f'ACCEPTED: {why_room}; GameIndex 0x{gi:08x} -> the host should now send msg 200 EnterToGame as '
+                  f'"{AI_HOST_NAME}"', level='INFO')
+    threading.Thread(target=lambda: send_rel(s, ai_host_result_214(gi), f'<- AI host 214 result GameIndex 0x{gi:08x}', to=5.0), daemon=True).start()
+    return True
+
+# --- v968f12i AI HOST ADAPTER: the host's aircraft on the real pilots' clients ---------------------------------------
+# Alon 12-10 21:37: with the host and his own client side by side 'the "real" client didn't see the ai planes, ai host saw
+# the real player and ai planes'. What the host sends once its script has made aircraft (runs of 12-10, notes in
+# _scratch\ai_pilots\NOTES.md):
+#   msg 4   [04] + n x 32 B: [ident u16][28 B plane header: tag (type 1, human bit clear, nation << 4), plane id, 80, skin,
+#           24 B payload][2 B] - ONE message for a whole group. The pilot path confirmed the first record only.
+#   coords  unreliable, 2 Hz: [0f] + n x ( [len u16][0b][tick u16][b3][ONumber u16][plane body 79/81 B] ).
+#   msg 3   [03] + exit entries ([ONumber u16][exit][tail by score event] (+ hit list)) when its aircraft go.
+#   msg 66  [42][camp or ff][00][7f]text - the script's Message().
+# This block: every record of a msg 4 gets its ServerConfirm and is kept in AIPL; each coordinate record is turned into
+# the ordinary plane frame [07][tick][ONumber][body] for every real pilot in range, stamped for his clock; the plane is
+# created on him first (object on the AI station, the way tanks and ships are - no name tag yet), deleted when he is
+# out of range, when the host removes it, or when the host goes. Hits need nothing new: msg 28 is relayed to every
+# flying session of the room, and the host is one. NOT here yet: names / pilots list (AI_Pilot_n), score for an AI kill,
+# the 16-minus-pilots rule, the host's msg 26 and msg 40.
+AIPL = {}                       # ONumber -> the AI plane (keys 'peers' / 'hold_until' as the other AI objects have them)
+AIPL_CREATE_M        = 12000.0  # a real pilot gets the plane when it is this close to him ...
+AIPL_DROP_M          = 13500.0  # ... and loses it (explicit delete) beyond this; his client culls at 15 km on its own
+AIPL_CREATE_SETTLE_S = 0.8      # frames to a pilot are held this long after the plane's create was sent to him
+AIPL_SILENT_S        = 20.0     # no frame sent to a holder for this long -> delete it on him (his client would cull it at ~28 s, silently)
+AIPL_STALE_S         = 20.0     # the host has not sent an aircraft for this long -> it is gone
+AIPL_HUMAN_BIT       = False    # create with the human bit: False = the host's own form (an AI aircraft, no name tag)
+AIPL_MAX             = 64       # aircraft per host; more are not confirmed
+AIPL_CREATE_CHUNK    = 8        # plane records in one create message (8 x 41 B + the station record = 370 B)
+
+# v968f12n [THE AI AIRCRAFT GET PILOTS]. Alon 12-11 01:20: 'now for player names and listing in the player list' (ruling of
+# 12-10: 'names start off with AI_Pilot_1 to 16'; 12-10 21:27: 'AI_Pilot_1-16 did not show in the pilots list').
+# What a pilot is on a client (FA.exe):
+#   * the PLAYER LIST is the REMOTE_PLAYER table, filled by msg 62 [PlayerIndex][camp][field][name] (FUN_004fa5f0).
+#   * a NAME TAG and a named kill line need the aircraft bound to a STATION: msg 2 [client record: St, PlayerIndex, name]
+#     then the plane record with bit 7 of its tag set and that St (FUN_004f26b0: bit 7 -> FUN_004f2560(St) must exist ->
+#     FUN_00427530 binds plane+0x128). Without bit 7 the aircraft is a drone: named '<type>(<number>)', no tag - 12i..12m.
+#   * a station's rank and aces are written ONLY by msg 88 (FUN_004f4120) - random memory until then.
+#   * a kill entry's hunter (FUN_004f8d10): when the hunter OBJECT is bound to a station, that station's PlayerIndex must
+#     equal the entry's +7, else the line keeps 'unknown plane'. The host writes its own numbers there.
+#   * a client drops a station by itself once no object hangs on it ('VIRTUAL delete Client'), and a client record for a
+#     station it still has is logged ('Client %i already exist', 0x7e4f4f) and skipped. So the record is sent with EVERY
+#     create of a pilot's aircraft.
+#   * order (v191): the list entry before the aircraft; the aircraft off before the list entry goes. A second msg 62 for
+#     a pilot whose aircraft is in the world frees what the aircraft points at - never sent twice (_aipl_have).
+# A pilot is the server's: the host knows nothing of it. He has a number k, a name, a station number that is also his
+# PlayerIndex (AIPL_PILOT_ST0 + k: below 512, far above the pilots' own small numbers, below the AI station 0x1f0), and
+# the side of his first aircraft. When his aircraft is lost he is 'in the hangar' and takes the next aircraft the host
+# makes for his side - so the list stays the same people while aircraft come and go.
+# The host itself (the '/AI:' client) is machinery once its aircraft have pilots: not in the pilots' player list, not in
+# the lobby's counts. Everything here hangs on the host's own flag (_aih_names, read from AIPL_NAMES when it is accepted):
+# with `aihost names off` the next host is handled exactly as in v968f12m.
+AIPL_NAMES        = True         # `aihost names on|off`
+AIPL_WEB          = True         # v968f12o `aihost web on|off`: the AI pilots are listed in the website's who's-online feed
+AIPL_NAME_FMT     = 'AI_Pilot_%d'
+AIPL_PILOT_ST0    = 0x180        # station number = PlayerIndex of AI pilot k is this + k
+AIPL_PILOT_MAX    = 32           # pilots per arena; an aircraft beyond them flies as a drone (the 12m form)
+AIPL_PILOT_RANK   = 0            # msg 88 rank of an AI pilot (0 = the lowest)
+# v968f12t (Alon 12-11 20:25: 'I would like to add a list of "real looking" names to the AI Pilots so they can blend in on
+# the real server'): ai_pilot_names.txt beside server.py, one name per line ('#' starts a comment), read each time a host is
+# accepted and handed out in a shuffled order. Skipped: longer than 15 characters, a blank or a non-ASCII character in it,
+# a name twice, and ANY NAME OF A PILOT IN THE DATABASE OR ONLINE - an AI pilot never carries a real pilot's name. When
+# the list runs out the rest are AI_Pilot_<n>. A pilot with a name from the list gets a rank from AIPL_RANKS (msg 88; a
+# whole arena of cadets gives them away) and a private message to him is taken without an answer, as from a pilot who
+# does not reply (an AI_Pilot_<n> still answers 'does not read private messages').
+AIPL_NAMES_FILE   = os.path.join(SERVER_DIR, 'ai_pilot_names.txt')
+AIPL_RANKS        = (1, 1, 2, 2, 2, 3, 3, 4, 5)
+AIPL_NAMED_CHUNK  = 3            # aircraft with a pilot in one create message (3 x 82 B + list entries + 3 x msg 88 < 385 B)
+AIPL_ROSTER_CHUNK = 10           # list entries in one msg 62
+AIPILOTS = {}                    # room -> {k: {'k','name','st','pi','camp','onum' (his aircraft now, or None),'host','room','flights'}}
+
+def aih_hidden(p):
+    """An AI host whose aircraft have pilots: not a pilot itself - out of the player list and the lobby's counts."""
+    return bool(getattr(p, 'is_ai_host', False) and p.__dict__.get('_aih_names'))
+
+def aipilots_of(room_id):
+    """The AI pilots of a room by number. Read from other threads too (the lobby's count poll): the key list is taken in
+    one step, a pilot removed meanwhile is passed over."""
+    pool = AIPILOTS.get(room_id)
+    if not pool:
+        return []
+    return [pl for pl in (pool.get(k) for k in sorted(list(pool))) if pl is not None]
+
+def aipl_lobby_rows(room_id):
+    """(name, camp) of the AI pilots of a room, for the lobby's counts and pilot lists."""
+    return [(pl['name'], pl['camp']) for pl in aipilots_of(room_id)]
+
+def _aipl_have(p):
+    """The PlayerIndex set of the AI pilots this client has in its player list (for the room it is in)."""
+    h = p.__dict__.get('_aipl_have')
+    if h is None or h[0] != getattr(p, 'current_room', None):
+        h = (getattr(p, 'current_room', None), set())
+        p.__dict__['_aipl_have'] = h
+    return h[1]
+
+def aipl_roster_sub62(p, pilots):
+    """The raw msg 62 with the pilots p does not hold yet - they are marked as held here - or b''."""
+    have = _aipl_have(p)
+    recs = [(pl['pi'], pl['camp'], pl['name'], 0) for pl in pilots if pl['pi'] not in have]
+    if not recs:
+        return b''
+    have.update(r[0] for r in recs)
+    return build_add_player_62(recs)
+
+def aipl_roster_entry(s, reason=''):
+    """A real pilot enters the arena: the AI pilots of the room go into his player list now, before he is in the world
+    (no 'entering game' lines)."""
+    if getattr(s, 'is_ai_host', False):
+        return 0
+    s.__dict__['_aipl_have'] = (getattr(s, 'current_room', None), set())
+    pilots = aipilots_of(getattr(s, 'current_room', None)); n = 0
+    for i in range(0, len(pilots), AIPL_ROSTER_CHUNK):
+        part = pilots[i:i + AIPL_ROSTER_CHUNK]
+        sub62 = aipl_roster_sub62(s, part)
+        if sub62:
+            send_rel(s, build_msg13(sub62), f'<- AddPlayer 62 ({len(part)} AI pilot(s)) {reason}', to=5.0); n += len(part)
+    if n:
+        log('AIHOST', f'{s.current_pilot}: {n} AI pilot(s) put into his player list {reason}', level='INFO')
+    return n
+
+def aipl_names_load():
+    """The usable names of ai_pilot_names.txt, shuffled. [] = no file / nothing usable."""
+    try:
+        with open(AIPL_NAMES_FILE, encoding='utf-8', errors='replace') as _f:
+            lines = _f.read().splitlines()
+    except Exception:
+        return []
+    real = set()
+    try:
+        _c = sqlite3.connect(DB_PATH)
+        real = {str(r[0]).strip().lower() for r in _c.execute('SELECT pilot_name FROM pilots') if r[0]}
+        _c.close()
+    except Exception:
+        pass
+    try:
+        for _p in list(sids.values()):
+            if getattr(_p, 'current_pilot', None):
+                real.add(str(_p.current_pilot).strip().lower())
+    except Exception:
+        pass
+    out = []; seen = set(); skipped = []
+    for ln in lines:
+        nm = ln.split('#')[0].strip()
+        if not nm:
+            continue
+        if len(nm) > 15 or any(not (33 <= ord(ch) < 127) for ch in nm) or nm.lower() in real or nm.lower() in seen:
+            skipped.append(nm)
+            continue
+        seen.add(nm.lower()); out.append(nm)
+    try:
+        _rnd.shuffle(out)
+    except Exception:
+        pass
+    if skipped:
+        log('AIHOST', f'ai_pilot_names.txt: {len(skipped)} name(s) not used (too long, a blank in it, twice, or a real pilot\'s): '
+                      + ', '.join(skipped[:12]) + (' ..' if len(skipped) > 12 else ''), level='INFO')
+    return out
+
+def aipilot_take(s, camp, onum):
+    """The pilot for a new aircraft of the host: one of this side who is in the hangar, else a new one. None = no name left."""
+    room = s.current_room
+    pool = AIPILOTS.setdefault(room, {})
+    pl = next((x for x in aipilots_of(room) if x['host'] is s and x['camp'] == camp and x['onum'] is None), None)
+    if pl is None:
+        k = next((i for i in range(AIPL_PILOT_MAX) if i not in pool), None)
+        if k is None:
+            log('AIHOST', f'{s.current_pilot}: no pilot name left for aircraft 0x{onum:04x} ({AIPL_PILOT_MAX} in room {room}) - it flies as a drone', level='INFO')
+            return None
+        _nm = None; _rk = AIPL_PILOT_RANK                   # v968f12t: a name from the list, never one in use here
+        _np = s.__dict__.get('_aih_name_pool')
+        if _np:
+            _used = {x['name'].lower() for x in pool.values()}
+            while _np and _nm is None:
+                _cand = _np.pop()
+                if _cand.lower() not in _used:
+                    _nm = _cand
+            if _nm is not None:
+                _rk = _rnd.choice(AIPL_RANKS)
+        pl = {'k': k, 'name': _nm or (AIPL_NAME_FMT % (k + 1)), 'st': AIPL_PILOT_ST0 + k, 'pi': AIPL_PILOT_ST0 + k, 'camp': camp, 'onum': None,
+              'host': s, 'room': room, 'flights': 0, 'since': time.time(), 'rank': _rk, 'listed': _nm is not None}
+        pool[k] = pl
+        n = 0
+        for p in get_sessions_in_room(room):
+            if p is s or getattr(p, 'is_ai_host', False):
+                continue
+            sub62 = aipl_roster_sub62(p, [pl])
+            if sub62:
+                _submit_send(send_rel, p, build_msg13(sub62), f'<- AddPlayer 62 (AI pilot {pl["name"]} joins)', to=3.0); n += 1
+        log('AIHOST', f'{s.current_pilot}: new AI pilot {pl["name"]} (station / PlayerIndex 0x{pl["st"]:03x}, camp {camp}) -> '
+                      f'into the player list of {n} pilot(s)', level='INFO')
+    pl['onum'] = onum; pl['flights'] += 1
+    return pl
+
+def aipl_hunter_tail(tail):
+    """Bytes +3..+11 of a kill entry ([hunter object u16][hunter station u16][hunter PlayerIndex u32][class | nation << 5]).
+    When the hunter is an AI aircraft with a pilot, the station and the PlayerIndex become that pilot's - the numbers the
+    pilots' clients have that aircraft under (the host writes its own)."""
+    tail = bytes(tail)
+    if len(tail) < 9:
+        return tail
+    o = AIPL.get(struct.unpack_from('<H', tail, 0)[0])
+    pl = o.get('pilot') if o is not None else None
+    if pl is None:
+        return tail
+    return tail[:2] + struct.pack('<HI', pl['st'] & 0xffff, pl['pi'] & 0xffffffff) + tail[8:]
+
+def aipilots_gone(s, why=''):
+    """The host is gone: its aircraft, their stations and the list entries of its pilots leave every pilot's client - in
+    that order, in ONE ordered send per client (an aircraft points at its pilot)."""
+    ids = [on for on, o in list(AIPL.items()) if o['host'] is s]
+    mine = [pl for pool in list(AIPILOTS.values()) for pl in pool.values() if pl['host'] is s]
+    if not ids and not mine:
+        return 0
+    rooms = {AIPL[on]['room'] for on in ids} | {pl['room'] for pl in mine}
+    told = 0
+    for room in rooms:
+        for p in get_sessions_in_room(room):
+            if p is s or getattr(p, 'is_ai_host', False) or getattr(p, 'addr', None) is None:
+                continue
+            held = [on for on in ids if AIPL[on]['room'] == room and p.addr in AIPL[on]['peers']]
+            here = [pl for pl in mine if pl['room'] == room]
+            have = _aipl_have(p)
+            listed = [pl for pl in here if pl['pi'] in have]
+            if not held and not listed:
+                continue
+            pkts = []
+            for i in range(0, max(len(held), 1), 20):
+                subs = [bytes([0x03]) + struct.pack('<ff', 0.0, 0.0) + struct.pack('<H', on & 0x7fff) for on in held[i:i + 20]]
+                if i + 20 >= len(held) and here:             # the stations behind the last aircraft
+                    subs.append(bytes([0x03]) + struct.pack('<ff', 0.0, 0.0)
+                                + b''.join(struct.pack('<H', (pl['st'] & 0x7fff) | 0x8000) for pl in here))
+                if subs:
+                    pkts.append(build_msg13(*subs))
+            rem = build_change_player_63([(pl['pi'], pl['camp'], CP_OP_REMOVE) for pl in listed]) if listed else None
+            for pl in listed:
+                have.discard(pl['pi'])
+            def _go(_p=p, _pk=pkts, _rem=rem, _nh=len(held), _nl=len(listed)):
+                for _b in _pk:
+                    send_rel(_p, _b, f'<- delete {_nh} AI aircraft + their stations (the AI host is gone {why})', to=3.0)
+                if _rem is not None:
+                    send_rel(_p, _rem, f'<- ChangePlayer 63 REMOVE x{_nl} (AI pilots, the AI host is gone {why})', to=3.0)
+            _submit_send(_go); told += 1
+    for on in ids:
+        aipl_remove(on, f'(the AI host is gone {why})', tell=False)
+    for pl in mine:
+        pool = AIPILOTS.get(pl['room'])
+        if pool is not None:
+            pool.pop(pl['k'], None)
+            if not pool:
+                AIPILOTS.pop(pl['room'], None)
+    log('AIHOST', f'{s.current_pilot}: host gone {why} - {len(ids)} aircraft and {len(mine)} AI pilot(s) removed, {told} pilot(s) told', level='INFO')
+    return len(ids)
+
+def _aipl_peers_of(o):
+    try:
+        return [p for p in get_sessions_in_room(o['room']) if p is not o['host'] and not getattr(p, 'is_ai_host', False)]
+    except Exception:
+        return []
+
+def _aipl_delete_on(p, onum, why='', entry_pkt=None):
+    """Remove the plane from one client: the host's own exit entry when there is one, else the bare (silent) form."""
+    pkt = entry_pkt if entry_pkt is not None else build_msg13(bytes([0x03]) + struct.pack('<ff', 0.0, 0.0) + struct.pack('<H', onum & 0xffff))
+    _submit_send(send_rel, p, pkt, f'<- delete AI plane 0x{onum:04x} {why}', to=3.0)
+
+def _aipl_forget(o, addr):
+    o['peers'].discard(addr)
+    o['hold_until'].pop(addr, None); o['last_to'].pop(addr, None)
+
+def aihost_objects_announce(s, pl):
+    """msg 4 of an AI host. Confirms every plane record and registers it. True = handled."""
+    L = pl[0] * 16 + (pl[1] >> 4)
+    data = bytes(pl[4:4 + L]) if 0 < L <= len(pl) - 4 else bytes(pl[4:])
+    if len(data) == 15 and (data[3] & 0x0f) == 2:               # v968f12k: [ident][tag 2 = parachuter, human bit clear]...
+        log('AIHOST', f'{s.current_pilot}: an AI pilot bailed out (parachute ident {struct.unpack_from("<H", data, 1)[0]}) - parachutes of the host '
+                      f'are not shown to the pilots yet; not confirmed', level='INFO')
+        return True
+    if len(data) < 33 or (len(data) - 1) % 32 != 0:
+        log('AIHOST', f'{s.current_pilot}: msg 4 of {len(data)} B is not n x 32 B plane records - not confirmed, the object stays '
+                      f'inside the host. hex={hx(data[:96])}', level='INFO')
+        return True
+    recs = [data[i:i + 32] for i in range(1, len(data), 32)]
+    if any((r[2] & 0x0f) not in (1, 8) for r in recs):
+        log('AIHOST', f'{s.current_pilot}: msg 4 carries a record that is not a plane (tags {[hex(r[2]) for r in recs]}) - '
+                      f'not confirmed. hex={hx(data[:96])}', level='INFO')
+        return True
+    have = sum(1 for o in AIPL.values() if o['host'] is s)
+    if have + len(recs) > AIPL_MAX:
+        log('AIHOST', f'{s.current_pilot}: {have} aircraft already, {len(recs)} more asked - over the limit of {AIPL_MAX}, not confirmed', level='INFO')
+        return True
+    now = time.time(); out = bytearray([0x05]); made = []
+    for r in recs:
+        ident = struct.unpack_from('<H', r, 0)[0]
+        onum = next_obj_number()
+        AIPL[onum] = {'room': s.current_room, 'host': s, 'ident': ident, 'hdr28': bytes(r[2:30]), 'tail2': bytes(r[30:32]),
+                      'plane': r[3], 'camp': (r[2] >> 4) & 7, 'peers': set(), 'hold_until': {}, 'last_to': {},
+                      'body': None, 'pos': None, 'b3': None, 'born': now, 'seen': now, 'frames': 0}
+        if s.__dict__.get('_aih_names'):                    # v968f12n: its pilot
+            try:
+                AIPL[onum]['pilot'] = aipilot_take(s, (r[2] >> 4) & 7, onum)
+            except Exception:
+                logx('AIHOST', 'a pilot for the aircraft failed - it flies as a drone')
+        out += struct.pack('<HH', onum & 0xffff, ident)
+        made.append((onum, ident))
+    # the host must count as a pilot in the world for the rest of the server: it is sent the real pilots' planes and
+    # their hits only while 'flying'. Its own number is its first aircraft (a live object that is really its own).
+    if getattr(s, 'my_obj_number', None) is None or getattr(s, 'my_obj_number', None) not in AIPL:
+        s.my_obj_number = made[0][0]
+    s.obj_confirmed = True; s.flying = True
+    s.__dict__['_left_world'] = False
+    _submit_send(send_rel, s, build_ingame_pkt(bytes(out)), f'<- ServerConfirm 5 x{len(made)} (AI host aircraft)', to=5.0)
+    log('AIHOST', f'{s.current_pilot}: {len(made)} aircraft announced (plane id {recs[0][3]}, camp {(recs[0][2] >> 4) & 7}) -> confirmed '
+                  + ', '.join(f'0x{o:04x} (ident {i}' + (f', {AIPL[o]["pilot"]["name"]}' if AIPL[o].get('pilot') else '') + ')' for o, i in made)
+                  + f'; the host now has {have + len(made)} in room {s.current_room}', level='INFO')
+    return True
+
+# v968f12l [START PLACES OF AN AI HOST - ONE GRANT PER RECORD]. The host asks for a whole flight in one msg 23
+# ([17] + n x [AF][mid][ff], run of 12-10 23:00: '17 0201ff 0201ff 0201ff') and keeps every aircraft it asked for in its
+# WaitingForStartPlaceList (FA.exe FUN_004fd5b0); its reply handler (FUN_004f6320) takes ONE waiting aircraft per record
+# of the answer. The pilot path answers one record (a pilot has one plane), so two of three stayed in that list, and the
+# answer to the NEXT flight's request went to the oldest of them: 'SP N 0 on AF 4 for (Bf-109E-1)' -> ExitEvent(271)
+# MissExitCode=10 - each new flight threw a wingman of an earlier one out (the 'exit 0xa0' removals of every run since
+# 12-10 21:55), and the new flight itself never got a place. Here: n records in, n records out, N = 0..n-1. The places
+# are not booked in the pilots' start-place table - these aircraft are put into the air by the host's script, a place
+# on the ground is never used. The pilot path's ask de-dup, Fly-button and tournament gates do not apply to a host.
+def aihost_start_places(s, recs, via=''):
+    """msg 23 of an AI host. recs = n x [AF][mid][N]. Answers [17] + n x [AF][mid][i]. Returns the number granted."""
+    recs = bytes(recs); n = 0
+    while n < 100 and 3 * (n + 1) <= len(recs) and recs[3 * n + 2] == 0xff:      # a request record ends in ff; pad bytes are not records
+        n += 1
+    if n <= 0:
+        return 0
+    out = bytearray([0x17])
+    for i in range(n):
+        out += bytes([recs[3 * i], recs[3 * i + 1], i & 0x7f])
+    s.entered_game = True
+    s.spawn_pending = True                                  # as the pilot path leaves it: lobby pushes stay held for a host
+    log('AIHOST', f'{s.current_pilot}: start places asked for {n} aircraft{via} (AF {recs[0]}, mid {recs[1]}) -> {n} granted (N 0..{n - 1})', level='INFO')
+    _submit_send(send_reply, s, build_ingame_pkt(bytes(out)), f'<- StartPlaceList 23 GRANT x{n} (AI host, AF={recs[0]})', to=5.0)
+    return n
+
+# v968f12l [`aihost watch`] - what the host's aircraft are doing, from their own frames. Alon 12-10 23:13: 'still no gun
+# fire from ai aircraft'. FA.exe: an AI aircraft does not pull the trigger in its attack task (that branch, FUN_004a2b70
+# at 0x639eee, is for a pilot's own plane on autopilot); its forward guns are worked by a GUNNER (gunner.cpp, PLNGUNNER on
+# PLNMULTIGUN, FUN_005bc130), the same code as a bomber's AI gunners, with the arena's gunner quality. That gunner fires
+# only when an enemy is inside a box of 850 m, the aim point is inside the guns' field, and the aircraft flies inside
+# load limits (FUN_004ea5c0: -0.1..3.0 and -1.0..4.5; outside them it waits (sum + 3) x 0.7 s at quality 0). Whether the
+# aircraft ever get that close and that straight is not in any log - this writes it down: per aircraft, every
+# AIPL_WATCH_S, the nearest enemy (other camp; AI or pilot), how far off its own course that enemy is (course = movement
+# between two frames, NOT the nose: off by the angle of attack), the best of the window, and every change of the flag
+# bytes of its frames (0x1e..0x25 state / gear / ordnance, the upper half of the word at 0x32 where a pilot's triggers
+# are, 0x42..0x43 fire and smoke) - whatever a firing AI aircraft changes shows up there.
+AIPL_WATCH   = True             # v968f12m: on while the AI aircraft are a test (12l: off); `aihost watch on|off`
+AIPL_WATCH_S = 5.0
+
+# v968f12m [GUNFIRE OF AN AI AIRCRAFT, SHOWN TO THE PILOTS]. Alon 12-10 23:48, run of 23:43 (definition quality 4, script 4):
+# 'I saw a chat line that a US aircraft shot down a GE aircraft. didn't see the guns fire.' The kill is in the logs (host
+# 21:44:37 ExitEvent(263) ScoreEvent=3; ours: 0x0107 LOST to object 0x010b) - the AI does fire. Nobody else can see it:
+# the plane frame (Pln_Net.cpp, FUN_004ca180) carries 'guns firing' as bits 22 / 23 of the word at 0x32, taken from the gun
+# manager's trigger flags (plane+0x1729 / +0x172a), and the receiving client fires the remote plane's guns from those bits
+# (0x4c95ab..0x4c961b, tracers only). The guns of an AI aircraft are fired by its gunner object, which sets a gun's own
+# flag and never the manager's (FUN_004ead00) - so the bits are 0 in every frame an AI aircraft ever sends. Nothing else
+# in the frame tells (0x46 = guns broken or empty, 0x3e bit 31 = gunner hold). The stock service had the same gap.
+# So the server paints the two bits into the frames it passes on, for as long as the aircraft has what its gunner needs
+# (FA.exe: enemy 10..800 m, aim point inside +-2.5 deg of the guns, FUN_004a1ac0 / FUN_005ba5b0): an enemy (AI of another
+# camp, or a flying pilot of another side) at 10..AIPL_GUN_RANGE_M whose position OR lead point is within AIPL_GUN_DEG
+# (+ the angle of AIPL_GUN_TARGET_M at that distance) of the NOSE. It is an estimate of when the host fires - the host's
+# burst pauses, its aim error and its load limits are not known here - and it is cosmetic: what a shot hits is decided on
+# the host alone. The nose is in the frame: bytes 9..14 = FUN_007cccc0, the unit vector x 1e6, the largest component
+# dropped (index in bits 22..23 of the first word, its sign in bit 22 of the second), internal order (x, up, y).
+AIPL_GUNS          = True       # `aihost guns on|off`
+AIPL_GUN_RANGE_M   = 800.0
+AIPL_GUN_DEG       = 2.5
+AIPL_GUN_TARGET_M  = 8.0
+AIPL_GUN_SHELL_MS  = 850.0      # for the lead point: target distance / this = time of flight
+AIPL_GUN_HOLD_S    = 0.8        # a firing position seen in one frame paints the frames of this long (the host sends 2 a second)
+
+def _aipl_flags(body):
+    return bytes(body[0x1e:0x26]) + bytes(body[0x34:0x36]) + bytes(body[0x42:0x44])
+
+def aipl_nose(body):
+    """Unit vector of the plane's nose in the order of the wire position (x, y, altitude). None when it does not read."""
+    try:
+        a = int.from_bytes(body[9:13], 'little'); b = int.from_bytes(body[12:15], 'little')
+        A = a & 0x3fffff; A = A - 0x400000 if A & 0x200000 else A
+        B = b & 0x3fffff; B = B - 0x400000 if B & 0x200000 else B
+        idx = (a >> 22) & 3
+        Lg = math.sqrt(max(0.0, 1.0e12 - A * A - B * B)) * (-1.0 if (b >> 22) & 1 else 1.0)
+        d = (Lg, A, B) if idx == 0 else ((A, Lg, B) if idx == 1 else (A, B, Lg))
+        return (d[0] / 1.0e6, d[2] / 1.0e6, d[1] / 1.0e6)
+    except Exception:
+        return None
+
+def aipl_vel(body):
+    """Velocity in m/s, wire order (x, y, altitude): three s16 at 0x12 in cm/s, internal order (x, up, y)."""
+    v = struct.unpack_from('<3h', body, 0x12)
+    return (v[0] / 100.0, v[2] / 100.0, v[1] / 100.0)
+
+def _aipl_pilot_state(p, now):
+    """(position, velocity or None) of a flying pilot, or None. The velocity is his movement between his last two positions."""
+    xy = p.__dict__.get('_pos_xy'); z = p.__dict__.get('_pos_z'); at = p.__dict__.get('_pos_at', 0.0)
+    if not getattr(p, 'flying', False) or xy is None or z is None or now - at > 3.0:
+        return None
+    pos = (xy[0], xy[1], z)
+    h = p.__dict__.get('_aih_pv')
+    if h is None or h[1] != at:
+        vel = None
+        if h is not None and 0.05 < at - h[1] <= 3.0:
+            dt = at - h[1]
+            vel = ((pos[0] - h[0][0]) / dt, (pos[1] - h[0][1]) / dt, (pos[2] - h[0][2]) / dt)
+        h = (pos, at, vel); p.__dict__['_aih_pv'] = h
+    return pos, h[2]
+
+def _aipl_off_nose(pos, nose, own_v, tp, tv):
+    """(distance, degrees off the nose) of a target; with its velocity known, the smaller of position and lead point."""
+    dx, dy, dz = tp[0] - pos[0], tp[1] - pos[1], tp[2] - pos[2]
+    d = math.sqrt(dx * dx + dy * dy + dz * dz)
+    if d < 0.5:
+        return d, 180.0
+    ang = math.degrees(math.acos(max(-1.0, min(1.0, (dx * nose[0] + dy * nose[1] + dz * nose[2]) / d))))
+    if tv is not None and own_v is not None:
+        tof = d / AIPL_GUN_SHELL_MS
+        lx, ly, lz = dx + (tv[0] - own_v[0]) * tof, dy + (tv[1] - own_v[1]) * tof, dz + (tv[2] - own_v[2]) * tof
+        ll = math.sqrt(lx * lx + ly * ly + lz * lz)
+        if ll > 0.5:
+            ang = min(ang, math.degrees(math.acos(max(-1.0, min(1.0, (lx * nose[0] + ly * nose[1] + lz * nose[2]) / ll)))))
+    return d, ang
+
+def _aipl_watch_note(onum, o, now):
+    """One received frame of one aircraft: its enemies against its nose -> 'has a firing position' (for the painted
+    trigger bits) and the numbers of the watch line."""
+    w = o.setdefault('watch', {'n': 0, 'box': 0, 'sol12': 0, 'sol6': 0, 'shot': 0, 'dmin': None, 'amin': None, 'chg': []})
+    pos = o.get('pos'); body = o.get('body')
+    if body is None or len(body) < 0x44:
+        return
+    fl = _aipl_flags(body)
+    if w.get('fl') is None:
+        w['fl'] = fl
+    elif fl != w['fl']:
+        if len(w['chg']) < 6:
+            w['chg'].append(w['fl'].hex() + '>' + fl.hex())
+        w['fl'] = fl; w['nchg'] = w.get('nchg', 0) + 1
+    nose = aipl_nose(body)
+    if pos is None or nose is None:
+        return
+    vel = aipl_vel(body)
+    w['spd'] = math.sqrt(vel[0] * vel[0] + vel[1] * vel[1] + vel[2] * vel[2])
+    near = None; shot = None
+    cands = []
+    for on2, o2 in AIPL.items():
+        if on2 == onum or o2.get('room') != o.get('room') or o2.get('camp') == o.get('camp') or not o2.get('pos') or o2.get('body') is None \
+                or o2.get('wreck') is not None:                 # v968f12o: a wreck is nobody's target
+            continue
+        cands.append((o2['pos'], aipl_vel(o2['body']), f'0x{on2:04x}'))
+    for p in _aipl_peers_of(o):
+        if getattr(p, 'nation', None) == o.get('camp'):
+            continue
+        st = _aipl_pilot_state(p, now)
+        if st is not None:
+            cands.append((st[0], st[1], p.current_pilot or 'pilot'))
+    for tp, tv, who in cands:
+        d, ang = _aipl_off_nose(pos, nose, vel, tp, tv)
+        if near is None or d < near[0]:
+            near = (d, ang, who)
+        if 10.0 <= d <= AIPL_GUN_RANGE_M and ang <= AIPL_GUN_DEG + math.degrees(math.atan(AIPL_GUN_TARGET_M / d)):
+            if shot is None or d < shot[0]:
+                shot = (d, ang, who)
+    w['n'] += 1
+    w['near'] = near
+    if shot is not None:
+        w['shot'] += 1; w['shot_at'] = shot
+        o['fire_until'] = now + AIPL_GUN_HOLD_S
+    if near is None:
+        return
+    d, ang, who = near
+    if w['dmin'] is None or d < w['dmin']:
+        w['dmin'] = d
+    if d < 850.0:
+        w['box'] += 1
+        if w['amin'] is None or ang < w['amin']:
+            w['amin'] = ang
+    if d < 700.0 and ang < 12.0:
+        w['sol12'] += 1
+    if d < 700.0 and ang < 6.0:
+        w['sol6'] += 1
+
+def aipl_paint(o, body, now):
+    """The body as it goes to a pilot: the two 'guns firing' bits set while the aircraft has a firing position."""
+    if AIPL_GUNS and o.get('fire_until', 0.0) > now and len(body) >= 0x36:
+        b = bytearray(body); b[0x34] |= 0xc0
+        o['painted'] = o.get('painted', 0) + 1
+        return bytes(b)
+    return body
+
+def _aipl_watch_report(s, now):
+    for onum, o in sorted(AIPL.items()):
+        w = o.get('watch')
+        if o['host'] is not s or not w:
+            continue
+        pos = o.get('pos'); near = w.get('near'); sh = w.get('shot_at')
+        line = (f'watch 0x{onum:04x} (plane id {o["plane"]}, camp {o["camp"]}): '
+                + (f'alt {pos[2]:.0f} m, {w.get("spd", 0.0):.0f} m/s' if pos else 'no position')
+                + (f' | nearest enemy {near[2]} {near[0]:.0f} m, {near[1]:.0f} deg off its nose' if near else ' | no enemy seen')
+                + f' | last {AIPL_WATCH_S:.0f} s, {w["n"]} frames: closest {("%.0f m" % w["dmin"]) if w["dmin"] is not None else "-"}, '
+                  f'{w["box"]} inside 850 m (best {("%.0f deg" % w["amin"]) if w["amin"] is not None else "-"}), '
+                  f'{w["sol12"]} within 700 m and 12 deg, {w["sol6"]} within 700 m and 6 deg, '
+                  f'{w["shot"]} with a firing position' + (f' (last: {sh[2]} {sh[0]:.0f} m, {sh[1]:.1f} deg)' if w['shot'] and sh else '')
+                + f'; gunfire painted into {o.get("painted", 0)} frame(s) so far'
+                + f' | flags {w["fl"].hex() if w.get("fl") else "-"}'
+                + (f', {w.get("nchg", 0)} change(s): ' + ' '.join(w['chg']) if w['chg'] else ''))
+        if AIPL_WATCH:
+            log('AIHOST', line, level='INFO')
+        keep = {k: w[k] for k in ('fl', 'near', 'spd', 'nchg') if k in w}
+        keep.update({'n': 0, 'box': 0, 'sol12': 0, 'sol6': 0, 'shot': 0, 'dmin': None, 'amin': None, 'chg': []})
+        o['watch'] = keep
+
+# v968f12o [THE NOSE AND UP VECTOR OF A PLANE FRAME]. Bytes 0x09..0x11 (FA.exe FUN_007cd7b0, read back by FUN_007cd070).
+# Vectors in the game's INTERNAL order (x, altitude, y) - the wire position is (x, y, altitude).
+#   bytes 0..2  the nose: one component as s22 (x 1e6) | index of the DROPPED (largest) component << 22
+#   bytes 3..5  the other kept component as s22 | bit 22: the dropped one is negative | bit 23: sign flag of the up vector
+#   bytes 6..8  the up vector: ONE component as s21 (x 1e6) | bit 21: which root | bits 22..23: index of that component
+# The up vector is at a right angle to the nose and of length 1, so one component and two bits are enough: with u[i] = v
+# given, A a + B b + n[i] v = 0 and a^2 + b^2 = 1 - v^2 for the two others (A, B = the nose's components there) - a
+# quadratic in a; bit 21 picks the root, bit 23 the sign of b. The stored component is the SMALLER of the two that are
+# not at the nose's largest index. Checked on the host's own frames (ten of 12-10): level flight decodes to up = +altitude,
+# a banked one to 45 degrees, nose along the velocity, and writing the decoded vectors back gives the same nine bytes.
+def _plane_ori_cand(n, idx, val, which, sign):
+    v = val; om = 1.0 - v * v
+    if idx == 0:
+        A, B, nv = n[1], n[2], n[0] * v
+    elif idx == 1:
+        A, B, nv = n[0], n[2], n[1] * v
+    else:
+        A, B, nv = n[0], n[1], n[2] * v
+    den = A * A + B * B
+    inv = 1.0 / den if den > 1e-12 else 0.0
+    p = 2.0 * A * nv * inv
+    D = p * p - 4.0 * inv * (nv * nv - B * B * om)
+    r = math.sqrt(D) if D > 0.0 else 0.0
+    a = (r - p) * 0.5 if which else (-p - r) * 0.5
+    bb = om - a * a
+    b = math.sqrt(bb) if bb > 0.0 else 0.0
+    if sign:
+        b = -b
+    return (v, a, b) if idx == 0 else ((a, v, b) if idx == 1 else (a, b, v))
+
+def plane_ori_decode(b9):
+    """(nose, up) unit vectors, internal order (x, altitude, y), from the 9 bytes at 0x09 of a plane frame."""
+    def _s(v, bits):
+        v &= (1 << bits) - 1
+        return v - (1 << bits) if v & (1 << (bits - 1)) else v
+    a = int.from_bytes(b9[0:3], 'little'); bw = int.from_bytes(b9[3:6], 'little'); c = int.from_bytes(b9[6:9], 'little')
+    A = _s(a, 22); idx = a >> 22; B = _s(bw, 22)
+    Lg = math.sqrt(max(0.0, 1.0e12 - A * A - B * B)) * (-1.0 if (bw >> 22) & 1 else 1.0)
+    d = (Lg, A, B) if idx == 0 else ((A, Lg, B) if idx == 1 else (A, B, Lg))
+    n = (d[0] / 1.0e6, d[1] / 1.0e6, d[2] / 1.0e6)
+    return n, _plane_ori_cand(n, c >> 22, _s(c, 21) / 1.0e6, (c >> 21) & 1, (bw >> 23) & 1)
+
+def plane_ori_encode(n, u):
+    """The 9 bytes for a nose and an up vector (unit, at a right angle), internal order. The inverse of plane_ori_decode."""
+    i = [int(round(max(-1.0, min(1.0, x)) * 1.0e6)) for x in n]
+    ab = [abs(x) for x in i]
+    idx = 0
+    if ab[1] > ab[0]:
+        idx = 1
+        if ab[2] > ab[1]:
+            idx = 2
+    elif ab[2] > ab[0]:
+        idx = 2
+    sg = 1 if i[idx] < 0 else 0
+    A, B = (i[1], i[2]) if idx == 0 else ((i[0], i[2]) if idx == 1 else (i[0], i[1]))
+    w0 = (idx << 22) | (A & 0x3fffff); w1 = (sg << 22) | (B & 0x3fffff)
+    an = [abs(x) for x in n]
+    e = 0
+    if an[1] > an[0]:
+        e = 1
+        if an[2] > an[1]:
+            e = 2
+    elif an[2] > an[0]:
+        e = 2
+    au = [abs(x) for x in u]
+    if e == 0:
+        ui = 2 if au[1] >= au[2] else 1
+    elif e == 1:
+        ui = 0 if au[0] < au[2] else 2
+    else:
+        ui = 1 if au[0] >= au[1] else 0
+    us = 1 if u[1 if ui == 2 else 2] < 0.0 else 0
+    uv = max(-1.0, min(1.0, u[ui]))
+    c1 = _plane_ori_cand(n, ui, uv, 1, us); c0 = _plane_ori_cand(n, ui, uv, 0, us)
+    s1 = sum((x - y) ** 2 for x, y in zip(c1, u)); s0 = sum((x - y) ** 2 for x, y in zip(c0, u))
+    c = (int(round(uv * 1.0e6)) & 0x1fffff) | ((0 if s0 < s1 else 1) << 21) | (ui << 22)
+    return w0.to_bytes(3, 'little') + (w1 | (us << 23)).to_bytes(3, 'little') + c.to_bytes(3, 'little')
+
+# v968f12o [A LOST AI AIRCRAFT FALLS]. Alon 12-11 08:07: 'next aircraft destruction needs working on' (12-10 22:37: 'the AI
+# aircraft just despawn'; 23:13: 'killed ai aircraft dont animate'). What the host does when one of its aircraft is lost
+# with its pilot bailing out or killed (36 cases in the host logs of 12-10 / 12-11):
+#   t        'out 33' (type 0x13 = MEC 1 pilot bails, 0x43 = MEC 4 pilot killed; hunter in the tail), for a bail 'out 76';
+#            ExitEvent(n) IsDelete=0. THE AIRCRAFT LEAVES ITS COORDINATE LISTS IN THE SAME MOMENT (flight recorder of
+#            12-10 22:12:26: the datagram shrinks from 598 to 511 B - the 87 B of that aircraft's entry - 0.2 s after
+#            the msg 33). The script's unit is gone too: a new aircraft is made within 2 s.
+#   t + 2.7 .. 72 s   the wreck, flown inside the host only, is down: ExitEvent(n) IsDelete=1, MEC 5 -> msg 3 [n][0x50].
+#            (fall times against the height at the loss do not follow one curve - some glide, some dive.)
+# v968f12k..n took the aircraft off the pilots' clients at t with the kill entry: it vanished in the air.
+# Now the server flies the wreck: from the last frame of the host (position, velocity, nose and up vector) a simple fall -
+# the wings carry less and less over AIPL_WRECK_LAG_S, drag gives a terminal speed of AIPL_WRECK_VT, the forward speed
+# dies away, the nose follows the path, the aircraft rolls faster and faster - sent as ordinary frames five times a second
+# with the engines stopped; whatever damage the last frame showed stays as it was. It ends at sea level
+# (AIPL_WRECK_FLOOR_M; the server has no terrain heights - over land the wreck goes into the ground and is taken off below
+# it), AIPL_WRECK_AFTER_HOST_S after the host's own wreck came down at the latest, or after AIPL_WRECK_MAX_S.
+# The kill line: everybody who holds the aircraft gets the kill entry ([n][0x53][hunter tail]) when the wreck is down -
+# as a crash kill is announced in this game. The pilot who shot it is told at once instead, the 2009 way: the host's own
+# msg 33 (bail only) and a msg 76 ('X has destroyed plane of Y', his cyan line), and for him the wreck is removed with
+# the plain entry [n][0x50] - no second line, no second count.
+# The AI pilot is free the moment his aircraft is lost (the host makes his next one within seconds): for the time of the
+# fall his station has two aircraft on a client, the wreck and the new one.
+# NOT here: fire and smoke of our own making (the damage fields of the frame at 0x36 / 0x3a / 0x3e / 0x44 are not decoded),
+# an explosion at the ground, the AI pilot's parachute.
+AIPL_WRECKS             = True       # `aihost wrecks on|off`, read when a host is accepted
+AIPL_WRECK_STEP_S       = 0.09      # v968f12r: 0.09 (was 0.2) - the wreck thread runs at AIPL_WRECK_HZ
+# v968f12r [THE WRECK THREAD]. Alon 12-11 09:21 (12q): 'smoother, can be smoother yet'. A wreck moved only when a datagram of the
+# host came in - about 3.5 times a second, unevenly. Now a thread of its own (started with the first wreck; a server
+# without an AI host never has it) moves every wreck AIPL_WRECK_HZ times a second and sends the frame. It ends nothing and
+# takes nothing out of AIPL: the end of a wreck stays with the host's datagrams (the receive thread), under the same lock.
+# And the frame's control fields: 0x26 / 0x2a = six control positions (+0x72c.. x 1023 / x 511, signed), 0x2e / 0x32 bits
+# 0..21 = throttle of engine 1..4 (x 1023, 11 bits each; FA.exe 0x4ca401..0x4ca5d8). A wreck sends them neutral and closed -
+# they were the AI pilot's last (a stick held in a turn, full throttle).
+AIPL_WRECK_HZ           = 10.0      # `aihost wreckhz <n>`; 0 = no thread, the wreck moves with the host's datagrams (12q)
+_AIPL_WRECK_LOCK        = threading.RLock()
+_AIPL_WRECK_THR         = [None]
+AIPL_WRECK_LAG_S        = 5.0
+AIPL_WRECK_VT           = 170.0
+AIPL_WRECK_HDECAY_S     = 9.0
+AIPL_WRECK_NOSE_S       = 1.5
+AIPL_WRECK_ROLL_DPS     = (15.0, 20.0, 90.0)      # roll rate: at the start, more per second, at most (degrees / s); v968f12q: 90 (was 150)
+# v968f12q [THE WRECK'S TURNING RATES]. Alon 12-11 08:48: the fall is 'not entirely good. but better than nothing. it doesn't
+# look smooth'. A frame every 0.28 s with the roll at up to 150 deg/s is a step of 40 degrees, and 12o sent the three rate
+# fields (0x18..0x1d) as zero - the client had nothing to turn the aircraft with between two frames. The fields are the
+# plane's +0x630 / +0x634 / +0x638 x 4000 (clamped to +-32760): rates about its OWN axes - a hit adds to +0x630 by its arm
+# along the up vector (FA.exe 0x4c23b6) - in the order (right, up, nose) = pitch, yaw, roll. Signs, from the host's seven
+# aircraft of 12-10 21:55 (all banked to one side, 2 to 45 degrees, all three rates above zero in the steepest): pitch
+# positive = nose towards the up vector, yaw positive = nose towards the low wing's side (up x nose), roll positive = up
+# vector towards that side. READ FROM ONE DATAGRAM, NOT PROVEN: if the wreck twitches back between frames the sign is
+# wrong - `aihost wreckrates -1` reverses them, `aihost wreckrates 0` sends none (the 12o form).
+AIPL_WRECK_RATES        = 1.0
+AIPL_WRECK_FLOOR_M      = 0.0
+AIPL_WRECK_MAX_S        = 100.0
+AIPL_WRECK_AFTER_HOST_S = 20.0
+AIPL_WRECK_KILLER_NOW   = True       # the pilot who shot it: msg 33 + msg 76 at once (False: he waits for the wreck like the others)
+AIPL_SCORE              = True       # v968f12v `aihost score on|off`: a pilot who shoots an AI aircraft down is credited like for a pilot's aircraft
+AIPL_DRAIN              = True       # v968f12w `aihost drain on|off`: the host script's requests to take an AI aircraft out are carried out
+AIPL_DRAIN_GAP_S        = 5.0        # at most one aircraft of a host leaves in this many seconds
+AIPL_DRAIN_DEAF_S       = 20.0       # an aircraft the host still flies this long after it was asked to delete it: the host does not obey -> no more drain
+
+def aipl_wreck_start(s, victim, o, typ, entry, hunter, killer, raw33, now):
+    """The host's msg 33 says this aircraft is lost (pilot out or dead): it stays on the pilots' clients as a wreck.
+    False = it cannot (no frame of it yet) - the caller removes it the old way."""
+    body = o.get('body'); pos = o.get('pos')
+    if body is None or pos is None or len(body) not in (79, 81):
+        return False
+    n, u = plane_ori_decode(body[9:18])
+    v = aipl_vel(body)
+    w = {'t0': now, 'at': min(now, max(o.get('seen') or now, now - 1.0)), 'base': bytes(body), 'P': [pos[0], pos[1], pos[2]], 'V': [v[0], v[1], v[2]], 'n': n, 'u': u,
+         'entry': bytes(entry), 'typ': typ, 'hunter': hunter, 'killer': getattr(killer, 'addr', None), 'killer_told': False,
+         'host_down': None, 'real_at': 0.0, 'had_real': False, 'frames': 0, 'spin': (1.0 if victim & 1 else -1.0), 'z0': pos[2]}
+    o['wreck'] = w
+    o.pop('fire_until', None); o.pop('watch', None)
+    if AIPL_WRECK_HZ > 0 and not _aipl_wreck_thread_alive():      # v968f12r
+        try:
+            _AIPL_WRECK_THR[0] = threading.Thread(target=_aipl_wreck_loop, daemon=True, name='aipl_wrecks')
+            _AIPL_WRECK_THR[0].start()
+            log('AIHOST', f'wreck thread started ({AIPL_WRECK_HZ:g} passes a second)', level='INFO')
+        except Exception:
+            logx('AIHOST', 'wreck thread did not start - the wrecks move with the host\'s datagrams')
+    pl = o.get('pilot')
+    if pl is not None and pl.get('onum') == victim:            # he takes the next aircraft the host makes for his side
+        pl['onum'] = None
+    if AIPL_WRECK_KILLER_NOW and killer is not None and getattr(killer, 'addr', None) in o['peers'] \
+            and victim in (getattr(s, '_cockpit_banner76_sent', None), getattr(s, '_banner76_native_obj', None)):
+        # v968f12q: this aircraft is the host's 'own number' and the ordinary pilot path has just sent him the msg 76
+        # (12-11 08:38:28: 'in 76'5' twice in one millisecond) - he is told; nothing more from here
+        w['killer_told'] = True
+    elif AIPL_WRECK_KILLER_NOW and killer is not None and getattr(killer, 'addr', None) in o['peers']:
+        w['killer_told'] = True
+        p33 = build_ingame_pkt(bytes(raw33[:14])) if (typ >> 4) == 1 and len(raw33) >= 14 else None
+        p76 = build_kill_banner_76(victim)
+        def _tell(_k=killer, _a=p33, _b=p76, _v=victim):
+            if _a is not None:
+                send_rel(_k, _a, f'<- SCORE_EVENT 33 (the AI host\'s own, aircraft 0x{_v:04x} lost to him)', to=3.0)
+            send_rel(_k, _b, f'<- KILL_BANNER 76 (cyan: he destroyed AI aircraft 0x{_v:04x})', to=3.0)
+        _submit_send(_tell)
+    return True
+
+def _aipl_wreck_thread_alive():
+    _t = _AIPL_WRECK_THR[0]
+    return _t is not None and _t.is_alive()
+
+def aipl_wreck_thread_tick(now):
+    """One pass of the wreck thread: every wreck moves on and its frame goes to the pilots. Nothing is ended here."""
+    n = 0
+    with _AIPL_WRECK_LOCK:
+        for onum, o in list(AIPL.items()):
+            w = o.get('wreck')
+            if w is None or AIPL.get(onum) is not o or w['P'][2] <= AIPL_WRECK_FLOOR_M:
+                continue
+            if aipl_wreck_step(onum, o, now) == 'frame' and w['P'][2] > AIPL_WRECK_FLOOR_M:
+                for p in _aipl_peers_of(o):
+                    try:
+                        n += aipl_serve_peer(p, [(onum, o)], now)
+                    except Exception:
+                        logx('AIHOST', 'serving a wreck failed (thread)')
+    return n
+
+def _aipl_wreck_loop():
+    while True:
+        try:
+            time.sleep(1.0 / max(2.0, AIPL_WRECK_HZ or 2.0))
+            if AIPL_WRECK_HZ > 0 and any(_o.get('wreck') is not None for _o in list(AIPL.values())):
+                aipl_wreck_thread_tick(time.time())
+        except Exception:
+            logx('AIHOST', 'wreck thread pass failed')
+            time.sleep(1.0)
+
+def aipl_wreck_step(onum, o, now):
+    """Advance one wreck. 'frame' = a new frame is in o['body']; 'real' = the host itself still sends it; None = not due."""
+    w = o['wreck']
+    if now - w.get('real_at', 0.0) < 1.0:                       # the host's own frames (a group with living members)
+        try:
+            w['P'] = list(o['pos']); w['V'] = list(aipl_vel(o['body'])); w['n'], w['u'] = plane_ori_decode(o['body'][9:18])
+            w['base'] = bytes(o['body']); w['at'] = now
+        except Exception:
+            pass
+        return 'real'
+    dt = now - w['at']
+    if dt < AIPL_WRECK_STEP_S:
+        return None
+    dt = min(dt, 1.0); w['at'] = now
+    tau = now - w['t0']; P = w['P']; V = w['V']
+    lift = max(0.0, 1.0 - tau / AIPL_WRECK_LAG_S) if AIPL_WRECK_LAG_S > 0 else 0.0
+    V[2] += (-9.81 * (1.0 - lift) - (9.81 / (AIPL_WRECK_VT * AIPL_WRECK_VT)) * V[2] * abs(V[2])) * dt
+    f = math.exp(-dt / AIPL_WRECK_HDECAY_S); V[0] *= f; V[1] *= f
+    P[0] += V[0] * dt; P[1] += V[1] * dt; P[2] += V[2] * dt
+    n = w['n']; u = w['u']; n_old = n; u_old = u
+    sp = math.sqrt(V[0] * V[0] + V[1] * V[1] + V[2] * V[2])
+    if sp > 1.0:                                                # the nose follows the path (internal order x, altitude, y)
+        tg = (V[0] / sp, V[2] / sp, V[1] / sp); k = 1.0 - math.exp(-dt / AIPL_WRECK_NOSE_S)
+        m = [n[j] + (tg[j] - n[j]) * k for j in range(3)]
+        ml = math.sqrt(m[0] * m[0] + m[1] * m[1] + m[2] * m[2])
+        if ml > 1e-6:
+            n = (m[0] / ml, m[1] / ml, m[2] / ml)
+    r0, r1, r2 = AIPL_WRECK_ROLL_DPS
+    ang = math.radians(min(r2, r0 + r1 * tau)) * dt * w['spin']
+    ca = math.cos(ang); sa = math.sin(ang)
+    cr = (n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0])
+    u = [u[j] * ca + cr[j] * sa for j in range(3)]                # turned about the nose
+    dn = u[0] * n[0] + u[1] * n[1] + u[2] * n[2]
+    u = [u[j] - dn * n[j] for j in range(3)]                      # ... and back to a right angle with the new nose
+    ul = math.sqrt(u[0] * u[0] + u[1] * u[1] + u[2] * u[2])
+    if ul < 1e-6:
+        u = [n[1], -n[0], 0.0] if abs(n[2]) < 0.9 else [0.0, n[2], -n[1]]
+        ul = math.sqrt(u[0] * u[0] + u[1] * u[1] + u[2] * u[2]) or 1.0
+    u = (u[0] / ul, u[1] / ul, u[2] / ul)
+    w['n'] = n; w['u'] = u
+    b = bytearray(w['base'])
+    b[0:9] = pack_plane_pos9(P[0], P[1], P[2])
+    b[9:18] = plane_ori_encode(n, u)
+    struct.pack_into('<3h', b, 0x12, *[max(-32767, min(32767, int(round(c * 100.0)))) for c in (V[0], V[2], V[1])])
+    b[0x18:0x1e] = bytes(6)
+    if AIPL_WRECK_RATES and dt > 1e-3:                           # v968f12q: pitch, yaw, roll about its own axes, x 4000
+        dn = [(n[j] - n_old[j]) / dt for j in range(3)]
+        rt = (u_old[1] * n_old[2] - u_old[2] * n_old[1], u_old[2] * n_old[0] - u_old[0] * n_old[2], u_old[0] * n_old[1] - u_old[1] * n_old[0])
+        rates = (dn[0] * u_old[0] + dn[1] * u_old[1] + dn[2] * u_old[2],
+                 dn[0] * rt[0] + dn[1] * rt[1] + dn[2] * rt[2],
+                 -ang / dt)
+        struct.pack_into('<3h', b, 0x18, *[max(-32760, min(32760, int(round(c * 4000.0 * AIPL_WRECK_RATES)))) for c in rates])
+    b[0x1e] &= 0x0f                                              # engines stopped (bits 4..7 = engine n running)
+    b[0x26:0x2e] = bytes(8)                                      # v968f12r: controls neutral
+    b[0x2e:0x32] = bytes(4)                                      # ... throttles 1 and 2 closed
+    b[0x32] = 0; b[0x33] = 0; b[0x34] = 0                        # ... throttles 3 and 4 closed, no trigger (bits 22, 23)
+    o['body'] = bytes(b); o['pos'] = (P[0], P[1], P[2]); o['seen'] = now; o['frames'] += 1; w['frames'] += 1
+    return 'frame'
+
+def aipl_wreck_end(onum, o, why=''):
+    """The wreck is down: the kill entry to everybody who holds it (the pilot who was told at the loss: the plain entry)."""
+    w = o['wreck']
+    try:
+        p53 = build_exit_delete_object_3(onum, 0x53, entry=w['entry'])
+    except Exception:
+        p53 = None
+    try:
+        p50 = build_exit_delete_object_3(onum, 0x50)
+    except Exception:
+        p50 = None
+    n = 0
+    for p in _aipl_peers_of(o):
+        if getattr(p, 'addr', None) in o['peers']:
+            _aipl_delete_on(p, onum, why, entry_pkt=(p50 if (w.get('killer_told') and p.addr == w.get('killer')) else p53)); n += 1
+    aipl_remove(onum, why, tell=False)
+    _vp = o.get('pilot')
+    log('AIHOST', f'wreck 0x{onum:04x}' + (f' ({_vp["name"]})' if _vp else '') + f' is down {why}: {time.time() - w["t0"]:.1f} s after the loss, '
+                  f'{w["frames"]} frame(s) of ours, from {w["z0"]:.0f} m to {w["P"][2]:.0f} m'
+                  + (f'; the host\'s own wreck was down after {w["host_down"] - w["t0"]:.1f} s' if w.get('host_down') else '; the host\'s own wreck is still falling')
+                  + f' -> removed on {n} holder(s)', level='INFO')
+    return n
+
+def aipl_wrecks_tick(s, now):
+    """Called with every coordinate datagram of the host: its wrecks fall on."""
+    n = 0
+    here = not (AIPL_WRECK_HZ > 0 and _aipl_wreck_thread_alive())     # v968f12r: the thread moves them; this pass ends them
+    with _AIPL_WRECK_LOCK:
+        for onum, o in list(AIPL.items()):
+            w = o.get('wreck')
+            if w is None or o['host'] is not s:
+                continue
+            r = aipl_wreck_step(onum, o, now) if (here or now - w.get('real_at', 0.0) < 1.0) else None
+            if r == 'frame' and w['P'][2] > AIPL_WRECK_FLOOR_M:       # v968f12p: a frame at the floor would arrive behind the removal
+                for p in _aipl_peers_of(o):
+                    try:
+                        n += aipl_serve_peer(p, [(onum, o)], now)
+                    except Exception:
+                        logx('AIHOST', 'serving a wreck failed')
+            hd = w.get('host_down')
+            if w['had_real'] and hd is not None:
+                aipl_wreck_end(onum, o, '(the host\'s own frames, to the ground)')
+            elif w['P'][2] <= AIPL_WRECK_FLOOR_M:
+                aipl_wreck_end(onum, o, '(at sea level)')
+            elif hd is not None and now - hd > AIPL_WRECK_AFTER_HOST_S:
+                aipl_wreck_end(onum, o, f'({AIPL_WRECK_AFTER_HOST_S:.0f} s after the host\'s own wreck)')
+            elif now - w['t0'] > AIPL_WRECK_MAX_S:
+                aipl_wreck_end(onum, o, f'(after {AIPL_WRECK_MAX_S:.0f} s)')
+    return n
+
+def aipl_frame(tick, onum, body):
+    """The ordinary plane coordinate message for one object: [07][tick u16][ONumber u16][body]."""
+    size = 5 + len(body)
+    return bytes([size >> 4, ((size & 0x0f) << 4) | 0x02, 0, 0, 0x07]) + struct.pack('<HH', tick & 0xffff, onum & 0xffff) + bytes(body)
+
+def aipl_create_batch(p, todo, now, why=''):
+    """ONE msg 2 for the aircraft this pilot is to get now: the AI station's client record first when his world does not
+    have it yet, then the plane records. One message, because separately sent creates can overtake the one that carries
+    the station."""
+    named = [(onum, o) for onum, o in todo if o.get('pilot') is not None]
+    if named:                                               # v968f12n: aircraft with a pilot - own stations, human bit, msg 88
+        todo = [(onum, o) for onum, o in todo if o.get('pilot') is None]
+        sub62 = aipl_roster_sub62(p, [o['pilot'] for _on, o in named])     # only for a pilot he does not hold yet
+        nbody = bytearray([0x02]); subs88 = []
+        for onum, o in named:
+            pl = o['pilot']
+            nbody += build_client_record(pl['st'], pl['pi'], pl['name'], squadron=0)
+            rec = bytearray(41)
+            rec[0:28] = o['hdr28']
+            rec[0] = (rec[0] & 0x7f) | 0x80
+            struct.pack_into('<H', rec, 28, pl['st'] & 0xffff)
+            struct.pack_into('<H', rec, 30, onum & 0xffff)
+            nbody += rec
+            subs88.append(build_ace_rank_88(pl['pi'], aces=0, rank=pl.get('rank', AIPL_PILOT_RANK)))
+            o['peers'].add(p.addr)
+            o['hold_until'][p.addr] = now + AIPL_CREATE_SETTLE_S + 0.35 * len(named)
+            o['last_to'][p.addr] = now
+        _subs = ([sub62] if sub62 else []) + [bytes(nbody)] + subs88
+        _submit_send(send_rel, p, build_msg13(*_subs),
+                     f'<- CreateObject 2 AI PLANE + PILOT x{len(named)} '
+                     + ' '.join(f'0x{on:04x}={_o["pilot"]["name"]}' for on, _o in named)
+                     + (' (+62)' if sub62 else '') + f' {why}', to=3.0)
+        if not todo:
+            return
+    body = bytearray([0x02]) + _ensure_ai_client_on(p)
+    for onum, o in todo:
+        rec = bytearray(41)
+        rec[0:28] = o['hdr28']
+        rec[0] = (rec[0] & 0x7f) | (0x80 if AIPL_HUMAN_BIT else 0x00)
+        struct.pack_into('<H', rec, 28, AI_CLIENT_ST & 0xffff)
+        struct.pack_into('<H', rec, 30, onum & 0xffff)
+        body += rec
+        o['peers'].add(p.addr)
+        o['hold_until'][p.addr] = now + AIPL_CREATE_SETTLE_S + 0.35 * len(todo)     # the client makes ~3 objects a second
+        o['last_to'][p.addr] = now
+    _submit_send(send_rel, p, build_msg13(bytes(body)),
+                 f'<- CreateObject 2 AI PLANE x{len(todo)} ' + ' '.join(f'0x{on:04x}' for on, _o in todo) + f' {why}', to=3.0)
+
+def aipl_serve_peer(p, objs, now):
+    """The newest state of the host's aircraft for ONE real pilot: delete / frame / create as his position asks."""
+    addr = getattr(p, 'addr', None)
+    if addr is None or getattr(p, 'closing', False):
+        return 0
+    inworld = (getattr(p, 'flying', False) and getattr(p, 'obj_confirmed', False)
+               and not getattr(p, '_left_world', False) and getattr(p, 'last_telem_tick', None) is not None)
+    pos = p.__dict__.get('_pos_xy')
+    n = 0; todo = []
+    lim = AIPL_CREATE_CHUNK
+    if any(_o.get('pilot') is not None for _on, _o in objs):   # v968f12n: a create with a pilot is twice the size
+        lim = AIPL_NAMED_CHUNK
+    for onum, o in objs:
+        body = o.get('body')
+        if body is None or len(body) not in (79, 81):          # v968f12j: never a frame of another size
+            continue
+        held = addr in o['peers']
+        if held and now - o['last_to'].get(addr, now) > AIPL_SILENT_S:
+            _aipl_delete_on(p, onum, '(no frame sent to him for too long)'); _aipl_forget(o, addr)
+            continue
+        if not inworld:
+            continue
+        d = None
+        if pos is not None and o.get('pos') is not None:
+            d = math.hypot(o['pos'][0] - pos[0], o['pos'][1] - pos[1])
+        if held:
+            if d is not None and d > AIPL_DROP_M:
+                _aipl_delete_on(p, onum, f'(out of range, {d / 1000.0:.1f} km)'); _aipl_forget(o, addr)
+                continue
+            if o['hold_until'].get(addr, 0.0) > now:
+                continue
+            if _mlist_queue(p, aipl_frame(_ai_stamp(p, onum), onum, aipl_paint(o, body, now)), what='AIPL'):
+                o['last_to'][addr] = now; n += 1
+        elif pos is not None and not (d is not None and d > AIPL_CREATE_M) and len(todo) < lim:
+            todo.append((onum, o))
+    if todo:
+        aipl_create_batch(p, todo, now, '(in range)')
+    return n
+
+def aihost_coords(s, pl):
+    """An unreliable datagram of an AI host: [0f] + n x ( [len u16][0b][tick u16][group u8] + m x ([ONumber u16][body]) ).
+    v968f12j: ONE ENTRY IS ONE GROUP. With a single confirmed aircraft per group (12-10 21:15) an entry was 85 B and read as
+    [0b][tick][b3][ONumber][body 79]; once all three of a group were confirmed (21:55) the entry was 247 B = the same head
+    and THREE [ONumber][79] records, the native many-records form. v968f12i took everything behind the first number for
+    one body and sent a 246-byte 'plane frame': Alon's client walked into records of aircraft it had never been given
+    ('Get coord for missing object 1610') and died on ARR<NET::OBJECT*,2048>[34786] (messages33). A record's size comes
+    from the aircraft's own type (79, or 81 for type 8); an unknown number ends the walk of that entry - nothing is
+    guessed. The list also arrives behind the client's 4-byte time wrapper now and then ('00000000 24a20000 0f ..')."""
+    if len(pl) >= 12 and pl[4] != 0x0f and pl[8] == 0x0f and pl[4] * 16 + (pl[5] >> 4) == len(pl) - 8:
+        pl = pl[4:]
+    if len(pl) < 8 or pl[4] != 0x0f:
+        _u = s.__dict__.setdefault('_aih_unk', set())
+        if len(pl) > 4 and pl[4] != 0x00 and pl[4] not in _u and len(_u) < 8:
+            _u.add(pl[4])
+            log('AIHOST', f'{s.current_pilot}: unreliable message 0x{pl[4]:02x} ({len(pl)} B) is not a coordinate list - ignored. hex={hx(pl[:48])}', level='INFO')
+        return 0
+    L = pl[0] * 16 + (pl[1] >> 4)
+    d = bytes(pl[4:4 + L]) if 0 < L <= len(pl) - 4 else bytes(pl[4:])
+    now = time.time(); p = 1; tick = None; objs = []
+    while p + 2 <= len(d):
+        ln = int.from_bytes(d[p:p + 2], 'little'); rec = d[p + 2:p + 2 + ln]; p += 2 + ln
+        if ln < 4 or len(rec) != ln:
+            break
+        if rec[0] != 0x0b:
+            _u = s.__dict__.setdefault('_aih_unk', set())
+            if (0x100 | rec[0]) not in _u and len(_u) < 8:
+                _u.add(0x100 | rec[0])
+                log('AIHOST', f'{s.current_pilot}: coordinate list entry of kind 0x{rec[0]:02x} ({ln} B) - not a plane group, skipped. hex={hx(rec[:32])}', level='INFO')
+            continue
+        tick = int.from_bytes(rec[1:3], 'little'); grp = rec[3]; q = 4
+        while q + 2 <= len(rec):
+            onum = int.from_bytes(rec[q:q + 2], 'little')
+            o = AIPL.get(onum)
+            if o is None and not s.__dict__.get('_aih_drain_deaf') and onum in (s.__dict__.get('_aih_retired') or ()):      # v968f12w
+                if now - s.__dict__['_aih_retired'][onum] > AIPL_DRAIN_DEAF_S:
+                    s.__dict__['_aih_drain_deaf'] = True
+                    log('AIHOST', f'{s.current_pilot}: aircraft 0x{onum:04x} was retired {now - s.__dict__["_aih_retired"][onum]:.0f} s ago and the host STILL FLIES IT - '
+                                  f'it does not delete an aircraft of its own when asked. No further aircraft is taken out for this host; the pilots do not see this one.', level='INFO')
+            if o is None:
+                # v968f12m: an aircraft we have just taken out (its pilot bailed - msg 33) is sent on by the host until
+                # the wreck is down (run of 12-10 23:44:37: '0x0107, which is not one of its confirmed aircraft - the rest
+                # of that entry (243 B) is skipped' = it stood FIRST in the entry and its two wingmen lost their frames
+                # with it). Its record is stepped over by its known size; the others of the group go on.
+                _gs = (s.__dict__.get('_aih_gone_size') or {}).get(onum)
+                if _gs and now - (s.__dict__.get('_aih_gone') or {}).get(onum, 0.0) <= AIPL_GONE_S and q + 2 + _gs <= len(rec):
+                    q += 2 + _gs
+                    continue
+            if o is None or o['host'] is not s:
+                _w = s.__dict__.setdefault('_aih_unk_onum', set())
+                if onum not in _w and len(_w) < 32:
+                    _w.add(onum)
+                    log('AIHOST', f'{s.current_pilot}: group {grp} entry names 0x{onum:04x}, which is not one of its confirmed aircraft - the rest '
+                                  f'of that entry ({len(rec) - q} B) is skipped', level='INFO')
+                break
+            size = 81 if (o['hdr28'][0] & 0x0f) == 8 else 79
+            if q + 2 + size > len(rec):
+                break
+            body = rec[q + 2:q + 2 + size]; q += 2 + size
+            if o['frames'] == 0:
+                log('AIHOST', f'{s.current_pilot}: first frame of aircraft 0x{onum:04x} (ident {o["ident"]}, group {grp}), body {len(body)} B', level='INFO')
+            o['body'] = body; o['seen'] = now; o['frames'] += 1; o['b3'] = grp
+            try:
+                o['pos'] = unpack_plane_pos9(body[:9])
+            except Exception:
+                o['pos'] = None
+            if o.get('wreck') is not None:                  # v968f12o: the host still sends a lost aircraft (a group with living members)
+                o['wreck']['real_at'] = now; o['wreck']['had_real'] = True
+            elif AIPL_WATCH or AIPL_GUNS:                   # v968f12l watch, v968f12m painted gunfire
+                try:
+                    _aipl_watch_note(onum, o, now)
+                except Exception:
+                    logx('AIHOST', 'watch note failed')
+            objs.append((onum, o))
+    if tick is not None:                       # the host's clock, for everything that is stamped FOR it
+        try:
+            _harvest_tick(s, b'\x00\x00\x00\x00\x07' + struct.pack('<H', tick))
+            s._tick_rx_time = now
+        except Exception:
+            pass
+    if objs and not (getattr(s, 'flying', False) and getattr(s, 'obj_confirmed', False)):        # v968f12k
+        s.flying = True; s.obj_confirmed = True; s.__dict__['_left_world'] = False
+        log('AIHOST', f'{s.current_pilot}: the host had been marked out of the world while it has aircraft - set flying again', level='INFO')
+    n = 0
+    if objs:
+        for peer in _aipl_peers_of(objs[0][1]):
+            try:
+                n += aipl_serve_peer(peer, objs, now)
+            except Exception:
+                logx('AIHOST', 'serving a pilot failed')
+    if (AIPL_WATCH or AIPL_GUNS) and now - s.__dict__.get('_aih_watch_at', 0.0) >= AIPL_WATCH_S:        # v968f12l / 12m
+        s.__dict__['_aih_watch_at'] = now
+        try:
+            _aipl_watch_report(s, now)
+        except Exception:
+            logx('AIHOST', 'watch report failed')
+    if s.__dict__.get('_aih_wrecks'):                      # v968f12o
+        try:
+            n += aipl_wrecks_tick(s, now)
+        except Exception:
+            logx('AIHOST', 'wreck tick failed')
+    if now - s.__dict__.get('_aih_janitor', 0.0) >= 5.0:
+        s.__dict__['_aih_janitor'] = now
+        for onum, o in list(AIPL.items()):
+            if o['host'] is s and now - o['seen'] > AIPL_STALE_S:
+                aipl_remove(onum, '(the host stopped sending it)')
+    return n
+
+def aipl_remove(onum, why='', entry_pkt=None, tell=True):
+    """The aircraft is gone: tell every holder, free the number. tell=False: the holders are told by the caller."""
+    o = AIPL.pop(onum, None)
+    if o is None:
+        return 0
+    _pl = o.get('pilot')                                   # v968f12n: its pilot waits for the next aircraft of his side
+    if _pl is not None and _pl.get('onum') == onum:
+        _pl['onum'] = None
+    try:                                                   # v968f12k: a late message of the host about it is not news
+        _g = o['host'].__dict__.setdefault('_aih_gone', {})
+        _g[onum] = time.time()
+        o['host'].__dict__.setdefault('_aih_gone_size', {})[onum] = 81 if (o['hdr28'][0] & 0x0f) == 8 else 79    # v968f12m
+        if getattr(o['host'], 'my_obj_number', None) == onum:
+            o['host'].my_obj_number = next((on for on, x in AIPL.items() if x['host'] is o['host']), onum)
+    except Exception:
+        pass
+    n = 0
+    for p in (_aipl_peers_of(o) if tell else []):
+        if getattr(p, 'addr', None) in o['peers']:
+            _aipl_delete_on(p, onum, why, entry_pkt=entry_pkt); n += 1
+    try:
+        ai_onum_released(onum)
+    except Exception:
+        pass
+    return n
+
+def aipl_kill_pilot(s, hunter):
+    """The pilot whose aircraft the object number `hunter` is - or was (he may have a new aircraft, or sit in the lobby, by
+    the time the host reports the loss: the same history the pilots' own kills are resolved with). None = no pilot: an AI
+    aircraft of now or of the last minutes (numbers are reused - a pilot's retired number can be an AI aircraft's today)."""
+    if hunter in (None, 0, 0xffff) or hunter in AIPL:
+        return None
+    try:
+        if time.time() - (s.__dict__.get('_aih_gone') or {}).get(hunter, 0.0) <= AIPL_GONE_S:
+            return None
+        k, _cur = _peer_owning_object(s, hunter, grace=KILL_ATTRIB_GRACE_SEC)
+    except Exception:
+        return None
+    if k is None or getattr(k, 'is_ai_host', False) or not getattr(k, 'current_pilot', None):
+        return None
+    return k
+
+def aipl_book_kill(s, onum, o, killer, hunter=None, pilot_lost=True, how=''):
+    """v968f12v (Alon 12-11 21:03: 'if a player shoots down one of our AI planes the score and kills need to count, and this
+    needs to look like a real score'). THE KILLER'S HALF OF score_on_death, for a victim that is an AI aircraft:
+      kills +1, Kills > Fighters / Bombers by what was shot down, kills in a row +1, the arena mode's own kill counter, the
+      squadron, the week / month boards, Country Scores (his country: destroyed; the AI aircraft's country: plane lost, and
+      pilot lost unless the AI pilot bailed out);
+      points by the same formula as for a pilot's aircraft (2004 economy: the plane's value in this arena's column + the
+      Destroy Plane Bonus; otherwise value + rank bonus against the AI pilot's rank), into the fighter or bomber score by
+      what the KILLER flies, the mode's board, rank recomputed;
+      every ACE_KILLS_PER kills in a row an ace; his msg 88 and stat block 25 at once; the event script's kill hook.
+    Not booked: a kill by an AI aircraft, a pilot of the AI aircraft's own side (team kill - as for pilots; free-for-all
+    arenas excepted), an arena without scoring. The AI pilot has no row in the database: nothing is booked on his side.
+    Once per aircraft (o['scored']). Returns the points, or None."""
+    if not AIPL_SCORE or o is None or o.get('scored'):
+        return None
+    if killer is None:
+        killer = aipl_kill_pilot(s, hunter)
+    kname = getattr(killer, 'current_pilot', None) if killer is not None else None
+    if not kname or getattr(killer, 'is_ai_host', False):
+        return None
+    room = o.get('room'); camp = o.get('camp'); plane = o.get('plane'); vp = o.get('pilot') or {}
+    vname = vp.get('name') or f'AI aircraft 0x{onum:04x}'
+    _vn = PLANE_ROSTER[plane] if isinstance(plane, int) and 0 <= plane < len(PLANE_ROSTER) else '?'
+    smode = scoring_mode_for_room(room)
+    if smode is None:
+        o['scored'] = 'no scoring here'
+        log('SCORE', f'{kname} shot down {vname} (AI, {_vn}) in a NON-SCORING arena (room {room}) -> no career changes')
+        return None
+    if getattr(killer, 'nation', None) is not None and getattr(killer, 'nation', None) == camp and not room_everyone_hostile(room):
+        o['scored'] = 'team kill'
+        log('KILL', f'attribution: {kname} is on the side of {vname} (AI, camp {camp}) -> TEAM KILL, no credit')
+        return None
+    o['scored'] = kname
+    vb = is_bomber_plane(plane); kb = is_bomber_plane(getattr(killer, 'plane_type', None))
+    killer.k_kills = getattr(killer, 'k_kills', 0) + 1
+    db_credit_kill(kname, None, 0, victim_is_bomber=vb, mode=smode)          # counters only (+ mode board, country, squadron)
+    try:
+        camp_stat_add(room, camp, 'planes_lost', 1)
+        if pilot_lost:
+            camp_stat_add(room, camp, 'pilots_lost', 1)
+    except Exception:
+        pass
+    ks = db_get_pilot_stat25(kname)
+    if TC_ECONOMY_2004:
+        base = plane_value(plane, smode); bonus = DESTROY_PLANE_BONUS_2004; pts = base + bonus
+    else:
+        pts, base, bonus = kill_score(plane, int(vp.get('rank', 0) or 0), int(ks.get('rank', 0)))
+    killer.k_score = getattr(killer, 'k_score', 0) + pts
+    sc, rk, old = db_apply_score_delta(kname, pts, bomber=kb, mode=smode)
+    _pn = (PLANE_ROSTER[killer.plane_type] if isinstance(getattr(killer, 'plane_type', None), int)
+           and 0 <= killer.plane_type < len(PLANE_ROSTER) else '?')
+    log('SCORE', f'{kname} +{pts} = {base} (value of the {_vn}) + {bonus} ' + ('Destroy Plane Bonus' if TC_ECONOMY_2004 else 'rank bonus')
+                 + f' -> {"BOMBER" if kb else "FIGHTER"} score (flying {_pn}) | total {sc} [AI aircraft 0x{onum:04x} of {vname}{", " + how if how else ""}]')
+    if rk != old:
+        _nm = RANK_NAMES[rk] if 0 <= rk < len(RANK_NAMES) else '?'
+        log('RANK', f'{kname} PROMOTED rank {old} -> {rk} ({_nm}) at score {sc}')
+    if LIVE_ACE_TRACKING:
+        st = db_get_pilot_stat25(kname)
+        streak = int(st['kills_in_a_row'])
+        killer.kills_since_death = streak
+        if ACE_KILLS_PER > 0 and streak and streak % ACE_KILLS_PER == 0:
+            _a = int(st['aces'])
+            db_set_pilot_aces(kname, _a + 1)
+            log('ACE', f'{kname} earned an ACE ({streak} kills in a row without dying) -> aces {_a} -> {_a + 1}')
+        else:
+            _next = ((streak // ACE_KILLS_PER) + 1) * ACE_KILLS_PER if ACE_KILLS_PER else 0
+            log('ACE', f'{kname} kills in a row: {streak} (next ace at {_next})')
+    kst = db_get_pilot_stats(kname) or (0, 0, 0)
+    log('KILL', f'{kname} destroyed {vname} (AI pilot, {_vn}, camp {camp}) (+{pts}) | {kname}: score={kst[0]} kills={kst[1]} deaths={kst[2]}')
+    if SEND_ACE_RANK_88:
+        def _restate(_sess=killer):
+            try:
+                send_ace_rank_88(_sess, reason='(kill of an AI aircraft)')
+                send_stat_block_25(_sess, reason='(kill of an AI aircraft)')
+            except Exception as e:
+                log('ACE88', f'[warn] 88 / 25 after the kill of an AI aircraft failed: {e}')
+        threading.Thread(target=_restate, daemon=True).start()
+    try:
+        class _AIVictim:                      # what the event script's kill hook reads of a victim
+            pass
+        _v = _AIVictim(); _v.current_room = room; _v.nation = camp; _v.current_pilot = vname; _v.plane_type = plane
+        evs_on_kill(killer, _v)
+    except Exception:
+        logx('AIHOST', 'event-script hook for the kill of an AI aircraft failed')
+    return pts
+
+def aihost_objects_removed(s, stored):
+    """msg 3 of an AI host: [03] + exit entries. Entries that name its aircraft are passed to the holders with the host's
+    own exit data (the kill line, the wreck). True = every entry was an AI aircraft and is done; False = not ours (the
+    host's own client record at its exit) - the ordinary path takes it."""
+    L = stored[0] * 16 + (stored[1] >> 4)
+    d = bytes(stored[4:4 + L]) if 0 < L <= len(stored) - 4 else bytes(stored[4:])
+    p = 1; done = []; gone_before = 0
+    while p + 3 <= len(d):
+        onum = struct.unpack_from('<H', d, p)[0]; exitb = d[p + 2]; se = exitb & 0x0f
+        size = EXIT_EEC_ENTRY_SIZE.get(se)
+        if size is None or p + size > len(d):
+            break
+        entry = d[p:p + size]; p += size
+        if size == 12 and s.__dict__.get('_aih_names'):   # v968f12n: an AI hunter under its pilot's numbers
+            entry = entry[:3] + aipl_hunter_tail(entry[3:12])
+        if se in (3, 9, 13) and p < len(d):            # the attackers' hit list behind the entry
+            p += 1 + 8 * d[p]
+        o = AIPL.get(onum)
+        if o is not None and o.get('wreck') is not None and o['host'] is s:         # v968f12o: the host's own wreck is down; ours falls on
+            if o['wreck'].get('host_down') is None:
+                o['wreck']['host_down'] = time.time()
+            gone_before += 1
+            continue
+        if o is None and time.time() - (s.__dict__.get('_aih_gone') or {}).get(onum, 0.0) <= AIPL_GONE_S:
+            gone_before += 1                              # v968f12k: its wreck coming down after the kill was shown - nothing to tell
+            continue
+        if o is None or o['host'] is not s:
+            return False
+        done.append((onum, exitb, entry))
+    if p < len(d) or not (done or gone_before):
+        return False
+    for onum, exitb, entry in done:
+        hunter = struct.unpack_from('<H', entry, 3)[0] if len(entry) >= 5 else None
+        _pts = None; _o3 = AIPL.get(onum)                     # v968f12v
+        if AIPL_SCORE and len(entry) >= 12 and _o3 is not None:
+            try:
+                _pts = aipl_book_kill(s, onum, _o3, None, hunter=hunter, pilot_lost=True, how=f'exit 0x{exitb:02x}')
+            except Exception:
+                logx('AIHOST', 'booking the kill of an AI aircraft failed (msg 3)')
+        pkt = None
+        try:
+            pkt = build_exit_delete_object_3(onum, exitb, entry=entry)
+        except Exception:
+            pkt = None
+        n = aipl_remove(onum, f'(the host removed it, exit 0x{exitb:02x})', entry_pkt=pkt)
+        log('AIHOST', f'{s.current_pilot}: aircraft 0x{onum:04x} removed by the host, exit 0x{exitb:02x} (MEC {exitb >> 4}, score event {exitb & 0x0f})'
+                      + (f', hunter 0x{hunter:04x}' if hunter not in (None, 0xffff) and len(entry) >= 12 else '')
+                      + f' -> {n} holder(s) told' + (f'; booked for {_o3.get("scored")}: +{_pts}' if _pts is not None else ''), level='INFO')
+    return True
+
+def aihost_host_gone(s, why=''):
+    """The host left or dropped: its aircraft go from every client."""
+    if not getattr(s, 'is_ai_host', False):
+        return 0
+    if s.__dict__.get('_aih_names'):                       # v968f12n: aircraft, stations, list entries - in order
+        try:
+            return aipilots_gone(s, why)
+        except Exception:
+            logx('AIHOST', 'host-gone cleanup (pilots) failed')
+    try:
+        ids = [on for on, o in list(AIPL.items()) if o['host'] is s]
+        for on in ids:
+            aipl_remove(on, f'(the AI host is gone {why})')
+        if ids:
+            log('AIHOST', f'{s.current_pilot}: host gone {why} - {len(ids)} aircraft removed', level='INFO')
+        return len(ids)
+    except Exception:
+        logx('AIHOST', 'host-gone cleanup failed')
+        return 0
+
+def aipl_drop_far(s, x, y, why=''):
+    """A real pilot's position jumped (his spawn): his client has culled what is beyond its range. Take the far aircraft
+    off him with an explicit delete (safe whether his client still has them or not) so they are created again in range."""
+    addr = getattr(s, 'addr', None); n = 0
+    for onum, o in list(AIPL.items()):
+        if addr in o['peers'] and o.get('pos') is not None and math.hypot(o['pos'][0] - x, o['pos'][1] - y) > AIPL_DROP_M:
+            _aipl_delete_on(s, onum, why); _aipl_forget(o, addr); n += 1
+    return n
+
+def aipl_real_counts(room):
+    """Real pilots of a room by country 0..4 (the AI host is not one) - what the host's PlayerCount should read."""
+    c = [0, 0, 0, 0, 0]
+    try:
+        for p in get_sessions_in_room(room):
+            if getattr(p, 'is_ai_host', False):
+                continue
+            n = getattr(p, 'nation', None)
+            if isinstance(n, int) and 0 <= n < 5:
+                c[n] += 1
+    except Exception:
+        pass
+    return c
+
+def aipl_retire_pick(s, camp, now):
+    """(ONumber, aircraft, metres to the nearest flying pilot or None) of the AI aircraft of this country that leaves: not a
+    wreck; a fighter before the bomber; of those the one farthest from every flying pilot (nobody should see it go)."""
+    best = None
+    try:
+        pilots = [st[0] for st in (_aipl_pilot_state(p, now) for p in get_sessions_in_room(s.current_room)
+                                   if p is not s and not getattr(p, 'is_ai_host', False)) if st is not None]
+    except Exception:
+        pilots = []
+    for on, o in list(AIPL.items()):
+        if o.get('host') is not s or o.get('camp') != camp or o.get('wreck') is not None:
+            continue
+        pos = o.get('pos'); d = None
+        if pos and pilots:
+            d = min(math.sqrt((pos[0] - q[0]) ** 2 + (pos[1] - q[1]) ** 2 + (pos[2] - q[2]) ** 2) for q in pilots)
+        key = (1 if is_bomber_plane(o.get('plane')) else 0, -(d if d is not None else 1e12), on)
+        if best is None or key < best[0]:
+            best = (key, on, o, d)
+    return None if best is None else (best[1], best[2], best[3])
+
+def aipl_retire(s, camp, excess=1):
+    """v968f12w (Alon 12-12: 'once we have a good number real pilots in then we need to drain some of the AI pilots, but
+    keep the teams balanced'). The host script counts the real pilots of every country itself and asks (script line
+    50000 + country * 10 + how many too many) for ONE aircraft of a country to go. Here:
+      the pilots' clients: the aircraft is deleted (the silent form - no kill line, no wreck), its station, then its pilot
+        leaves the player list (msg 63 - 'leaving game'), in that order in one ordered send per client; the lobby counts
+        and the website follow (they read AIPILOTS);
+      the host: msg 3 for the aircraft's number - its client deletes the object ('Server require delete object', the same
+        path that removes a pilot's aircraft there) and the script sees one aircraft fewer;
+      the pilot's name goes back to the far end of the name list.
+    One aircraft per AIPL_DRAIN_GAP_S. A host that goes on flying an aircraft AIPL_DRAIN_DEAF_S after it was asked to delete it
+    does not obey: no further aircraft is taken out for that host (the script would ask for ever)."""
+    now = time.time()
+    if not AIPL_DRAIN:
+        if now - s.__dict__.get('_aih_drain_note', 0.0) > 60.0:
+            s.__dict__['_aih_drain_note'] = now
+            log('AIHOST', f'{s.current_pilot}: the script asks for an aircraft of country {camp} to leave ({excess} too many) - `aihost drain` is off, nothing done', level='INFO')
+        return 0
+    if s.__dict__.get('_aih_drain_deaf') or now - s.__dict__.get('_aih_retire_at', 0.0) < AIPL_DRAIN_GAP_S:
+        return 0
+    pick = aipl_retire_pick(s, camp, now)
+    if pick is None:
+        log('AIHOST', f'{s.current_pilot}: the script asks for an aircraft of country {camp} to leave ({excess} too many), but none of that country is flying here', level='INFO')
+        return 0
+    onum, o, dist = pick
+    room = o.get('room'); pl = o.get('pilot'); told = 0
+    for p in _aipl_peers_of(o):
+        if getattr(p, 'addr', None) is None:
+            continue
+        held = p.addr in o['peers']; have = _aipl_have(p)
+        listed = pl is not None and pl['pi'] in have
+        if not held and not listed:
+            continue
+        subs = []
+        if held:
+            subs.append(bytes([0x03]) + struct.pack('<ff', 0.0, 0.0) + struct.pack('<H', onum & 0x7fff))
+        if pl is not None:
+            subs.append(bytes([0x03]) + struct.pack('<ff', 0.0, 0.0) + struct.pack('<H', (pl['st'] & 0x7fff) | 0x8000))
+        pk = build_msg13(*subs) if subs else None
+        rem = build_change_player_63([(pl['pi'], pl['camp'], CP_OP_REMOVE)]) if listed else None
+        if listed:
+            have.discard(pl['pi'])
+        def _go(_p=p, _pk=pk, _rem=rem, _on=onum, _nm=(pl or {}).get('name')):
+            if _pk is not None:
+                send_rel(_p, _pk, f'<- delete AI aircraft 0x{_on:04x} + its station (it leaves: the country has real pilots enough)', to=3.0)
+            if _rem is not None:
+                send_rel(_p, _rem, f'<- ChangePlayer 63 REMOVE (AI pilot {_nm} leaves)', to=3.0)
+        _submit_send(_go); told += 1
+    aipl_remove(onum, '(retired)', tell=False)
+    if pl is not None:
+        pool = AIPILOTS.get(room)
+        if pool is not None:
+            pool.pop(pl['k'], None)
+            if not pool:
+                AIPILOTS.pop(room, None)
+        _np = s.__dict__.get('_aih_name_pool')
+        if pl.get('listed') and isinstance(_np, list):
+            _np.insert(0, pl['name'])
+    s.__dict__.setdefault('_aih_retired', {})[onum] = now
+    s.__dict__['_aih_retire_at'] = now
+    s.__dict__['_aih_retired_n'] = s.__dict__.get('_aih_retired_n', 0) + 1
+    _submit_send(send_rel, s, build_msg13(bytes([0x03]) + struct.pack('<ff', 0.0, 0.0) + struct.pack('<H', onum & 0x7fff)),
+                 f'<- delete AI aircraft 0x{onum:04x} (retired: the host is asked to take it out of its world)', to=3.0)
+    _left = sum(1 for _o in AIPL.values() if _o.get('host') is s and _o.get('camp') == camp)
+    log('AIHOST', f'{s.current_pilot}: aircraft 0x{onum:04x}' + (f' of {pl["name"]}' if pl else '') + f' (plane id {o.get("plane")}, country {camp}) LEAVES - the script has '
+                  f'{excess} too many there; real pilots by country {aipl_real_counts(room)}; '
+                  + (f'{dist:.0f} m from the nearest flying pilot' if dist is not None else 'no pilot flying') + f'; {told} pilot(s) told, the host asked to delete it; '
+                  f'{_left} AI aircraft of that country left', level='INFO')
+    return 1
+
+def aihost_script_number(s, v):
+    """A script line that is a number with a meaning for the server. True = taken."""
+    if 50000 <= v < 50050:                                  # too many aircraft in a country
+        aipl_retire(s, (v - 50000) // 10, (v - 50000) % 10)
+        return True
+    if 600000 <= v <= 699999:                               # the real pilots the script counts, a digit a country
+        hc = [int(ch) for ch in ('%05d' % (v - 600000))]
+        sc = [min(9, x) for x in aipl_real_counts(s.current_room)]
+        prev = s.__dict__.get('_aih_pc')
+        s.__dict__['_aih_pc'] = (hc, sc, time.time())
+        if prev is None or prev[0] != hc or prev[1] != sc:
+            log('AIHOST', f'{s.current_pilot}: the script counts real pilots by country (US GB SU GE JP) {hc}; the server has {sc}'
+                          + ('' if hc == sc else ' - NOT THE SAME: the script fills the countries by its own count'), level='INFO')
+        return True
+    return False
+
+def aihost_text_66(s, pl):
+    """msg 66 of an AI host = an AI text line of its script: to the real pilots of the room (one camp, or all), not back."""
+    L = pl[0] * 16 + (pl[1] >> 4)
+    d = bytes(pl[4:4 + L]) if 0 < L <= len(pl) - 4 else bytes(pl[4:])
+    if len(d) < 5:
+        return True
+    camp = d[1]; text = d[4:].split(b'\x00')[0].decode('latin1', 'replace')
+    if text.isdigit() and len(text) <= 9:                   # v968f12w: a number can be a request of the script
+        try:
+            if aihost_script_number(s, int(text)):
+                return True
+        except Exception:
+            logx('AIHOST', f'script number {text} failed')
+    if not AIPL_TEXT:                                       # v968f12r: in a real arena these lines are noise on the pilots' screens
+        log('AIHOST', f'{s.current_pilot}: script text "{text}" (camp {"all" if camp == 0xff else camp}) - logged only (`aihost text on` shows them to the pilots)', level='INFO')
+        return True
+    n = 0
+    for p in get_sessions_in_room(s.current_room):
+        if p is s or getattr(p, 'is_ai_host', False):
+            continue
+        if camp != 0xff and getattr(p, 'nation', None) != camp:
+            continue
+        _submit_send(send_rel, p, build_ingame_pkt(d), '<- AI text 66 (from the AI host)', to=3.0); n += 1
+    log('AIHOST', f'{s.current_pilot}: script text "{text}" (camp {"all" if camp == 0xff else camp}) -> {n} pilot(s)', level='INFO')
+    return True
+
+AIPL_GONE_S = 300.0             # how long a removed aircraft's number is remembered for the host's late messages about it
+
+def aihost_score_event_33(s, pl):
+    """msg 33 of an AI host: [21][00][victim ONumber u16][type][hunter object u16][hunter client u16][hunter PlayerIndex u32]
+    [class | nation << 5]. The host sends it the moment one of its aircraft is lost to a pilot (type 0x13: its AI pilot
+    bails out), then a msg 76, and from then on it sends NO coordinates for that aircraft; the wreck falls inside the
+    host and a msg 3 follows half a minute later. Alon 12-10 22:18: 'first aircraft kill didn't animate the kill just
+    kept on going straight and level and despawned after a few seconds' - his client was flying the last state on.
+    So this message IS the kill for the real pilots: the aircraft is removed on every holder with a shot-down exit entry
+    ([ONumber][0x53][the host's own hunter tail]) - the wreck effect and the 'X has destroyed Y' line come from his own
+    client, the same way a real pilot's death is passed on. The host's msg 76 is then not relayed (it would be a second
+    line), its later msg 3 for the wreck is taken as already known."""
+    L = pl[0] * 16 + (pl[1] >> 4)
+    d = bytes(pl[4:4 + L]) if 0 < L <= len(pl) - 4 else bytes(pl[4:])
+    if len(d) < 14:
+        return True
+    victim = struct.unpack_from('<H', d, 2)[0]; typ = d[4]; tail = d[5:14]
+    hunter = struct.unpack_from('<H', tail, 0)[0]
+    o = AIPL.get(victim)
+    if o is None or o['host'] is not s:
+        log('AIHOST', f'{s.current_pilot}: score event 33 type 0x{typ:02x} for 0x{victim:04x}, which is not one of its aircraft now - ignored. hex={hx(d)}', level='INFO')
+        return True
+    killer = None
+    try:
+        killer = next((q for q in get_sessions_in_room(s.current_room) if q is not s and getattr(q, 'my_obj_number', None) == hunter), None)
+    except Exception:
+        killer = None
+    if (typ & 0x0f) != 3:
+        log('AIHOST', f'{s.current_pilot}: score event 33 type 0x{typ:02x} for aircraft 0x{victim:04x} (hunter 0x{hunter:04x}) - not a loss to a hunter, '
+                      f'left alone. hex={hx(d)}', level='INFO')
+        return True
+    _pts = None                                            # v968f12v: the pilot's kill is booked here, once, whatever follows
+    if AIPL_SCORE:
+        try:
+            _pts = aipl_book_kill(s, victim, o, killer, hunter=hunter, pilot_lost=((typ >> 4) != 1), how=f'event type 0x{typ:02x}')
+        except Exception:
+            logx('AIHOST', 'booking the kill of an AI aircraft failed')
+    _booked = (f'; booked for {o.get("scored")}: +{_pts}' if _pts is not None else
+               (f'; not booked ({o.get("scored")})' if o.get('scored') else ('; no pilot to book it for' if AIPL_SCORE else '; `aihost score` is off')))
+    if s.__dict__.get('_aih_names'):                       # v968f12n: an AI hunter under its pilot's numbers
+        tail = aipl_hunter_tail(tail)
+    entry = struct.pack('<H', victim & 0xffff) + bytes([0x53]) + bytes(tail)
+    if s.__dict__.get('_aih_wrecks') and o.get('wreck') is None:            # v968f12o: it falls first
+        _wk = False
+        try:
+            _wk = aipl_wreck_start(s, victim, o, typ, entry, hunter, killer, d, time.time())
+        except Exception:
+            logx('AIHOST', 'wreck start failed - removed at once')
+            o.pop('wreck', None)
+        if _wk:
+            _hp = (AIPL.get(hunter) or {}).get('pilot'); _vp = o.get('pilot')
+            log('AIHOST', f'{s.current_pilot}: aircraft 0x{victim:04x}' + (f' of {_vp["name"]}' if _vp else '') + f' (plane id {o["plane"]}, camp {o["camp"]}) LOST to object 0x{hunter:04x}'
+                          + (f' = {killer.current_pilot}' if killer is not None else (f' = {_hp["name"]}' if _hp else '')) + f' (event type 0x{typ:02x}) at {o["pos"][2]:.0f} m -> '
+                          f'it falls as a wreck flown by the server; the kill entry goes out when it is down' + _booked
+                          + ('; the pilot who shot it was sent msg ' + ('33 + ' if (typ >> 4) == 1 else '') + '76 now' if o['wreck'].get('killer_told') else ''), level='INFO')
+            return True
+    pkt = None
+    try:
+        pkt = build_exit_delete_object_3(victim, 0x53, entry=entry)
+    except Exception:
+        pkt = None
+    n = aipl_remove(victim, f'(shot down by 0x{hunter:04x})', entry_pkt=pkt)
+    _hp = (AIPL.get(hunter) or {}).get('pilot'); _vp = o.get('pilot')
+    log('AIHOST', f'{s.current_pilot}: aircraft 0x{victim:04x}' + (f' of {_vp["name"]}' if _vp else '') + f' (plane id {o["plane"]}, camp {o["camp"]}) LOST to object 0x{hunter:04x}'
+                  + (f' = {killer.current_pilot}' if killer is not None else (f' = {_hp["name"]}' if _hp else '')) + f' (event type 0x{typ:02x}) -> shot-down exit entry to {n} holder(s)'
+                  + _booked, level='INFO')
+    return True
+
+def aihost_ingame_msg(s, sub, pl):
+    if sub == 0x04:
+        return aihost_objects_announce(s, pl)
+    if sub == 0x42:
+        return aihost_text_66(s, pl)
+    if sub == 0x21:
+        return aihost_score_event_33(s, pl)
+    return False
+
+def ai_host_console(args, src='console'):
+    """`aihost` | `aihost on|off` | `aihost account <name>|none` | `aihost room <id>|own`"""
+    global AI_HOST_ENABLED, AI_HOST_ROOM, AIPL_WATCH, AIPL_GUNS, AIPL_NAMES, AIPL_WRECKS, AIPL_WEB, AIPL_WRECK_RATES, AIPL_WRECK_HZ, AIPL_TEXT, AI_HOST_BYNAME, AIPL_SCORE, AIPL_DRAIN
+    a = [x for x in (args or '').split() if x]
+    if len(a) >= 2 and a[0].lower() == 'watch' and a[1].lower() in ('on', 'off'):       # v968f12l
+        AIPL_WATCH = (a[1].lower() == 'on')
+        for _o in AIPL.values():
+            _o.pop('watch', None)
+        a = []
+    if len(a) >= 2 and a[0].lower() == 'guns' and a[1].lower() in ('on', 'off'):        # v968f12m
+        AIPL_GUNS = (a[1].lower() == 'on')
+        for _o in AIPL.values():
+            _o.pop('fire_until', None)
+        a = []
+    if len(a) >= 2 and a[0].lower() == 'wreckhz':                                       # v968f12r
+        try:
+            AIPL_WRECK_HZ = max(0.0, min(20.0, float(a[1])))
+        except Exception:
+            pass
+        a = []
+    if len(a) >= 2 and a[0].lower() == 'text' and a[1].lower() in ('on', 'off'):        # v968f12r
+        AIPL_TEXT = (a[1].lower() == 'on')
+        a = []
+    if len(a) >= 2 and a[0].lower() == 'byname' and a[1].lower() in ('on', 'off'):      # v968f12r
+        AI_HOST_BYNAME = (a[1].lower() == 'on')
+        a = []
+    if len(a) >= 2 and a[0].lower() == 'wreckrates':                                    # v968f12q
+        try:
+            AIPL_WRECK_RATES = max(-2.0, min(2.0, float(a[1])))
+        except Exception:
+            pass
+        a = []
+    if len(a) >= 2 and a[0].lower() == 'drain' and a[1].lower() in ('on', 'off'):       # v968f12w
+        AIPL_DRAIN = (a[1].lower() == 'on')
+        for _h in list(sids.values()):
+            if getattr(_h, 'is_ai_host', False):
+                _h.__dict__.pop('_aih_drain_deaf', None)
+        a = []
+    if len(a) >= 2 and a[0].lower() == 'score' and a[1].lower() in ('on', 'off'):       # v968f12v
+        AIPL_SCORE = (a[1].lower() == 'on')
+        a = []
+    if len(a) >= 2 and a[0].lower() == 'wrecks' and a[1].lower() in ('on', 'off'):      # v968f12o
+        AIPL_WRECKS = (a[1].lower() == 'on')
+        a = []
+    if len(a) >= 2 and a[0].lower() == 'web' and a[1].lower() in ('on', 'off'):         # v968f12o
+        AIPL_WEB = (a[1].lower() == 'on')
+        a = []
+    if len(a) >= 2 and a[0].lower() == 'names' and a[1].lower() in ('on', 'off'):       # v968f12n
+        AIPL_NAMES = (a[1].lower() == 'on')
+        a = []
+    if a and a[0].lower() == 'pilots':
+        for _rid, _pool in sorted(AIPILOTS.items()):
+            for _k, _pl in sorted(_pool.items()):
+                log('CONSOLE', f'  AI pilot {_pl["name"]}: room {_rid}, station / PlayerIndex 0x{_pl["st"]:03x}, camp {_pl["camp"]}, '
+                               + (f'flying 0x{_pl["onum"]:04x}' if _pl['onum'] is not None else 'in the hangar') + f', {_pl["flights"]} flight(s)')
+    if a and a[0].lower() in ('on', 'off'):
+        AI_HOST_ENABLED = (a[0].lower() == 'on')
+    elif len(a) >= 2 and a[0].lower() == 'account':
+        if a[1].lower() == 'none':
+            AI_HOST_ACCOUNTS.clear()
+        else:
+            AI_HOST_ACCOUNTS.add(a[1].lower())
+    elif len(a) >= 2 and a[0].lower() == 'room':
+        if a[1].lower() == 'own':
+            AI_HOST_ROOM = None
+        elif a[1].isdigit():
+            AI_HOST_ROOM = int(a[1])
+    hosts = [p for p in list(sids.values()) if getattr(p, 'is_ai_host', False)]
+    if a and a[0].lower() == 'planes':
+        for _on, _o in sorted(AIPL.items()):
+            log('CONSOLE', f'  AI plane 0x{_on:04x}: room {_o["room"]}, plane id {_o["plane"]}, camp {_o["camp"]}, ident {_o["ident"]}, '
+                           f'{_o["frames"]} frame(s), pos {("(%.0f, %.0f, %.0f)" % _o["pos"]) if _o.get("pos") else "?"}, held by {len(_o["peers"])} pilot(s)')
+    log('CONSOLE', f'aihost = {"on" if AI_HOST_ENABLED else "off"} (by {src}); accounts: {sorted(AI_HOST_ACCOUNTS) or "none"}; '
+                   f'room: {AI_HOST_ROOM if AI_HOST_ROOM is not None else "its own (made from the host definition)"}; '
+                   f'connected hosts: {[(getattr(p, "account", None), p.current_room) for p in hosts] or "none"}; AI aircraft: {len(AIPL)} (`aihost planes`). '
+                   f'An AI host is the stock client started with /AI:<name of a GameDefsAI definition>; it asks for its arena '
+                   f'with msg 214. EXPERIMENTAL. `aihost on|off`, `aihost account <name>|none`, `aihost room <id>|own`; '
+                   f'watch = {"on" if AIPL_WATCH else "off"} (`aihost watch on|off`: a log line per AI aircraft every {AIPL_WATCH_S:.0f} s - '
+                   f'nearest enemy, how far off its nose, firing positions, flag changes of its frames); '
+                   f'guns = {"on" if AIPL_GUNS else "off"} (`aihost guns on|off`: the pilots are shown an AI aircraft firing while it has a '
+                   f'firing position - the game itself never sends that; an estimate, cosmetic); '
+                   f'names = {"on" if AIPL_NAMES else "off"} (`aihost names on|off`, taken when a host is accepted: its aircraft are flown by '
+                   f'{AIPL_NAME_FMT % 1}.. - name tags, the player list, the lobby counts; the host itself is hidden from all three); '
+                   f'AI pilots: {sum(len(v) for v in AIPILOTS.values())} (`aihost pilots`); '
+                   f'wrecks = {"on" if AIPL_WRECKS else "off"} (`aihost wrecks on|off`, taken when a host is accepted: an aircraft whose pilot is out '
+                   f'or dead falls to the ground, flown by the server, before it is removed; now falling: '
+                   f'{sum(1 for _o in AIPL.values() if _o.get("wreck") is not None)}; turning rates in its frames x {AIPL_WRECK_RATES:g} - '
+                   f'`aihost wreckrates 1|-1|0`, at once; moved {AIPL_WRECK_HZ:g} times a second by a thread of their own - `aihost wreckhz <n>`, 0 = with '
+                   f'the host\'s datagrams); '
+                   f'byname = {"on" if AI_HOST_BYNAME else "off"} (`aihost byname on|off`: a host definition that has the name of an open arena joins '
+                   f'that arena - same terrain needed; `aihost room <id>` comes first); '
+                   f'text = {"on" if AIPL_TEXT else "off"} (`aihost text on|off`: the host script\'s Message() lines are shown to the pilots; off = logged only); '
+                   f'web = {"on" if AIPL_WEB else "off"} (`aihost web on|off`: the AI pilots are in the website\'s who\'s-online feed); '
+                   f'score = {"on" if AIPL_SCORE else "off"} (`aihost score on|off`, at once: a pilot who shoots an AI aircraft down gets the kill, the points, '
+                   f'the streak and aces exactly as for a pilot\'s aircraft; off = nothing is booked); '
+                   f'drain = {"on" if AIPL_DRAIN else "off"} (`aihost drain on|off`, at once: when the host script reports more AI aircraft in a country than its real '
+                   f'pilots leave room for, one leaves - gone from the pilots\' clients, its pilot out of the player list, deleted on the host; the numbers '
+                   f'(fill up to / never below) are nfill / nkeep in the host script; taken out so far: '
+                   f'{[(p.current_room, p.__dict__.get("_aih_retired_n", 0), "DEAF" if p.__dict__.get("_aih_drain_deaf") else "ok", (p.__dict__.get("_aih_pc") or [None])[0]) for p in hosts] or "-"}'
+                   f' = (room, aircraft, host obeys, real pilots by country as the script counts them))')
+
 def build_appspace_pkt_exact(data_bytes):
     """Like build_appspace_pkt but the payload is the EXACT length of data_bytes -
     NO rounding up to bc*16+1, so NO trailing zero padding. Required for the 212
@@ -13365,6 +15080,12 @@ def handle_direct_chat_21(s, pl):
                 send_system_msg(s, 'The AI does not read private messages.')
                 log('CHAT21', f'{me} -> the AI station ({tgt_pi}): {text!r} (local 17:16 test target)')
                 return
+            _aip = next((_pl for _pl in aipilots_of(room) if _pl['pi'] == tgt_pi), None)     # v968f12n
+            if _aip is not None:
+                if not _aip.get('listed'):                                       # v968f12t: one with a name from the list just does not answer
+                    send_system_msg(s, 'That pilot does not read private messages.')
+                log('CHAT21', f'{me} -> AI pilot {_aip["name"]} ({tgt_pi}): {text!r}')
+                return
             send_system_msg(s, 'That pilot is no longer in the arena.')
             log('CHAT21', f'{me} -> PI {tgt_pi}: no such player in room {room} - {text!r}')
             return
@@ -14576,6 +16297,12 @@ def push_player_roster_62(s, reason=''):
     except Exception:
         logx('SCENE42', 'entry snapshot failed')
     peers = [x for x in get_sessions_in_room(room_id) if x is not s]
+    if not getattr(s, 'is_ai_host', False):       # v968f12n: an AI host with pilots is not a pilot; its pilots are
+        peers = [x for x in peers if not aih_hidden(x)]
+        try:
+            aipl_roster_entry(s, f'(on entry {reason})')
+        except Exception:
+            logx('AIHOST', 'AI pilots for the player list failed')
     s._rejoin_pending = False                     # v959f5d: see below - the entry IS the exchange
     s.__dict__['_roster_have'] = {}
     _hrec = host_roster_record(s)                 # v968f10p: the neutral 'HOST' roster player, at entry only
@@ -14605,6 +16332,8 @@ def broadcast_player_join_62(joiner, reason=''):
     if room_id is None:
         return
     peers = [x for x in get_sessions_in_room(room_id) if x is not joiner]
+    if aih_hidden(joiner):                            # v968f12n: the host is told about the pilots, never the pilots about the host
+        peers = [x for x in peers if getattr(x, 'is_ai_host', False)]
     if not peers:
         joiner.__dict__.pop('_slot_scrub', None)      # v926f5: nobody to scrub; never carry it over
         log('PLAYER62', f'no peers in room {room_id} to announce {joiner.current_pilot} to '
@@ -14730,7 +16459,12 @@ def _room_nation_counts(room_id):
     total = 0
     unassigned = 0
     try:
+        for _nm, _c in aipl_lobby_rows(room_id):          # v968f12n: the AI pilots count, their host does not
+            total += 1
+            counts[_c if 0 <= _c < 8 else ARENA_UNASSIGNED_CAMP] += 1
         for sess in get_sessions_in_room(room_id):
+            if aih_hidden(sess):
+                continue
             total += 1
             n = sess.nation
             if n is not None and 0 <= n < 8:
@@ -14855,7 +16589,8 @@ def _arena_count_poll_loop():
 def _room_roster_names(room_id):
     """Pilot names currently inside a room (for the Display Pilots list)."""
     try:
-        return [(sess.current_pilot or 'Player') for sess in get_sessions_in_room(room_id)]
+        return ([(sess.current_pilot or 'Player') for sess in get_sessions_in_room(room_id) if not aih_hidden(sess)]
+                + [_nm for _nm, _c in aipl_lobby_rows(room_id)])                                # v968f12n
     except Exception:
         return []
 
@@ -15707,6 +17442,7 @@ def _obj_numbers_in_use():
     try:
         used.update(TANKS.keys()); used.update(SOLDIERS.keys()); used.update(TRAINS.keys())
         used.update(CAR_ALIAS.keys())                                          # v968f6r: numbers clients hold for rotated cars
+        used.update(AIPL.keys())                                   # v968f12i: the aircraft of an AI host
         used.update(CARS.keys()); used.update(SHIPS.keys())        # v968f6h: cars and ships were missing (a plane could be issued a live lorry's number)
         for _c10e in list(CARS.values()):                          # v968f10e: what clients HOLD for a lorry, alias table or not
             _cn10e = _c10e.get('cur_num')
@@ -27137,6 +28873,10 @@ def _mirror_insert_cull(s, x, y):
     """Re-arm the relay create of every peer plane the client of `s` has just distance-culled at
     its InsertPlayer. Called once per life from relay_telemetry at the first own frame."""
     try:
+        aipl_drop_far(s, x, y, '(his spawn: beyond his range)')     # v968f12i
+    except Exception:
+        logx('AIHOST', 'range drop at a spawn failed')
+    try:
         born = s.__dict__.get('_obj_confirmed_at', 0.0)
         culled = []
         for p in get_sessions_in_room(s.current_room):
@@ -27255,6 +28995,10 @@ def _ai_cull_list(s, ids):
     n = 0
     for onum in ids:
         onum = car_resolve(onum)                                                # v968f6r
+        if onum in AIPL:                                                        # v968f12i: an AI host's aircraft he culled
+            if addr in AIPL[onum]['peers']:
+                _aipl_forget(AIPL[onum], addr); n += 1
+            continue
         coll = TANKS if onum in TANKS else (SOLDIERS if onum in SOLDIERS else (TRAINS if onum in TRAINS else (CARS if onum in CARS else (SHIPS if onum in SHIPS else None))))   # v965f5g cars, v967f5 ships
         if coll is None:
             # a PEER plane in the same list (mixed cull) -> re-arm the relay create, like PEERDEL
@@ -33404,7 +35148,7 @@ def ai_peers_forget(s, reason=''):
     if addr is None:
         return 0
     n = 0
-    for coll in (TANKS, SOLDIERS, TRAINS):
+    for coll in (TANKS, SOLDIERS, TRAINS, AIPL):
         for on, o in coll.items():
             if addr in o['peers']:
                 o['peers'].discard(addr); n += 1
@@ -33427,7 +35171,7 @@ def ai_peers_forget_addr(addr, reason=''):
     if addr is None:
         return 0
     n = 0
-    for coll in (TANKS, SOLDIERS, TRAINS):
+    for coll in (TANKS, SOLDIERS, TRAINS, AIPL):
         for on, o in coll.items():
             if addr in o['peers']:
                 o['peers'].discard(addr); n += 1
@@ -33471,7 +35215,7 @@ def ai_peers_rekey_addr(old, new):
     if old is None or new is None or old == new:
         return 0
     n = 0
-    for coll in (TANKS, SOLDIERS, TRAINS):
+    for coll in (TANKS, SOLDIERS, TRAINS, AIPL):
         for on, o in coll.items():
             if old in o['peers']:
                 o['peers'].discard(old); o['peers'].add(new); n += 1
@@ -36450,9 +38194,20 @@ def web_player_counts():
     try:
         with sl:
             ss = [s for s in sids.values() if s.auth_done and not s.closing]
-            return {'connected': len(ss),
-                    'in_arena': sum(1 for s in ss if getattr(s, 'entered_game', False)),
-                    'flying': sum(1 for s in ss if getattr(s, 'flying', False))}
+        # v968f12p (Alon 12-11 08:41: 'webserver still shows only the ai host and me not the fake ai pilots'): these three
+        # numbers are the public /ticker badge as well as the admin console's header. An AI host with pilots is machinery and
+        # is not counted; its AI pilots are (`aihost web on|off`) - the same people as the who's-online list.
+        ss = [s for s in ss if not aih_hidden(s)]
+        c = {'connected': len(ss),
+             'in_arena': sum(1 for s in ss if getattr(s, 'entered_game', False)),
+             'flying': sum(1 for s in ss if getattr(s, 'flying', False))}
+        if AIPL_WEB:
+            for _rid in list(AIPILOTS.keys()):
+                for _pl in aipilots_of(_rid):
+                    c['connected'] += 1; c['in_arena'] += 1
+                    if _pl.get('onum') is not None:
+                        c['flying'] += 1
+        return c
     except Exception:
         return {'connected': 0, 'in_arena': 0, 'flying': 0}
 
@@ -36489,6 +38244,8 @@ def web_online_players():
             pilot = getattr(s, 'current_pilot', None)
             if not pilot:
                 continue                                    # logged in, no pilot picked yet
+            if aih_hidden(s):
+                continue                                    # v968f12n: an AI host is machinery
             rid = getattr(s, 'current_room', None) if getattr(s, 'entered_game', False) else None
             state = 'flying' if getattr(s, 'flying', False) else ('arena' if rid is not None else 'lobby')
             camp = getattr(s, 'nation', None) if rid is not None else None
@@ -36509,6 +38266,23 @@ def web_online_players():
                     per_arena[rid]['flying'] += 1
             if state == 'flying':
                 out['flying'] += 1
+        if AIPL_WEB:                                        # v968f12o (Alon 12-11 08:07): the AI pilots are listed as pilots
+            for rid in list(AIPILOTS.keys()):
+                for _pl in aipilots_of(rid):
+                    _fly = _pl.get('onum') is not None
+                    try:
+                        side = tc_camp_tag(_pl['camp']) if _pl['camp'] <= 6 else None
+                    except Exception:
+                        side = None
+                    _sn = _pl.get('since')
+                    rows.append({'pilot': _pl['name'], 'arena_id': rid, 'arena': names.get(rid), 'side': side,
+                                 'state': 'flying' if _fly else 'arena',
+                                 'minutes': int((now - _sn) / 60) if isinstance(_sn, (int, float)) and _sn > 0 else None})
+                    out['connected'] += 1; out['in_arena'] += 1
+                    per_arena.setdefault(rid, {'arena_id': rid, 'arena': names.get(rid) or f'Arena {rid}', 'players': 0, 'flying': 0})
+                    per_arena[rid]['players'] += 1
+                    if _fly:
+                        per_arena[rid]['flying'] += 1; out['flying'] += 1
         rows.sort(key=lambda r: ((r['arena'] or '~').lower(), r['pilot'].lower()))
         out['players'] = rows
         out['arenas'] = sorted(per_arena.values(), key=lambda a: a['arena'].lower())
@@ -38680,7 +40454,8 @@ def handle_213_request(s, game_idx, via=''):
     if room is None:
         log('POST-AUTH', f'213 request{via} gidx=0x{game_idx:08x}: no matching room - silent')
         return
-    sessions = get_sessions_in_room(room[0])
+    sessions = [x for x in get_sessions_in_room(room[0]) if not aih_hidden(x)]     # v968f12n
+    _ai_rows = aipl_lobby_rows(room[0])
     # v316: use the SHARED counter. This used to run its own inline tally that ignored
     # ARENA_COUNT_INCLUDE_UNASSIGNED / ARENA_UNASSIGNED_CAMP, so a side-less pilot landed in
     # no camp at all and the on-demand reply reported ZERO while the poll loop (which does use
@@ -38690,8 +40465,8 @@ def handle_213_request(s, game_idx, via=''):
     #   09:46:29 ARENA213 counts=[0,0,0,0,0,0,0,0] ... "1 players"  <- this path, wrong
     # Two implementations of the same tally is the actual defect; there is now one.
     counts, _total, _unassigned = _room_nation_counts(room[0])
-    if sessions:
-        roster = [(sess.current_pilot or 'Player', sess.nation) for sess in sessions]
+    if sessions or _ai_rows:
+        roster = [(sess.current_pilot or 'Player', sess.nation) for sess in sessions] + _ai_rows
     else:
         try:
             roster = [(p, None) for p, _ in db_get_pilots_in_room(room[0])]
@@ -38710,7 +40485,7 @@ def handle_224_request(s, game_idx, via=''):
         log('POST-AUTH', f'224 request{via} gidx=0x{game_idx:08x}: no matching room - silent')
         return
     roster = [(sess.current_pilot or 'Player', sess.nation)
-              for sess in get_sessions_in_room(room[0])]
+              for sess in get_sessions_in_room(room[0]) if not aih_hidden(sess)] + aipl_lobby_rows(room[0])     # v968f12n
     pkt = build_arena_members_224(room, roster)
     if pkt is None:
         return
@@ -38967,7 +40742,8 @@ def handle_fly_start_place(s, af, mid, n, via='', reply_sub=0x17):
         # in _roster_have: peers who entered meanwhile are missing, peers who left are stale, a peer
         # who re-entered under a new index is both.
         _have = dict(s.__dict__.get('_roster_have') or {})
-        _peers = [p for p in get_sessions_in_room(s.current_room) if p is not s]
+        _peers = [p for p in get_sessions_in_room(s.current_room) if p is not s
+                  and not (aih_hidden(p) and not getattr(s, 'is_ai_host', False))]      # v968f12n
         _missing = [p for p in _peers if _have.get(p.current_pilot or 'Player') != int(p.player_index)]
         _stale = [(n, i) for n, i in _have.items()
                   if not any((p.current_pilot or 'Player') == n and int(p.player_index) == i for p in _peers)]
@@ -39087,6 +40863,7 @@ def handle_leave_arena(s):
     So leaving = re-entering the lobby state machine: clear the in-game state and
     RE-SEND the 0xDA lobby attach answer; the client stops polling and the lobby UI
     takes over (it will then re-request news/arena list itself)."""
+    aihost_host_gone(s, '(left the arena)')                     # v968f12i
     ghost_watch_end(s, '(he left the arena)')                   # v968f10h
     if s.__dict__.get('_load_hold_until') is not None:          # v968f7z: a 77 with no spawn
         _load_hold_release(s, 'left')
@@ -39096,6 +40873,7 @@ def handle_leave_arena(s):
     s.__dict__.pop('_ai_client_room', None)       # v563f5: the AI station must be re-registered too
     s.__dict__.pop('_ai_roster_room', None)       # v577f5: and the AI roster player
     s.__dict__.pop('_host_roster', None)          # v968f10p: and HOST (given again at the next entry)
+    s.__dict__.pop('_aipl_have', None)            # v968f12n: and the AI pilots
     for _t in TANKS.values():                      # v563f5: the world is gone with the leave
         _t['peers'].discard(getattr(s, 'addr', None))
     for _sd in SOLDIERS.values():                  # v598f5: soldiers too (rejoin re-creates them)
@@ -39442,6 +41220,7 @@ def teardown_ingame_presence(s, why='(disconnected)'):
     Same root cause explains the wider family: ghost planes that never disappear, hits that
     do not register (routed at a stale object), and the PlayerIndex-not-found floods.
     """
+    aihost_host_gone(s, why)                                           # v968f12i
     try:
         if not getattr(s, 'entered_game', False) or getattr(s, 'current_room', None) is None:
             return False
@@ -40147,12 +41926,20 @@ def handle_compound(s, outer_cmd, pl):
     # -- FLY / START PLACE, compound-wrapped (inner sub=0x17) -------------------
     # [0x17][AF][mid][N]; reply the grant, never echo (echo = deny).
     if inner_sub == 0x17 and len(inner) >= 8:
+        if getattr(s, 'is_ai_host', False):                     # v968f12l: one grant per record, see aihost_start_places
+            aihost_start_places(s, bytes(inner[5:]), via=' (compound)')
+            return
         handle_fly_start_place(s, inner[5], inner[6], inner[7], via=' (compound)')
         return
     # v454f5: Ctrl+Tab spawn-position cycle (msg 93 / 0x5d), compound-wrapped form.
     if inner_sub == 0x5d and len(inner) >= 8:
         handle_fly_start_place(s, inner[5], inner[6], inner[7], via=' (TAB compound)',
                                reply_sub=0x5d)
+        return
+
+    # v968f12h: msg 214 (0xd6) + GAME_DEF = an AI HOST client (FA.exe /AI:<name>) asking for its arena
+    if inner_sub == 0xd6 and len(inner) > 33 and not s.entered_game:
+        ai_host_create_214(s, bytes(inner[4:]), via=' (compound)')
         return
 
     # -- ROOM CREATION (inner type=0x92 sub=0xdc) ------------------------------
@@ -42399,6 +44186,21 @@ def _handle_ground_damage_31(s, body, via=''):
     remain valid; weapon_map.json's eye anchor was gated ev==5 -> migrated 59 -> 1339.
     There is no event/type field; reconciliation-vs-weapon is CONTEXT (a probe window
     following our own msg-36 destroy)."""
+    if getattr(s, 'is_ai_host', False):
+        # v968f12u: what the host's AI aircraft do to ground objects is NOT applied yet. This path books building life,
+        # sends msg 36, scores the pilot and fires the capture triggers for the SENDING session - and a host has no side and
+        # is no pilot. Counted and logged (the attacker numbers are its aircraft), so it can be seen what would come.
+        try:
+            _n31 = len(body) // 6
+            _c = s.__dict__.get('_aih_g31', 0); s.__dict__['_aih_g31'] = _c + _n31
+            if _c == 0 or (_c // 50) != ((_c + _n31) // 50):
+                _r = [(int.from_bytes(body[i * 6:i * 6 + 2], 'little', signed=True), int.from_bytes(body[i * 6 + 2:i * 6 + 4], 'little'),
+                       int.from_bytes(body[i * 6 + 4:i * 6 + 6], 'little')) for i in range(min(_n31, 4))]
+                log('AIHOST', f'{s.current_pilot}: ground-damage report (msg 31){via}, {_n31} record(s), {_c + _n31} so far - NOT applied (AI attacks on '
+                              f'ground objects do no damage yet). First: ' + '; '.join(f'aircraft 0x{a & 0xffff:04x} object {o} damage {d}' for a, o, d in _r), level='INFO')
+        except Exception:
+            pass
+        return
     if guns_drop(s, 'ground damage (31)'):                        # v960f5 guns cold
         return
     n = len(body) // 6
@@ -43083,7 +44885,7 @@ def _fire_server_confirm(s, via='', ident=None):
             # WHOLE room here was O(N^2) per spawn - the GCP ACE88 flood (5,357 pushes in
             # one evening, run_20260814_214810).
             for _p in get_sessions_in_room(_s.current_room):
-                if _p is not _s:
+                if _p is not _s and not getattr(_p, 'is_ai_host', False):          # v968f12j
                     send_ace_rank_88(_p, reason='(peer refresh for new spawn)', only_to=_s)
         threading.Thread(target=_send88, daemon=True).start()
     if ADD_TEST_PLAYER:
@@ -43240,6 +45042,12 @@ def _ingame_own_object_removed(s, tb, stored):
     ~2s later, so cancelling on respawn would erase every genuine death).
     A SHOT-DOWN (the long >=14B scored form) is never ambiguous and is credited immediately.
     """
+    if getattr(s, 'is_ai_host', False):                               # v968f12i: an AI host removing its aircraft
+        try:
+            if aihost_objects_removed(s, bytes(stored)):
+                return
+        except Exception:
+            logx('AIHOST', 'aircraft removal failed')
     # v498f5: the PARACHUTER must be resolved BEFORE the _left_world guard below. A bail sets
     # _left_world=True when the empty plane comes down (v498f5), so the pilot's LATER canopy landing
     # would otherwise be swallowed by that guard and the CAPTURE (SE=12) never scored
@@ -43441,7 +45249,7 @@ def _ingame_own_object_removed(s, tb, stored):
         # never a cull list (the TAB cull list of v692f5 comes as its own message after it).
         if _ids_pre and _ids_pre[0] == getattr(s, 'my_obj_number', None):
             _ids_pre = []
-        if _ids_pre and any(i in TANKS or i in SOLDIERS or i in TRAINS or i in CARS or i in SHIPS for i in _ids_pre):
+        if _ids_pre and any(i in TANKS or i in SOLDIERS or i in TRAINS or i in CARS or i in SHIPS or i in AIPL for i in _ids_pre):
             _ai_cull_list(s, _ids_pre)
             return
     except Exception:
@@ -43645,7 +45453,7 @@ def _ingame_own_object_removed(s, tb, stored):
             for _off in _offs:
                 if len(stored) >= _off + 2 and (len(stored) - _off) % 2 == 0:
                     _cand = [struct.unpack_from('<H', stored, i)[0] for i in range(_off, len(stored) - 1, 2)]
-                    _known = sum(1 for i in _cand if i in TANKS or i in SOLDIERS or i in TRAINS or i in CARS or i in SHIPS
+                    _known = sum(1 for i in _cand if i in TANKS or i in SOLDIERS or i in TRAINS or i in CARS or i in SHIPS or i in AIPL
                                  or (i not in (0, 0xffff) and _peer_owning_object(s, i)[0] is not None))
                     if _known and (_best is None or _known > _best[2]):
                         _best = (_off, _cand, _known)
@@ -43655,10 +45463,10 @@ def _ingame_own_object_removed(s, tb, stored):
                               f'({_best[2]} known of {len(_best[1])}): {["0x%04x" % i for i in _best[1]]} [v968f8j]')
             if len(stored) >= _tail0 + 2:
                 _tail_ids = [struct.unpack_from('<H', stored, i)[0] for i in range(_tail0, len(stored) - 1, 2)]
-                if any(i in TANKS or i in SOLDIERS or i in TRAINS or i in CARS or i in SHIPS for i in _tail_ids):
+                if any(i in TANKS or i in SOLDIERS or i in TRAINS or i in CARS or i in SHIPS or i in AIPL for i in _tail_ids):
                     cull_tail_apply(s, _tail_ids)                                          # v968f11k
                 for _tid in _tail_ids:
-                    if _tid in TANKS or _tid in SOLDIERS or _tid in TRAINS or _tid in CARS or _tid in SHIPS or _tid in (0, 0xffff):
+                    if _tid in TANKS or _tid in SOLDIERS or _tid in TRAINS or _tid in CARS or _tid in SHIPS or _tid in AIPL or _tid in (0, 0xffff):
                         continue
                     _peer_t, _byc = _peer_owning_object(s, _tid)
                     if _peer_t is not None and _peer_t is not s:
@@ -45917,6 +47725,10 @@ def broadcast_production_info_71_all(room_id, reason='', to=None):
         return 0
     targets = [to] if to is not None else [s for s in get_all_sessions()
                                            if getattr(s, 'entered_game', False) and s.current_room == room_id]
+    # v968f12s: never to an AI host. The stock client in /AI mode takes an inbound msg 71 for the QUERY form ([47][u32][u16]
+    # + scene numbers; it answered such queries in 2009) and reads our INFO records as scene numbers: 'bounds error
+    # PARR<TRN_SCENE*>[6750] 0..59' behind 'in 71'671' - the host's CTD in Territorial Combat, 12-11 20:01 and 20:03.
+    targets = [s for s in targets if not getattr(s, 'is_ai_host', False)]
     if not targets:
         return 0
     n = 0
@@ -45941,7 +47753,8 @@ def broadcast_production_info_71(room_id, scene_ids=None, probe=False, reason=''
     if scene_ids is None:
         scene_ids = sorted(camps)[:PRODINFO_MAX_SCENES]
     sess = [s for s in get_all_sessions()
-            if getattr(s, 'entered_game', False) and s.current_room == room_id]
+            if getattr(s, 'entered_game', False) and s.current_room == room_id
+            and not getattr(s, 'is_ai_host', False)]                   # v968f12s: see broadcast_production_info_71_all
     if not sess or not scene_ids:
         return 0
     recs = [build_packed_info_71(sid, scene_prodinfo_arrays(room_id, trn, sid, probe))
@@ -46462,7 +48275,7 @@ def _supply_msg_instrument(s, sub, cmd, pl):
             _pl76 = bytes(pl[4:9])
         elif cmd and len(pl) >= 13 and pl[8] == MSG_KILL_BANNER_76:
             _pl76 = bytes(pl[8:13])
-        if _pl76 is not None and KILLER_BANNER_76 and getattr(s, 'current_room', None) is not None:
+        if _pl76 is not None and KILLER_BANNER_76 and getattr(s, 'current_room', None) is not None and not getattr(s, 'is_ai_host', False):   # v968f12k
             _vobj76 = int.from_bytes(_pl76[3:5], 'little')
             if _vobj76 == getattr(s, 'my_obj_number', None):
                 _lat76 = PENDING_KILL.get(_vobj76)
@@ -48084,8 +49897,12 @@ def handle_post_auth(s, cmd, pl):
     # [0x17][AF][mid][N]; N=0xff = request. Reply is the GRANT (see
     # handle_fly_start_place) - echoing the request back denies the spawn.
     if sub == 0x17 and len(pl) >= 8:                           # direct
+        if getattr(s, 'is_ai_host', False):                    # v968f12l: one grant per record, see aihost_start_places
+            aihost_start_places(s, bytes(pl[5:4 + (pl[0] * 16 + (pl[1] >> 4))]) if 5 < 4 + (pl[0] * 16 + (pl[1] >> 4)) <= len(pl) else bytes(pl[5:])); return
         handle_fly_start_place(s, pl[5], pl[6], pl[7]); return
     if sub == 0x00 and len(pl) >= 12 and pl[8] == 0x17:        # type-scan double-wrap
+        if getattr(s, 'is_ai_host', False):
+            aihost_start_places(s, bytes(pl[9:]), via=' (scan)'); return
         handle_fly_start_place(s, pl[9], pl[10], pl[11], via=' (scan)'); return
 
     # -- Ctrl+Tab SPAWN-POSITION CYCLE (msg 93 / 0x5d) - v454f5 ------------------
@@ -48229,6 +50046,12 @@ def handle_post_auth(s, cmd, pl):
             log('ROOM', f'{s.current_pilot}: create-arena request arrived unwrapped (type 0x{tb:02x}, {len(pl)} B) -> handled as a room creation')
             handle_compound(s, 0, b'\x00\x00\x00\x00' + bytes(pl))
             return
+        if s.entered_game and getattr(s, 'is_ai_host', False) and sub in (0x04, 0x42, 0x21): # v968f12i/k: an AI host's aircraft / script text / loss of an aircraft
+            try:
+                if aihost_ingame_msg(s, sub, bytes(pl)):
+                    return
+            except Exception:
+                logx('AIHOST', f'in-game message 0x{sub:02x} of the host failed')
         if tb == 0x12 and not _catalog_3a and not _dmg_1c and not _late_9x:
             if sub == 0xe1:
                 pilots=db_get_pilots(s.account) if s.account else []
@@ -49065,6 +50888,9 @@ def handle_post_auth(s, cmd, pl):
         # create fell through to the blind echo: no room was made, the client drew its own arena from the echo and
         # waited for an entry that never came (the 'timeout'); joining that arena was answered 'room None' - a place
         # no list knows. Now any unwrapped create goes to the SAME handler as the wrapped one.
+        if (tb & 0x0f) == 0x02 and sub == 0xd6 and len(pl) > 33 and not s.entered_game:      # v968f12h: AI host create, unwrapped
+            ai_host_create_214(s, bytes(pl[4:]), via=' (direct)')
+            return
         if CREATE_UNWRAPPED_FIX and (tb & 0x0f) == 0x02 and sub == 0xdc and len(pl) > 33 and not s.entered_game:
             log('ROOM', f'{s.current_pilot}: create-arena request arrived unwrapped (type 0x{tb:02x}, {len(pl)} B) -> handled as a room creation')
             handle_compound(s, 0, b'\x00\x00\x00\x00' + bytes(pl))
@@ -50494,6 +52320,13 @@ def on_pkt(data, addr):
         # moment the empty plane hit the ground -> tick froze (STALE-TICK ~3s later) -> peers
         # culled the canopy ~28s on (run_20260906_195355 19:57:57 husk 0x0100 down -> 19:58:00
         # FROZEN). para_obj_number is set for the whole descent and cleared at the landing.
+        if getattr(s, 'is_ai_host', False):                           # v968f12i: an AI host sends coordinate LISTS, never a msg-7 frame of its own
+            if getattr(s, 'entered_game', False):
+                try:
+                    aihost_coords(s, bytes(data[8:]))
+                except Exception:
+                    logx('AIHOST', 'coordinate list failed')
+            return
         if (RELAY_TELEMETRY and s.current_room is not None
                 and (getattr(s, 'flying', False)
                      or getattr(s, 'para_obj_number', None) is not None)):
