@@ -3,6 +3,19 @@
 # main server file). Login / launcher / ladder / admin panel / arena settings / live console.
 #
 # CHANGELOG
+# 2026-12-13: RELEASE SCORE RESET + DELETE PILOT (Alon: 'a database reset button that will reset the score across the
+#   entire database for the release of the game. it will reset all scores an ranks to 0 as if they just joined up' -
+#   'a delete button for pilots').
+#   * /admin > User Management > 'Score Reset': POST /admin/reset_scores. The admin types RESET; the database is first
+#     copied to db_backups/fa_server_before_score_reset_<stamp>.db (SQLite's own backup, checked) - no copy, no reset.
+#     Then, in one transaction: every score / rank / counter column of EVERY pilot to 0 (SCORE_RESET_PILOT_COLS - the
+#     HQ Scores screen and the three ladder boards), and when ticked the squadrons' totals and the rows of
+#     pilot_stats_daily (player / squadron of the week / month). Accounts, pilots, names, squadrons and their members,
+#     staff rights, arenas and their settings are not touched. Pilots who are connected see it at their next spawn or
+#     HQ screen (the server fills msg 25 / 88 from the database every time).
+#   * /admin > Pilot Stats: Delete per pilot, POST /admin/delete_pilot. Refused while that pilot is connected. Removes
+#     his row, his room memberships and his week / month rows; the row is written to the log first ([WEB] line, JSON)
+#     so it can be put back by hand. His account and its other pilots stay; arenas he created stay.
 # 2026-12-05: QUIET DROPPED CONNECTIONS on the port-80 redirector too.
 #   A client that resets its connection while a worker waits for its request line (the FA
 #   launcher's embedded browser closing after the game starts, a port scanner) raised
@@ -915,6 +928,107 @@ ACCOUNT_REFS = [('accounts', 'account_name'), ('pilots', 'account_name'),
 PILOT_REFS   = [('pilots', 'pilot_name'), ('room_players', 'pilot_name'),
                 ('rooms', 'creator_pilot')]
 
+# 2026-12-13 [RELEASE SCORE RESET]. What 'as if they just joined up' sets to 0 on a pilot: every column that feeds the HQ
+# Scores screen (msg 25), the rank / aces (msg 88) and the three ladder boards. NOT these: who he is and what he may do.
+SCORE_RESET_PILOT_COLS = (
+    'rank', 'score', 'bomber_score', 'kills', 'deaths', 'aces', 'kills_fighters', 'kills_bombers', 'kills_in_a_row',
+    'planes_lost', 'planes_lost_ai', 'assists', 'captures',
+    'ai_fighters', 'ai_bombers', 'ai_ships', 'ai_tanks', 'ai_ground', 'ai_buildings', 'ai_trains',
+    'score_ffa', 'bscore_ffa', 'kills_ffa', 'deaths_ffa',
+    'score_tc', 'bscore_tc', 'kills_tc', 'deaths_tc',
+    'score_events', 'bscore_events', 'kills_events', 'deaths_events')
+SCORE_KEEP_PILOT_COLS = ('pilot_name', 'account_name', 'squadron', 'rights', 'admin_rights', 'slot_index')
+SCORE_RESET_SQUADRON_COLS = ('score', 'kills', 'deaths', 'ai_buildings', 'ai_tanks', 'ai_ground', 'ai_trains', 'captures')
+
+def _table_cols(conn, table):
+    try:
+        return [r[1] for r in conn.execute(f"PRAGMA table_info({table})").fetchall()]
+    except Exception:
+        return []
+
+def db_backup_copy(tag):
+    """A consistent copy of the database beside it: db_backups/fa_server_<tag>_<stamp>.db, made with SQLite's backup (safe
+    while the game server writes). Checked: the copy opens and holds as many pilots as the original. Returns its path;
+    raises when anything about it is not right - the caller then changes nothing."""
+    db = SRV['db_path']
+    d = os.path.join(os.path.dirname(os.path.abspath(db)), 'db_backups')
+    os.makedirs(d, exist_ok=True)
+    path = os.path.join(d, 'fa_server_%s_%s.db' % (tag, time.strftime('%Y%m%d_%H%M%S')))
+    if os.path.exists(path):
+        raise RuntimeError('a backup of this second exists already - try again')
+    s = sqlite3.connect(db, timeout=10.0)
+    try:
+        b = sqlite3.connect(path)
+        try:
+            s.backup(b)
+            b.commit()
+        finally:
+            b.close()
+        n0 = s.execute("SELECT COUNT(*) FROM pilots").fetchone()[0]
+    finally:
+        s.close()
+    c = sqlite3.connect(path)
+    try:
+        n1 = c.execute("SELECT COUNT(*) FROM pilots").fetchone()[0]
+        ok = c.execute("PRAGMA integrity_check").fetchone()[0]
+    finally:
+        c.close()
+    if n1 != n0 or str(ok).lower() != 'ok':
+        raise RuntimeError(f'the backup does not check out ({n1} of {n0} pilots, integrity {ok})')
+    return path
+
+def scores_reset_all(conn, squadrons=True, daily=True):
+    """Every pilot's scores, ranks and counters to 0; optionally the squadron totals and the week / month rows. The caller
+    commits. Returns a report: {'pilots', 'pilot_cols', 'had_values', 'left_alone', 'squadrons', 'squadron_cols', 'daily_rows'}."""
+    rep = {'pilots': 0, 'pilot_cols': [], 'had_values': 0, 'left_alone': [], 'squadrons': None, 'squadron_cols': [], 'daily_rows': None}
+    pcols = _table_cols(conn, 'pilots')
+    cols = [c for c in SCORE_RESET_PILOT_COLS if c in pcols]
+    rep['pilot_cols'] = cols
+    rep['left_alone'] = [c for c in pcols if c not in cols and c not in SCORE_KEEP_PILOT_COLS]
+    rep['pilots'] = conn.execute("SELECT COUNT(*) FROM pilots").fetchone()[0]
+    if cols:
+        rep['had_values'] = conn.execute("SELECT COUNT(*) FROM pilots WHERE " + ' OR '.join(f'COALESCE({c},0)<>0' for c in cols)).fetchone()[0]
+        conn.execute("UPDATE pilots SET " + ', '.join(f'{c}=0' for c in cols))
+    if squadrons:
+        scols = _table_cols(conn, 'squadrons')
+        sc = [c for c in SCORE_RESET_SQUADRON_COLS if c in scols]
+        rep['squadron_cols'] = sc
+        if scols:
+            rep['squadrons'] = conn.execute("SELECT COUNT(*) FROM squadrons").fetchone()[0]
+            if sc:
+                conn.execute("UPDATE squadrons SET " + ', '.join(f'{c}=0' for c in sc))
+    if daily and _table_cols(conn, 'pilot_stats_daily'):
+        rep['daily_rows'] = conn.execute("SELECT COUNT(*) FROM pilot_stats_daily").fetchone()[0]
+        conn.execute("DELETE FROM pilot_stats_daily")
+    return rep
+
+def pilots_online_now():
+    """Lower-case names of the pilots connected to the game server right now (the who's-online feed). set() when unknown."""
+    try:
+        fn = SRV.get('online_players')
+        d = fn() if fn else None
+        return {str(p.get('pilot') or '').lower() for p in (d or {}).get('players', []) if p.get('pilot')}
+    except Exception:
+        return set()
+
+def pilot_delete(conn, pilot):
+    """Remove one pilot: his row, his room memberships, his week / month rows. The caller commits. Returns (his row as a
+    dict, report list). Raises ValueError when there is no such pilot."""
+    pcols = _table_cols(conn, 'pilots')
+    row = conn.execute("SELECT * FROM pilots WHERE pilot_name=?", (pilot,)).fetchone()
+    if row is None:
+        raise ValueError(f'No such pilot "{pilot}".')
+    rec = dict(zip(pcols, row)); done = []
+    n = conn.execute("DELETE FROM pilots WHERE pilot_name=?", (pilot,)).rowcount
+    done.append(f'pilots {n}')
+    if 'pilot_name' in _table_cols(conn, 'room_players'):
+        n = conn.execute("DELETE FROM room_players WHERE pilot_name=?", (pilot,)).rowcount
+        done.append(f'room_players {n}')
+    if 'pilot' in _table_cols(conn, 'pilot_stats_daily'):
+        n = conn.execute("DELETE FROM pilot_stats_daily WHERE pilot=?", (pilot,)).rowcount
+        done.append(f'pilot_stats_daily {n}')
+    return rec, done
+
 def _rename_everywhere(conn, refs, old, new):
     """Apply a rename across every (table, column) that exists in this DB. Returns a report."""
     done = []
@@ -1765,6 +1879,11 @@ class WebInterfaceHandler(BaseHTTPRequestHandler):
                                            maxlength="31" style="width:150px; padding:8px; margin:0; display:inline-block;">
                                     <button type="submit" class="btn-yellow" style="width:auto; padding:8px 12px; margin:0; display:inline-block;">Rename</button>
                                 </form>
+                                <form method="POST" action="/admin/delete_pilot" style="display:inline-block; margin-left:8px;"
+                                      onsubmit="return confirm('Permanently delete the pilot ' + this.pilot.value + ' with all of his scores? His account stays. This cannot be undone.');">
+                                    <input type="hidden" name="pilot" value="{hesc(str(pname), quote=True)}">
+                                    <button type="submit" class="btn-red" style="width:auto; padding:8px 12px; margin:0; display:inline-block;">Delete</button>
+                                </form>
                             </td>
                         </tr>"""
                 else:
@@ -1985,6 +2104,39 @@ class WebInterfaceHandler(BaseHTTPRequestHandler):
                 squadron_html = f"<p style='color:red;'>Error loading squadrons: {hesc(str(e))}</p>"
             _ps['squadrons'] = time.time() - _pt0
 
+            # 2026-12-13: the Score Reset tab - what it would touch, counted now
+            try:
+                _rp = conn.execute("SELECT COUNT(*) FROM pilots").fetchone()[0]
+                _rc = [c for c in SCORE_RESET_PILOT_COLS if c in _table_cols(conn, 'pilots')]
+                _rv = conn.execute("SELECT COUNT(*) FROM pilots WHERE " + ' OR '.join(f'COALESCE({c},0)<>0' for c in _rc)).fetchone()[0] if _rc else 0
+                _rs = conn.execute("SELECT COUNT(*) FROM squadrons").fetchone()[0] if _table_cols(conn, 'squadrons') else 0
+                _rd = conn.execute("SELECT COUNT(*) FROM pilot_stats_daily").fetchone()[0] if _table_cols(conn, 'pilot_stats_daily') else 0
+                _ron = len(pilots_online_now())
+                reset_html = (
+                    '<p style="margin-top:0;">For the release of the game: <strong>every pilot starts again at zero</strong>, as if he had just '
+                    'joined - rank, fighter and bomber score, kills, losses, kills in a row, aces, assists, captures, every ground / AI counter '
+                    'and the three ladder boards (FFA / TC / Events).</p>'
+                    f'<p>Now in the database: <strong>{_rp}</strong> pilots, <strong>{_rv}</strong> of them with something on their sheet; '
+                    f'<strong>{_rs}</strong> squadrons; <strong>{_rd}</strong> rows of the week / month boards. '
+                    f'Connected to the game server right now: <strong>{_ron}</strong> pilot(s)'
+                    + (' - they see their zeros at their next spawn or HQ screen; a quiet server is the better moment.' if _ron else '.') + '</p>'
+                    '<p style="color:#666; font-size:0.9em;">Not touched: accounts and passwords, pilots and their names, squadrons and their '
+                    'members, staff rights, arenas and their settings. Before anything is changed the whole database is copied to '
+                    '<code>db_backups</code> beside it; if that copy cannot be made, nothing is reset.</p>'
+                    '<form method="POST" action="/admin/reset_scores" '
+                    'onsubmit="if (this.confirm_text.value !== \'RESET\') { alert(\'Type RESET (capital letters) into the box first.\'); return false; } '
+                    'return confirm(\'Reset the scores and ranks of ALL pilots to zero? A backup copy of the database is made first.\');" '
+                    'style="background:#fff5f5; border:1px solid #dc3545; border-radius:6px; padding:12px 16px;">'
+                    '<label style="display:block; margin:4px 0;"><input type="checkbox" checked disabled> All pilots: scores, ranks and counters</label>'
+                    '<label style="display:block; margin:4px 0;"><input type="checkbox" name="squadrons" value="1" checked> Squadron totals (score, kills, losses, ground counters)</label>'
+                    '<label style="display:block; margin:4px 0;"><input type="checkbox" name="leaderboards" value="1" checked> Player / squadron of the week and month (the Leaderboards page)</label>'
+                    '<label style="display:block; margin:10px 0 4px; font-size:0.9em; color:#666;">Type <code>RESET</code> to arm the button<br>'
+                    '<input type="text" name="confirm_text" autocomplete="off" maxlength="5" style="width:120px; padding:8px; margin:2px 0;"></label>'
+                    '<button type="submit" class="btn-red" style="width:auto; padding:10px 18px; margin:6px 0 0;">Reset all scores and ranks</button>'
+                    '</form>')
+            except Exception as e:
+                reset_html = f"<p style='color:red;'>Error preparing the reset page: {hesc(str(e))}</p>"
+
             conn.close()
             try:
                 SRV['log']('WEBPERF', 'admin sections: '
@@ -2022,6 +2174,8 @@ class WebInterfaceHandler(BaseHTTPRequestHandler):
                                 onclick="faShow('user','s-accounts')">Users</button>
                         <button data-btngroup="user" data-target="s-pilots"
                                 onclick="faShow('user','s-pilots')">Pilot Stats</button>
+                        <button data-btngroup="user" data-target="s-reset"
+                                onclick="faShow('user','s-reset')">Score Reset</button>
                     </div>
 
                     <div class="panel on" data-group="user" data-panel="s-accounts">
@@ -2072,6 +2226,13 @@ class WebInterfaceHandler(BaseHTTPRequestHandler):
                                 <span class="filtercount" id="pilotsCount"></span>
                             </div>
                             <table id="pilotsTable">{pilot_html}</table>
+                        </div>
+                    </div>
+
+                    <div class="panel" data-group="user" data-panel="s-reset">
+                        <div class="card">
+                            <h2 style="margin-top:0;">Score Reset</h2>
+                            {reset_html}
                         </div>
                     </div>
                 </div>
@@ -4692,6 +4853,70 @@ tick();setInterval(tick,5000);
                 return
             conn.close()
             SRV['log']('WEB', f'Admin {user} created pilot {pname!r} on account {acct!r}')
+            self.send_response(302)
+            self.send_header('Location', '/admin')
+            self.end_headers()
+
+        elif self.path == '/admin/reset_scores':
+            # 2026-12-13: the release reset - every pilot's scores and ranks to 0, after a backup copy of the database
+            if not is_user_admin(user): return self.send_error(403)
+            _back = "<a href='/admin'>&larr; Back to Admin</a>"
+            if qs.get('confirm_text', [''])[0].strip() != 'RESET':
+                self.send_html("<h2 style='color:red;'>Nothing was reset</h2><p>The word RESET was not typed into the box.</p>" + _back)
+                return
+            try:
+                _bk = db_backup_copy('before_score_reset')
+            except Exception as e:
+                SRV['log']('WEB', f'Admin {user}: score reset NOT done - the backup copy failed: {e!r}')
+                self.send_html("<h2 style='color:red;'>Nothing was reset</h2><p>The backup copy of the database could not be made: "
+                               f"{hesc(str(e))}</p>" + _back)
+                return
+            _on = len(pilots_online_now())
+            conn = _connect()
+            try:
+                rep = scores_reset_all(conn, squadrons=('squadrons' in qs), daily=('leaderboards' in qs))
+                conn.commit()
+            except Exception as e:
+                conn.rollback(); conn.close()
+                SRV['log']('WEB', f'Admin {user}: score reset FAILED and was rolled back: {e!r} (backup: {_bk})')
+                self.send_html(f"<h2 style='color:red;'>Reset failed - nothing was changed</h2><p>{hesc(str(e))}</p>"
+                               f"<p>The backup made first: <code>{hesc(_bk)}</code></p>" + _back)
+                return
+            conn.close()
+            SRV['log']('WEB', f"Admin {user} RESET ALL SCORES: {rep['pilots']} pilots ({rep['had_values']} had something), columns "
+                              f"{' '.join(rep['pilot_cols'])}; squadrons: {rep['squadrons'] if rep['squadrons'] is not None else 'not asked'}; "
+                              f"week/month rows deleted: {rep['daily_rows'] if rep['daily_rows'] is not None else 'not asked'}; "
+                              f"columns left alone: {' '.join(rep['left_alone']) or 'none'}; {_on} pilot(s) connected; backup: {_bk}")
+            self.send_html(
+                "<h2 style='color:#198754;'>All scores and ranks are reset</h2>"
+                f"<p><strong>{rep['pilots']}</strong> pilots are at zero ({rep['had_values']} of them had something on their sheet).</p>"
+                + (f"<p>Squadron totals: <strong>{rep['squadrons']}</strong> squadrons at zero.</p>" if rep['squadrons'] is not None else "<p>Squadron totals: not reset (not ticked).</p>")
+                + (f"<p>Week / month boards: <strong>{rep['daily_rows']}</strong> rows removed.</p>" if rep['daily_rows'] is not None else "<p>Week / month boards: not reset (not ticked).</p>")
+                + (f"<p style='color:#b8860b;'>Columns of the pilots table this page does not know and left alone: {hesc(' '.join(rep['left_alone']))}</p>" if rep['left_alone'] else "")
+                + (f"<p>{_on} pilot(s) are connected - they see their zeros at their next spawn or HQ screen.</p>" if _on else "")
+                + f"<p>The database as it was before: <code>{hesc(_bk)}</code><br><small style='color:#666;'>To go back: stop the game server, "
+                  "copy that file over fa_server.db, start the server.</small></p>" + _back)
+
+        elif self.path == '/admin/delete_pilot':
+            # 2026-12-13: remove one pilot (his account stays)
+            if not is_user_admin(user): return self.send_error(403)
+            pilot = qs.get('pilot', [''])[0].strip()
+            _back = "<a href='/admin'>&larr; Back to Admin</a>"
+            if pilot and pilot.lower() in pilots_online_now():
+                self.send_html(f"<h2 style='color:red;'>Delete refused</h2><p>{hesc(pilot)} is connected to the game server right now. "
+                               "Try again when he has left.</p>" + _back)
+                return
+            conn = _connect()
+            try:
+                rec, done = pilot_delete(conn, pilot)
+                SRV['log']('WEB', f'Admin {user} is deleting pilot {pilot!r} - his row, to put him back by hand: ' + json.dumps(rec, default=str))
+                conn.commit()
+            except Exception as e:
+                conn.rollback(); conn.close()
+                self.send_html(f"<h2 style='color:red;'>Delete failed</h2><p>{hesc(str(e))}</p>" + _back)
+                return
+            conn.close()
+            SRV['log']('WEB', f'Admin {user} deleted pilot {pilot!r} of account {rec.get("account_name")!r} ({", ".join(done)})')
             self.send_response(302)
             self.send_header('Location', '/admin')
             self.end_headers()

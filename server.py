@@ -359,7 +359,7 @@ for _stream in (sys.stdout, sys.stderr):
 # what a session log is read against when reconstructing which code served a run - so it must never
 # drift from the docstring again. v286 shipped with the banner still hardcoded to 'v285', which made
 # a live log claim the wrong build and sent a diagnosis down the wrong path. Bump VERSION only.
-VERSION = 'v968f12w'
+VERSION = 'v968f12x-stable'
 
 HOST = "0.0.0.0"; PORT = 38999
 FA_EPOCH = 0x7C558180; STATUS_INDEX = 0x1FF
@@ -12305,8 +12305,14 @@ def aihost_start_places(s, recs, via=''):
         out += bytes([recs[3 * i], recs[3 * i + 1], i & 0x7f])
     s.entered_game = True
     s.spawn_pending = True                                  # as the pilot path leaves it: lobby pushes stay held for a host
-    log('AIHOST', f'{s.current_pilot}: start places asked for {n} aircraft{via} (AF {recs[0]}, mid {recs[1]}) -> {n} granted (N 0..{n - 1})', level='INFO')
-    _submit_send(send_reply, s, build_ingame_pkt(bytes(out)), f'<- StartPlaceList 23 GRANT x{n} (AI host, AF={recs[0]})', to=5.0)
+    log('AIHOST', f'{s.current_pilot}: start places asked for {n} aircraft{via} (AF {recs[0]}, mid {recs[1]}) -> {n} granted (N 0..{n - 1})'
+                  + (f' - the answer is held back {AIPL_SP_DELAY_MS:g} ms (`aihost spdelay`)' if AIPL_SP_DELAY_MS > 0 else ''), level='INFO')
+    _pkt23 = build_ingame_pkt(bytes(out)); _lbl23 = f'<- StartPlaceList 23 GRANT x{n} (AI host, AF={recs[0]})'
+    if AIPL_SP_DELAY_MS > 0:                                # v968f12x: the distance of a host far from the server, for a test on one PC
+        _t23 = threading.Timer(AIPL_SP_DELAY_MS / 1000.0, lambda: _submit_send(send_reply, s, _pkt23, _lbl23, to=5.0))
+        _t23.daemon = True; _t23.start()
+    else:
+        _submit_send(send_reply, s, _pkt23, _lbl23, to=5.0)
     return n
 
 # v968f12l [`aihost watch`] - what the host's aircraft are doing, from their own frames. Alon 12-10 23:13: 'still no gun
@@ -12620,6 +12626,7 @@ AIPL_WRECK_KILLER_NOW   = True       # the pilot who shot it: msg 33 + msg 76 at
 AIPL_SCORE              = True       # v968f12v `aihost score on|off`: a pilot who shoots an AI aircraft down is credited like for a pilot's aircraft
 AIPL_DRAIN              = True       # v968f12w `aihost drain on|off`: the host script's requests to take an AI aircraft out are carried out
 AIPL_DRAIN_GAP_S        = 5.0        # at most one aircraft of a host leaves in this many seconds
+AIPL_SP_DELAY_MS        = 0          # v968f12x `aihost spdelay <ms>`, A TEST AID: the start-place answer to an AI host is held back this long (0 = at once)
 AIPL_DRAIN_DEAF_S       = 20.0       # an aircraft the host still flies this long after it was asked to delete it: the host does not obey -> no more drain
 
 def aipl_wreck_start(s, victim, o, typ, entry, hunter, killer, raw33, now):
@@ -13427,7 +13434,7 @@ def aihost_ingame_msg(s, sub, pl):
 
 def ai_host_console(args, src='console'):
     """`aihost` | `aihost on|off` | `aihost account <name>|none` | `aihost room <id>|own`"""
-    global AI_HOST_ENABLED, AI_HOST_ROOM, AIPL_WATCH, AIPL_GUNS, AIPL_NAMES, AIPL_WRECKS, AIPL_WEB, AIPL_WRECK_RATES, AIPL_WRECK_HZ, AIPL_TEXT, AI_HOST_BYNAME, AIPL_SCORE, AIPL_DRAIN
+    global AI_HOST_ENABLED, AI_HOST_ROOM, AIPL_WATCH, AIPL_GUNS, AIPL_NAMES, AIPL_WRECKS, AIPL_WEB, AIPL_WRECK_RATES, AIPL_WRECK_HZ, AIPL_TEXT, AI_HOST_BYNAME, AIPL_SCORE, AIPL_DRAIN, AIPL_SP_DELAY_MS
     a = [x for x in (args or '').split() if x]
     if len(a) >= 2 and a[0].lower() == 'watch' and a[1].lower() in ('on', 'off'):       # v968f12l
         AIPL_WATCH = (a[1].lower() == 'on')
@@ -13454,6 +13461,12 @@ def ai_host_console(args, src='console'):
     if len(a) >= 2 and a[0].lower() == 'wreckrates':                                    # v968f12q
         try:
             AIPL_WRECK_RATES = max(-2.0, min(2.0, float(a[1])))
+        except Exception:
+            pass
+        a = []
+    if len(a) >= 2 and a[0].lower() == 'spdelay':                                       # v968f12x
+        try:
+            AIPL_SP_DELAY_MS = max(0.0, min(2000.0, float(a[1])))
         except Exception:
             pass
         a = []
@@ -13524,7 +13537,9 @@ def ai_host_console(args, src='console'):
                    f'pilots leave room for, one leaves - gone from the pilots\' clients, its pilot out of the player list, deleted on the host; the numbers '
                    f'(fill up to / never below) are nfill / nkeep in the host script; taken out so far: '
                    f'{[(p.current_room, p.__dict__.get("_aih_retired_n", 0), "DEAF" if p.__dict__.get("_aih_drain_deaf") else "ok", (p.__dict__.get("_aih_pc") or [None])[0]) for p in hosts] or "-"}'
-                   f' = (room, aircraft, host obeys, real pilots by country as the script counts them))')
+                   f' = (room, aircraft, host obeys, real pilots by country as the script counts them)); '
+                   f'spdelay = {AIPL_SP_DELAY_MS:g} ms (`aihost spdelay <ms>`, A TEST AID, 0 = off: the start-place answer to an AI host is held back, as if the host were that '
+                   f'far from the server - the live run of 12-13 measured 120..160 ms; leave it 0 on the live server)')
 
 def build_appspace_pkt_exact(data_bytes):
     """Like build_appspace_pkt but the payload is the EXACT length of data_bytes -
