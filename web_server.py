@@ -3,6 +3,11 @@
 # main server file). Login / launcher / ladder / admin panel / arena settings / live console.
 #
 # CHANGELOG
+# 2026-12-14: HOT GUNS BY RANK - the rookie arena (Taurus via Alon: 'an arena where we can limit hot guns to 1LT and under
+#   ... Any account that has a pilot ranked Capt. or higher gets cold guns ... a webserver switch per arena on the
+#   settings page'). Edit Arena > General > 'Hot guns by rank': a tick box and the highest rank that keeps hot guns
+#   (First Lieutenant unless changed). Stored as rank_guns 1/0 and rank_guns_max (rank index 0..12) in the arena's
+#   settings; the game server (v968f13b) reads them - an older server ignores them.
 # 2026-12-13 (c): THE CONDUCT LOG, STAFF ONLY (Taurus via Alon: 'a section for tracking for escaping out or crashing out?
 #   Same for chute shooters?' - Alon: yes, 'private to admins only').
 #   * /admin/conduct (admins only, linked from the administration page): per pilot, how often he left a moving plane with
@@ -1200,6 +1205,10 @@ def conduct_page(q):
         <div class="cdw">{stable}</div>
         <h2>Events</h2>
         <div class="cdw">{etable}</div>"""
+
+# 2026-12-14: the ranks by index, as the game server numbers them (RANK_NAMES_2004) - for the 'Hot guns by rank' box
+RANK_GUNS_NAMES = ('Cadet', 'Sergeant', 'Second Lieutenant', 'First Lieutenant', 'Captain', 'Major', 'Lieutenant Colonel', 'Colonel',
+                   'Brigadier General', 'Major General', 'Lieutenant General', 'General', 'Field Marshal')
 
 def _rename_everywhere(conn, refs, old, new):
     """Apply a rename across every (table, column) that exists in this DB. Returns a report."""
@@ -3087,6 +3096,22 @@ class WebInterfaceHandler(BaseHTTPRequestHandler):
                 '<input type="checkbox" name="s_exit_is_crash" value="1"'
                 + (' checked' if ec_on else '') + '> Exit while airborne counts as a crash'
                 + ec_edited + '</label>')
+            # HOT GUNS BY RANK (2026-12-14, game server v968f13b): the rookie arena. rank_guns 1/0, rank_guns_max = the highest
+            # rank index whose accounts keep hot guns (3 = First Lieutenant).
+            _rg_on = str(overrides.get('rank_guns', '')).strip().lower() in ('1', 'true', 'on', 'yes')
+            try:
+                _rg_max = max(0, min(len(RANK_GUNS_NAMES) - 1, int(overrides.get('rank_guns_max', 3))))
+            except (TypeError, ValueError):
+                _rg_max = 3
+            rankguns_html = (
+                '<label style="display:block; margin:12px 0; font-weight:bold;">'
+                '<input type="checkbox" name="s_rank_guns" value="1"' + (' checked' if _rg_on else '') + '> '
+                'Hot guns only for accounts whose pilots are all at or below this rank'
+                + (' &bull; <span style="color:#c60;">on</span>' if _rg_on else '') + '</label>'
+                '<label style="display:block; margin:6px 0 12px;">Highest rank with hot guns<br>'
+                '<select name="s_rank_guns_max" style="padding:7px; margin-top:3px; min-width:240px;">'
+                + ''.join('<option value="%d"%s>%s</option>' % (i, ' selected' if i == _rg_max else '', nm) for i, nm in enumerate(RANK_GUNS_NAMES))
+                + '</select></label>')
             # SHOW GROUND OBJECTS (v719f5): the map draws tank / train / soldier icons only when this
             # [UI] flag is set. The templates ship it OFF; default ON here (checked when unset).
             _sgo_key = 'show_ground_objects'
@@ -3483,6 +3508,15 @@ class WebInterfaceHandler(BaseHTTPRequestHandler):
                     category for this arena only. See the <a href="/scoring">Scoring Reference</a>
                     for the tables. Takes effect on the next death in the arena.</p>
                     {scoring_html}
+                    <h3>Hot guns by rank (rookie arena)</h3>
+                    <p style="color:#888; font-size:0.85em; max-width:560px;">For an arena where new pilots can learn
+                    without being shot down by veterans. When ticked, the server looks at <em>every pilot of the
+                    account</em> each time a pilot spawns here: if all of them are at or below the rank chosen, he has
+                    hot guns. An account with any pilot above it has <strong>cold guns</strong> in this arena - he flies
+                    and fires as usual, but his hits and bombs do not register on anything (the same as ##GunsCold, for
+                    him alone); he can still be hit. The pilot is told which guns he has when he enters. Takes effect
+                    at each pilot's next spawn. A veteran on a brand-new account counts as a new pilot.</p>
+                    {rankguns_html}
                     <h3>Win condition &amp; reset</h3>
                     <p style="color:#888; font-size:0.85em; max-width:560px;">Territorial Combat: when the
                     chosen condition is met the server announces the winner, then <em>Arena reset, please
@@ -5307,6 +5341,12 @@ tick();setInterval(tick,5000);
             # EXIT = CRASH (v400f5): checkbox only posts when ticked; absence means off (the
             # default - an undamaged airborne exit is a clean bug-out, not a death).
             settings['exit_is_crash'] = 1 if qs.get('s_exit_is_crash', [''])[0].strip() else 0
+            # HOT GUNS BY RANK (2026-12-14): the tick box posts only when ticked; the rank is kept either way so that
+            # unticking and ticking again brings the same rank back.
+            settings['rank_guns'] = 1 if qs.get('s_rank_guns', [''])[0].strip() else 0
+            _rgm = qs.get('s_rank_guns_max', [''])[0].strip()
+            if _rgm.isdigit() and int(_rgm) < len(RANK_GUNS_NAMES):
+                settings['rank_guns_max'] = int(_rgm)
             # SHOW GROUND OBJECTS (v719f5): default ON. Checkbox absence = off; a first save with it
             # ticked stores 1. Stored explicitly so the default-on can be turned off per arena.
             settings['show_ground_objects'] = 1 if qs.get('s_show_ground_objects', [''])[0].strip() else 0

@@ -359,7 +359,7 @@ for _stream in (sys.stdout, sys.stderr):
 # what a session log is read against when reconstructing which code served a run - so it must never
 # drift from the docstring again. v286 shipped with the banner still hardcoded to 'v285', which made
 # a live log claim the wrong build and sent a diagnosis down the wrong path. Bump VERSION only.
-VERSION = 'v968f13a'
+VERSION = 'v968f13b'
 
 HOST = "0.0.0.0"; PORT = 38999
 FA_EPOCH = 0x7C558180; STATUS_INDEX = 0x1FF
@@ -9909,6 +9909,12 @@ def console_handler():
                         log('CONSOLE', f'guns room {_gr}: ' + guns_set(_gr, _gv in ('cold', 'hold'), by='console'))
                 else:
                     log('CONSOLE', 'usage: guns <room> cold|hot|status   |   guns status')
+            elif cmd == 'rankguns':                                 # v968f13b: rankguns [on|off] - hot guns by rank (the rookie arena)
+                _ra = (parts[1].split() if len(parts) > 1 else [])
+                if _ra and _ra[0].lower() in ('on', 'off'):
+                    globals()['RANK_GUNS_ENABLED'] = (_ra[0].lower() == 'on')
+                _RANK_GUNS_ROOM.clear()
+                for _l in rank_guns_status(): log('CONSOLE', _l)
             elif cmd in ('event', 'tournament'):
                 # v955f5 ONE command family for the whole event toolbox (Alon 14:34: 'tournament and event do similar
                 # things ... confusing'). The room's two mechanisms (tournament clock/lives/winner, weapons lock)
@@ -15298,7 +15304,8 @@ def guns_drop(s, what):
     if not guns_cold(rid):
         _ev = event_hold_cold(rid)                               # v968f8z
         if not _ev:
-            return False
+            _rg = globals().get('rank_guns_drop')                # v968f13b: the arena's rank rule (hot guns by rank)
+            return bool(_rg(s, what)) if _rg else False
     now = time.time()
     if now - getattr(s, '_guns_notice_t', 0.0) >= GUNS_NOTICE_S:
         s._guns_notice_t = now
@@ -15317,6 +15324,171 @@ def guns_on_spawn(s):
     if guns_cold(rid):
         g = GUNS_COLD[rid]
         send_system_msg(s, f'GUNS COLD in this arena (weapons hold by {g["by"]}) - hits do not register.')
+    _rs = globals().get('rank_guns_on_spawn')                    # v968f13b: hot guns by rank - checked at every spawn
+    if _rs:
+        _rs(s)
+
+# ---- v968f13b HOT GUNS BY RANK - the rookie arena --------------------------------------------------------------------
+# Taurus via Alon 12-14 18:39: 'We need an arena where we can limit hot guns to 1LT and under. The goal is: Any pilot that
+# comes in, the server validates all pilots on the account are 1LT or under, then gives that pilot hot guns. Any account
+# that has a pilot ranked Capt. or higher gets cold guns. This protects new pilots and allows them to be instructed and not
+# shot down while they learn/relearn the game. This will have to have a webserver switch per arena on the settings page.'
+# The arena setting (web: Edit Arena > General > 'Hot guns by rank'): rank_guns 1/0 and rank_guns_max = the highest rank
+# INDEX that keeps hot guns (3 = First Lieutenant; 0 Cadet, 1 Sergeant, 2 Second Lieutenant, 4 Captain ..).
+# The account's rank = the highest of its pilots, each taken as the higher of his stored rank and the rank of his career
+# score (fighter + bomber) - so a hand-edited score counts too.
+# COLD GUNS here mean what ##GunsCold means, for that pilot alone: his client fires as ever, the server drops his damage
+# reports - msg 28 plane hits, msg 29 canopy hits, msg 31 ground damage (through guns_drop) and the msg 51 hit report
+# (tanks, trains, lorries, ships, and the 'hits on record' that credit a later crash). Nothing he does registers, nobody
+# is shot down by him, no kill is booked to him. He can still be hit. Collisions are the clients' own physics and stay.
+# WHEN: read at every spawn (guns_on_spawn) and kept on the session; a damage report uses what the spawn found, so no
+# database is read while shooting unless the arena's setting changed since. A pilot promoted past the rank in flight keeps
+# hot guns until his next spawn. The pilot is told once per arena entry (hot or cold), and reminded at most every
+# GUNS_NOTICE_S while his hits are dropped. An AI host is never held. A room-wide ##GunsCold or an event hold comes first.
+# A NEW ACCOUNT IS A ROOKIE: the server knows accounts, not people - a veteran on a fresh account has hot guns.
+# Kill switch RANK_GUNS_ENABLED; console `rankguns [on|off]`.
+RANK_GUNS_ENABLED = True
+RANK_GUNS_DEFAULT_MAX = 3            # First Lieutenant
+RANK_GUNS_ROOM_TTL_S = 30.0          # how long an arena's setting is trusted before it is read again
+_RANK_GUNS_ROOM = {}                 # room -> (read at, limit or None)
+
+def rank_guns_limit(room_id):
+    """The highest rank index whose accounts keep hot guns in this arena; None = the arena has no such rule."""
+    if not RANK_GUNS_ENABLED or room_id is None:
+        return None
+    now = time.time()
+    ent = _RANK_GUNS_ROOM.get(room_id)
+    if ent and now - ent[0] < RANK_GUNS_ROOM_TTL_S:
+        return ent[1]
+    lim = None
+    try:
+        st = db_get_room_settings(room_id) or {}
+        if str(st.get('rank_guns', '')).strip().lower() in ('1', 'true', 'on', 'yes'):
+            lim = max(0, min(len(RANK_NAMES) - 1, int(st.get('rank_guns_max', RANK_GUNS_DEFAULT_MAX))))
+    except Exception:
+        lim = None
+    _RANK_GUNS_ROOM[room_id] = (now, lim)
+    return lim
+
+def account_top_rank(account):
+    """(rank index, pilot name) of the account's highest-ranked pilot; (0, None) for an account without pilots."""
+    if not account:
+        return (0, None)
+    conn = sqlite3.connect(DB_PATH, timeout=5)
+    try:
+        try:
+            rows = conn.execute("SELECT pilot_name, COALESCE(rank,0), COALESCE(score,0) + COALESCE(bomber_score,0) FROM pilots "
+                                "WHERE account_name=?", (account,)).fetchall()
+        except sqlite3.OperationalError:                    # a database from before the bomber score
+            rows = conn.execute("SELECT pilot_name, COALESCE(rank,0), COALESCE(score,0) FROM pilots WHERE account_name=?", (account,)).fetchall()
+    finally:
+        conn.close()
+    top, who = 0, None
+    for nm, rk, sc in rows:
+        try:
+            r = max(int(rk or 0), rank_for_score(sc))
+        except Exception:
+            r = 0
+        if who is None or r > top:
+            top, who = r, nm
+    return (top, who)
+
+def rank_guns_state(s, fresh=False):
+    """None = hot guns for this pilot here (no rule, or his account is within it). Else his guns are cold:
+    {'limit': the arena's rank index, 'top': his account's highest, 'pilot': who holds it}. fresh=True reads the account again."""
+    rid = getattr(s, 'current_room', None)
+    lim = rank_guns_limit(rid)
+    acct = getattr(s, 'account', None)
+    if lim is None or not acct or getattr(s, 'is_ai_host', False):
+        return None
+    c = s.__dict__.get('_rank_guns')
+    known = c is not None and c[0] == rid and c[2] == acct
+    if not fresh and known and c[1] == lim:
+        return c[3]
+    try:
+        top, who = account_top_rank(acct)
+    except Exception:
+        logx('GUNS', 'rank rule: the pilots of the account could not be read')
+        return c[3] if known else None                      # what the last spawn found; nothing known = hot
+    st = {'limit': lim, 'top': top, 'pilot': who} if top > lim else None
+    s.__dict__['_rank_guns'] = (rid, lim, acct, st)
+    return st
+
+def _rank_name(i):
+    return RANK_NAMES[i] if 0 <= int(i) < len(RANK_NAMES) else f'rank {i}'
+
+def rank_guns_on_spawn(s):
+    """At every spawn: look the account up again; tell the pilot once per arena entry which guns he has."""
+    rid = getattr(s, 'current_room', None)
+    lim = rank_guns_limit(rid)
+    if lim is None or getattr(s, 'is_ai_host', False):
+        s.__dict__.pop('_rank_guns_told', None)
+        return None
+    st = rank_guns_state(s, fresh=True)
+    key = (rid, lim, st is not None, s.__dict__.get('_room_entered_at'))
+    if s.__dict__.get('_rank_guns_told') == key:
+        return st
+    s.__dict__['_rank_guns_told'] = key
+    if st is not None:
+        send_system_msg(s, f'GUNS COLD for you in this arena: hot guns only up to {_rank_name(lim)}.')
+        send_system_msg(s, 'Your account holds a higher rank - your hits do not register here.')
+        log('GUNS', f'room {rid}: {s.current_pilot} (account {getattr(s, "account", None)}) has COLD guns by the rank rule - {st["pilot"]} of that account is '
+                    f'{_rank_name(st["top"])}, hot guns go up to {_rank_name(lim)}')
+    else:
+        send_system_msg(s, f'Your guns are HOT. Accounts with a pilot above {_rank_name(lim)} have cold guns here.')
+        log('GUNS', f'room {rid}: {s.current_pilot} (account {getattr(s, "account", None)}) has hot guns by the rank rule (all pilots of the account at or '
+                    f'below {_rank_name(lim)})')
+    return st
+
+def rank_guns_drop(s, what):
+    """A damage report of a pilot: True = dropped, the arena's rank rule gives him cold guns (he is reminded now and then)."""
+    st = rank_guns_state(s)
+    if st is None:
+        return False
+    now = time.time()
+    if now - getattr(s, '_guns_notice_t', 0.0) >= GUNS_NOTICE_S:
+        s._guns_notice_t = now
+        try:
+            send_system_msg(s, f'GUNS COLD for you in this arena (hot guns only up to {_rank_name(st["limit"])}) - your hits do not register.')
+        except Exception:
+            pass
+    n = s.__dict__.get('_guns_dropped', 0) + 1; s._guns_dropped = n
+    if n in (1, 10, 100) or n % 500 == 0:
+        log('GUNS', f'room {getattr(s, "current_room", None)}: dropped {what} from {s.current_pilot} (cold guns by the rank rule: {st["pilot"]} is '
+                    f'{_rank_name(st["top"])}; {n} so far this session)')
+    return True
+
+def rank_guns_status():
+    """Lines for the console: the switch, the arenas with the rule, who is in them with which guns."""
+    out = [f'rankguns = {"ON" if RANK_GUNS_ENABLED else "OFF (server switch - no arena holds guns by rank)"}. Per arena on the web: Edit Arena > General > '
+           f'Hot guns by rank. `rankguns on|off`. Cold guns = the pilot\'s damage reports are dropped (as under ##GunsCold, for him alone).']
+    try:
+        rooms = db_get_open_rooms()
+    except Exception:
+        rooms = []
+    n = 0
+    for r in rooms:
+        try:
+            st = db_get_room_settings(r[0]) or {}
+            if str(st.get('rank_guns', '')).strip().lower() not in ('1', 'true', 'on', 'yes'):
+                continue
+            lim = max(0, min(len(RANK_NAMES) - 1, int(st.get('rank_guns_max', RANK_GUNS_DEFAULT_MAX))))
+        except Exception:
+            continue
+        n += 1
+        who = []
+        for p in get_sessions_in_room(r[0]):
+            if getattr(p, 'is_ai_host', False) or not getattr(p, 'current_pilot', None):
+                continue
+            try:
+                cs = rank_guns_state(p)
+            except Exception:
+                cs = None
+            who.append(f'{p.current_pilot} ' + (f'COLD ({cs["pilot"]} is {_rank_name(cs["top"])})' if cs else 'hot'))
+        out.append(f'  room {r[0]} ({r[1]}): hot guns up to {_rank_name(lim)}; in it now: ' + (', '.join(who) or 'nobody'))
+    if not n:
+        out.append('  no open arena has the rule ticked')
+    return out
 
 def guns_status_text(room_id=None):
     rooms = [room_id] if room_id is not None else sorted(GUNS_COLD)
@@ -29595,6 +29767,9 @@ def _handle_tank_hit_51(s, pl):
         if len(body) < 11 or body[4] != 0x33:
             return
         ordn_report(s, 51)                                   # v968f11l
+        _rg = globals().get('rank_guns_drop')                # v968f13b: a pilot the arena's rank rule gives cold guns - nothing of his registers
+        if _rg and _rg(s, 'hit report (51)'):
+            return
         i = 5
         while i + 6 <= len(body):
             victim, attacker, dmg = struct.unpack_from('<HHH', body, i)

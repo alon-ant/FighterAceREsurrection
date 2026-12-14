@@ -20871,3 +20871,51 @@ BANKED: v968f12x-stable   (user 12-13 10:28 local: "good that can be banked", af
      edits use only forms the earlier scripts use); the host deleting an aircraft on request is still unseen. First run: the local
      server, look for 'script 19 started', then `aihost where`.
   Nothing deployed, not banked (bank: v968f12x-stable; on top, unbanked: v968f12y + web b, v968f12z + web c, v968f13a + scripts 19).
+
+
+2026-12-14 18:49 local  v968f13b + web_server.py - HOT GUNS BY RANK (the rookie arena): a per-arena switch; accounts with a pilot above the rank get cold guns there
+  ASKED (Taurus via Alon 18:39): 'We need an arena where we can limit hot guns to 1LT and under. The goal is: Any pilot that comes
+     in, the server validates all pilots on the account are 1LT or under, then gives that pilot hot guns. Any account that has a
+     pilot ranked Capt. or higher gets cold guns. This protects new pilots and allows them to be instructed and not shot down while
+     they learn/relearn the game. This will have to have a webserver switch per arena on the settings page.'
+  HOW: 'cold guns' already exist on this server - ##GunsCold (v960f5): the clients fire as ever, the server drops the damage reports
+     of the room (guns_drop: msg 28 plane hits, msg 29 canopy hits, msg 31 ground damage). The rank rule is the same drop for ONE
+     pilot. Nothing is sent to or changed on a client.
+  CHANGE (server.py, sha1 178b97b18854, v968f13b; before: _scratch\server.py.bak_v968f13a b2408969da4a; patch _scratch\patch_13b.py):
+     arena settings rank_guns (1/0) and rank_guns_max (the highest rank INDEX that keeps hot guns; 3 = First Lieutenant, the
+     default; 0 Cadet, 1 Sergeant, 2 Second Lieutenant, 4 Captain ..). rank_guns_limit(room) (read at most every 30 s),
+     account_top_rank(account) = the highest of its pilots, each the higher of his stored rank and the rank of his career score
+     (fighter + bomber), rank_guns_state(session) (kept on the session), rank_guns_on_spawn, rank_guns_drop, rank_guns_status.
+     Hooks: guns_on_spawn -> the account is looked up at EVERY spawn; the pilot is told once per arena entry ('Your guns are HOT.
+     Accounts with a pilot above First Lieutenant have cold guns here.' / 'GUNS COLD for you in this arena: hot guns only up to
+     First Lieutenant.' + 'Your account holds a higher rank - your hits do not register here.'). guns_drop -> when the room is not
+     cold and no event hold is on, the rank rule is asked: a cold pilot's report is dropped, he is reminded at most every 8 s, the
+     log counts ('[GUNS] dropped .. (cold guns by the rank rule ..)'). _handle_tank_hit_51 -> a cold pilot's hit report is dropped
+     whole (tanks, trains, lorries, ships, and the hits-on-record that would credit him a later crash of the plane he shot at).
+     A damage report reads no database (it uses what the spawn found) unless the arena's rank changed meanwhile. An AI host is
+     never held. A room-wide ##GunsCold / an event hold come first, with their own lines. The three hooks call the new functions
+     through globals().get(..) so the eleven older guns tests, which load guns_drop alone, run unchanged. Console `rankguns
+     [on|off]` (server switch RANK_GUNS_ENABLED, ON) lists the arenas with the rule and who is in them with which guns.
+  CHANGE (web_server.py, sha1 2fdf78a092ec; before: _scratch\web_server.py.bak_pre_1214 89644796cbbe; patch _scratch\patch_web_1214.py):
+     Edit Arena > General, between Scoring and Win condition: 'Hot guns by rank (rookie arena)' - the tick box 'Hot guns only for
+     accounts whose pilots are all at or below this rank' and the box 'Highest rank with hot guns' (thirteen ranks, First
+     Lieutenant chosen). Saved with the page; unticked keeps the rank. An arena's creator can set it on his own arena like the
+     other settings.
+  WHAT IT DOES NOT DO: it cannot tell a veteran on a NEW ACCOUNT from a new pilot (the server knows accounts). Collisions are the
+     clients' own physics - a cold pilot can still ram. A cold pilot can be shot (the request says so: instructors are targets).
+     A pilot promoted past the rank in flight keeps hot guns until his next spawn. The room-wide ##GunsCold does NOT drop the
+     msg 51 hit report (as before) - only the rank rule does.
+  ALSO: MODERATION.md - row `rankguns [on|off]` (before: _scratch\MODERATION.md.bak_pre13b).
+  CHECKED: _scratch\test_13b.py 46 / 0 on a copy of the database (the account's rank from stored rank, edited score, bomber score;
+     rule off; ticked at the default rank; the lines to a new pilot and to a veteran, once per arena entry; 63 reports of a
+     veteran dropped and 60 of a new pilot passed with 0 database reads and one reminder; the hit report; another rank; the
+     setting changed in flight; a promotion; the server switch; an AI host; another arena; ##GunsCold; a database that cannot be
+     read; the console; the web page: the box in the General tab, save ticked / another rank / unticked / nonsense). The page
+     drawn and looked at (_scratch\preview_arena_page.py). test_8z_guns, test_9a_guns, 9j, 9k, 9r, 9z, 10i, 10k, 10u, 11c, 11k,
+     12a..12z, 13a and the three web tests pass. Compiled with Python 3.10.
+  SEEN WHILE TESTING, NOT FROM THIS CHANGE (the same on the banked v968f12x-stable): test_9g / 9h / 9i stop in their own helper
+     (last83), test_9n on a missing name; test_10n's 'pilot-loss points are charged' reads 0 -> 0 because the local pilot's score
+     is 0 since the score reset of 12-13.
+  NOT TRIED: in the game - no client has spawned in an arena with the rule on.
+  Nothing deployed, not banked (bank: v968f12x-stable; on top, unbanked: v968f12y + web b, v968f12z + web c, v968f13a + scripts 19,
+     v968f13b + web 1214).
