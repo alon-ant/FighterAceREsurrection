@@ -359,7 +359,7 @@ for _stream in (sys.stdout, sys.stderr):
 # what a session log is read against when reconstructing which code served a run - so it must never
 # drift from the docstring again. v286 shipped with the banner still hardcoded to 'v285', which made
 # a live log claim the wrong build and sent a diagnosis down the wrong path. Bump VERSION only.
-VERSION = 'v968f12x-stable'
+VERSION = 'v968f13a'
 
 HOST = "0.0.0.0"; PORT = 38999
 FA_EPOCH = 0x7C558180; STATUS_INDEX = 0x1FF
@@ -10135,6 +10135,14 @@ def console_handler():
                                   'self': "a channel-4 chat line under each reader's own name (the old form)"}[BANNER_SENDER]
                                + f'. {HOST_ROSTER_NAME} in the entry roster: {"on" if HOST_ROSTER_ENABLED else "off"} ({_gave} of {_in} pilot(s) in arenas have it). '
                                  f'Sysop hosts: {"; ".join(_hh) or "none"}. `bannerhost flash|host|sysop|self`')
+            elif cmd == 'conduct':
+                # v968f12z: conduct [on|off] - the staff-only conduct log (Esc / quit / connection lost in the air, chute kills)
+                _a = (parts[1].split() if len(parts) > 1 else [])
+                if _a and _a[0].lower() in ('on', 'off'):
+                    globals()['CONDUCT_LOG'] = (_a[0].lower() == 'on')
+                log('CONSOLE', f'conduct log = {"ON" if CONDUCT_LOG else "off"} ({len(_CONDUCT_Q)} row(s) waiting to be written) - '
+                               f'`conduct on|off`. Written to the table pilot_conduct; the list is on the web admin page '
+                               f'/admin/conduct (staff only). It changes nothing a pilot is booked.')
             elif cmd == 'baildeath':
                 # v968f10n: baildeath [on|off] - server switch for the arena setting 'a bail-out counts as a death'
                 _a = (parts[1].split() if len(parts) > 1 else [])
@@ -12628,6 +12636,11 @@ AIPL_DRAIN              = True       # v968f12w `aihost drain on|off`: the host 
 AIPL_DRAIN_GAP_S        = 5.0        # at most one aircraft of a host leaves in this many seconds
 AIPL_SP_DELAY_MS        = 0          # v968f12x `aihost spdelay <ms>`, A TEST AID: the start-place answer to an AI host is held back this long (0 = at once)
 AIPL_DRAIN_DEAF_S       = 20.0       # an aircraft the host still flies this long after it was asked to delete it: the host does not obey -> no more drain
+AIPL_FENCE              = True       # v968f13a `aihost fence on|off`: an AI aircraft that stays outside the area is taken out (see aipl_fence_tick)
+AIPL_FENCE_M            = 13000.0    # `aihost fence <km>`: the area = the box around all scenes of the arena's map + this much
+AIPL_FENCE_S            = 20.0       # outside for this long -> out
+AIPL_FENCE_GAP_S        = 3.0        # at most one aircraft of a host is taken out in this many seconds
+AIPL_FENCE_FORGET_SCRIPT = 19        # a host script of this number or later gives a slot up itself when its aircraft stays outside
 
 def aipl_wreck_start(s, victim, o, typ, entry, hunter, killer, raw33, now):
     """The host's msg 33 says this aircraft is lost (pilot out or dead): it stays on the pilots' clients as a wreck.
@@ -12933,6 +12946,9 @@ def aihost_coords(s, pl):
                     s.__dict__['_aih_drain_deaf'] = True
                     log('AIHOST', f'{s.current_pilot}: aircraft 0x{onum:04x} was retired {now - s.__dict__["_aih_retired"][onum]:.0f} s ago and the host STILL FLIES IT - '
                                   f'it does not delete an aircraft of its own when asked. No further aircraft is taken out for this host; the pilots do not see this one.', level='INFO')
+            if o is None and onum in (s.__dict__.get('_aih_retired') or ()):      # v968f13a
+                s.__dict__.setdefault('_aih_retired_seen', {})[onum] = now
+                ai_onum_released(onum)                      # still flown by the host: its number is not handed out again
             if o is None:
                 # v968f12m: an aircraft we have just taken out (its pilot bailed - msg 33) is sent on by the host until
                 # the wreck is down (run of 12-10 23:44:37: '0x0107, which is not one of its confirmed aircraft - the rest
@@ -13000,6 +13016,10 @@ def aihost_coords(s, pl):
         for onum, o in list(AIPL.items()):
             if o['host'] is s and now - o['seen'] > AIPL_STALE_S:
                 aipl_remove(onum, '(the host stopped sending it)')
+        try:
+            aipl_fence_tick(s, now)                         # v968f13a
+        except Exception:
+            logx('AIHOST', 'fence tick failed')
     return n
 
 def aipl_remove(onum, why='', entry_pkt=None, tell=True):
@@ -13209,6 +13229,182 @@ def aipl_drop_far(s, x, y, why=''):
             _aipl_delete_on(s, onum, why); _aipl_forget(o, addr); n += 1
     return n
 
+# --- v968f13a: THE FENCE ---------------------------------------------------------------------------------------------
+# Alon 12-14 10:07 (the host now runs on Taurus' machine, live, Nations at War II): 'they all appear to have flown off the
+# map. this isn't good'. 12-13 08:55 already: 'some aircraft just went a flew off the edges of the map for no reason'.
+# His own client log of that morning (messages03, 34 minutes in the arena): the AI pilots are in his player list and not
+# one AI aircraft was ever created on his client - none came within AIPL_CREATE_M of him.
+# The host's arena has LimitedFuel=no: an aircraft that leaves never comes down, and the script only makes a new aircraft
+# for a slot whose aircraft is GONE (Exist() false) - so every aircraft that wanders off keeps its slot for good, and after
+# enough hours the arena is 20 names in the list and nobody in the sky. Nations at War II is small: its ten scenes lie
+# within 11.5 km of the middle, the map's edge is 32.8 km out - four minutes of straight flight.
+# WHY they leave is not known from here (no log of the live server at hand); the LEAVING line below says, for every aircraft
+# that crosses, where it was, its heading and speed, its age, the nearest enemy and its frame flags.
+# THE FENCE: the area is the box around all scenes of the arena's map (fa_scene_profiles_trnNN.json) + AIPL_FENCE_M.
+# An AI aircraft outside it for AIPL_FENCE_S is taken out:
+#   the pilots' clients: an ordinary delete for whoever holds it (as when the host stops sending an aircraft); its pilot
+#     goes to the hangar and takes the next aircraft the host makes for his country - the player list does not change;
+#   the host: msg 3 for its number, the request the drain uses (FA.exe: msg 3 -> DelObject 0x7e5370 -> the plane leaves the
+#     world 0x4b2640 -> PLNGROUP::remove 0x4e9d30 -> an empty group goes -> Exist() false: the same end as a kill). The
+#     script then makes a new aircraft for the free slot, at the front.
+# That request had never been seen to work (no country has had three real pilots), so the FIRST one is a probe: nothing
+# else is taken out until the host has stopped sending that aircraft ('obeys') or still sends it AIPL_DRAIN_DEAF_S later
+# ('deaf', the drain's own test). A deaf host with a script before AIPL_FENCE_FORGET_SCRIPT keeps its aircraft (taking
+# them off the pilots would only empty the list); with script 19+ (it gives a lost slot up itself) they are taken off the
+# pilots all the same. A number the host still flies is kept out of the number ring for as long as it sends it.
+# Wrecks are left alone. No scene table for the map -> no fence. Console: `aihost fence [on|off|<km>]`, `aihost where`.
+_AIPL_FENCE_BOX = {}
+
+def aipl_fence_box(room):
+    """(x0, y0, x1, y1, scenes) = the box around every scene of the room's map; None when its scenes are not known."""
+    try:
+        terr = _tbase(_probe_terrain_for_room(room))
+    except Exception:
+        return None
+    if terr in _AIPL_FENCE_BOX:
+        return _AIPL_FENCE_BOX[terr]
+    box = None
+    try:
+        sc = (scene_profiles_for(terr) or {}).get('scenes') or {}
+        pts = [(float(v['x']), float(v['y'])) for v in sc.values() if isinstance(v, dict) and v.get('x') is not None and v.get('y') is not None]
+        if pts:
+            box = (min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts), len(pts))
+    except Exception:
+        box = None
+    _AIPL_FENCE_BOX[terr] = box
+    return box
+
+def aipl_fence_beyond(room, pos):
+    """Metres an aircraft is outside the fence (0 or less = inside); None = no fence for this room or no position."""
+    box = aipl_fence_box(room)
+    if box is None or not pos:
+        return None
+    dx = max(box[0] - pos[0], 0.0, pos[0] - box[2]); dy = max(box[1] - pos[1], 0.0, pos[1] - box[3])
+    return math.hypot(dx, dy) - AIPL_FENCE_M
+
+def _aipl_fence_desc(o, now):
+    """Where an aircraft is and how it flies, for the log."""
+    pos = o.get('pos'); out = []
+    if pos:
+        out.append(f'at ({pos[0]:.0f}, {pos[1]:.0f}), {pos[2]:.0f} m up')
+    try:
+        v = aipl_vel(o['body'])
+        out.append(f'heading {math.degrees(math.atan2(v[0], v[1])) % 360.0:.0f} deg at {math.hypot(v[0], v[1]):.0f} m/s, climbing {v[2]:+.0f} m/s')
+    except Exception:
+        pass
+    out.append(f'{now - o.get("born", now):.0f} s old')
+    w = o.get('watch') or {}
+    near = w.get('near')
+    out.append(f'nearest enemy {near[2]} {near[0]:.0f} m' if near else 'no enemy near')
+    if w.get('fl'):
+        out.append(f'frame flags {w["fl"].hex()}')
+    return ', '.join(out)
+
+def aipl_fence_out(s, onum, o, beyond, now):
+    """Take one aircraft out because it stays outside the area. 1 = done."""
+    deaf = bool(s.__dict__.get('_aih_drain_deaf'))
+    forgets = int(s.__dict__.get('_aih_script') or 0) >= AIPL_FENCE_FORGET_SCRIPT
+    if deaf and not forgets:
+        return 0                                # the script keeps the slot: off the pilots' lists it would only be a name less
+    if now - s.__dict__.get('_aih_retire_at', 0.0) < AIPL_FENCE_GAP_S:
+        return 0
+    if not deaf and not s.__dict__.get('_aih_obeys') and s.__dict__.get('_aih_probe') is not None:
+        return 0                                # the first one asked for is still being watched
+    pl = o.get('pilot'); desc = _aipl_fence_desc(o, now); since = now - o.get('out_since', now)
+    told = aipl_remove(onum, '(it left the area)')
+    s.__dict__.setdefault('_aih_retired', {})[onum] = now
+    s.__dict__['_aih_retire_at'] = now
+    s.__dict__['_aih_fenced_n'] = s.__dict__.get('_aih_fenced_n', 0) + 1
+    if not deaf:
+        _submit_send(send_rel, s, build_msg13(bytes([0x03]) + struct.pack('<ff', 0.0, 0.0) + struct.pack('<H', onum & 0x7fff)),
+                     f'<- delete AI aircraft 0x{onum:04x} (it left the area: the host is asked to take it out of its world)', to=3.0)
+        if not s.__dict__.get('_aih_obeys'):
+            s.__dict__['_aih_probe'] = (onum, now)
+    log('AIHOST', f'{s.current_pilot}: aircraft 0x{onum:04x}' + (f' of {pl["name"]}' if pl else '') + f' (plane id {o.get("plane")}, country {o.get("camp")}) '
+                  f'TAKEN OUT - {beyond / 1000.0:.1f} km outside the area for {since:.0f} s; {desc}; {told} pilot(s) held it; '
+                  + ('its pilot waits in the hangar; ' if pl else '')
+                  + ('the host is deaf to delete requests - its script gives the slot up itself' if deaf else
+                     'the host is asked to delete it' + ('' if s.__dict__.get('_aih_obeys') else ' (the FIRST request to this host - watched before any other aircraft is taken out)'))
+                  + f'; taken out for leaving so far: {s.__dict__["_aih_fenced_n"]}', level='INFO')
+    return 1
+
+def aipl_fence_tick(s, now):
+    """Every 5 s for a host (the janitor of aihost_coords): who is outside the area, who has been for too long."""
+    probe = s.__dict__.get('_aih_probe')
+    if probe is not None and now - probe[1] > AIPL_DRAIN_DEAF_S + 5.0:
+        s.__dict__.pop('_aih_probe', None)
+        if not s.__dict__.get('_aih_drain_deaf'):
+            _seen = (s.__dict__.get('_aih_retired_seen') or {}).get(probe[0], 0.0)
+            s.__dict__['_aih_obeys'] = True
+            log('AIHOST', f'{s.current_pilot}: the host DELETED aircraft 0x{probe[0]:04x} when asked (its last frame came '
+                          f'{max(0.0, _seen - probe[1]):.1f} s after the request, none since) - taking an aircraft out works on this host', level='INFO')
+    if not AIPL_FENCE:
+        return 0
+    n = 0
+    for onum, o in list(AIPL.items()):
+        if o.get('host') is not s or o.get('wreck') is not None:
+            continue
+        d = aipl_fence_beyond(o.get('room'), o.get('pos'))
+        if d is None:
+            continue
+        if d <= 0.0:
+            if o.pop('out_since', None) is not None:
+                log('AIHOST', f'{s.current_pilot}: aircraft 0x{onum:04x}' + (f' of {o["pilot"]["name"]}' if o.get('pilot') else '')
+                              + ' is back inside the area', level='INFO')
+            continue
+        if 'out_since' not in o:
+            o['out_since'] = now
+            log('AIHOST', f'{s.current_pilot}: aircraft 0x{onum:04x}' + (f' of {o["pilot"]["name"]}' if o.get('pilot') else '')
+                          + f' (plane id {o.get("plane")}, country {o.get("camp")}) is LEAVING the area: {d / 1000.0:.1f} km outside the scenes\' box + '
+                          f'{AIPL_FENCE_M / 1000.0:g} km; {_aipl_fence_desc(o, now)}', level='INFO')
+            continue
+        if now - o['out_since'] >= AIPL_FENCE_S:
+            n += aipl_fence_out(s, onum, o, d, now)
+    return n
+
+def aipl_fence_brief():
+    hosts = [p for p in list(sids.values()) if getattr(p, 'is_ai_host', False)]
+    return (f'; fence = {"on" if AIPL_FENCE else "off"} (`aihost fence on|off|<km>`: an AI aircraft more than {AIPL_FENCE_M / 1000.0:g} km outside the box '
+            f'around the map\'s scenes for {AIPL_FENCE_S:.0f} s is taken out and the host asked to delete it, so its script makes a new one; '
+            f'`aihost where` lists where they all are; taken out so far: '
+            f'{[(p.current_room, p.__dict__.get("_aih_fenced_n", 0), "DEAF" if p.__dict__.get("_aih_drain_deaf") else ("obeys" if p.__dict__.get("_aih_obeys") else "not known yet"), p.__dict__.get("_aih_script")) for p in hosts] or "-"}'
+            f' = (room, aircraft, does the host delete when asked, script number))')
+
+def aipl_fence_console(a, src='console'):
+    """`aihost fence [on|off|<km>]` and `aihost where`."""
+    global AIPL_FENCE, AIPL_FENCE_M
+    now = time.time()
+    if a[0].lower() == 'fence' and len(a) >= 2:
+        if a[1].lower() in ('on', 'off'):
+            AIPL_FENCE = (a[1].lower() == 'on')
+        else:
+            try:
+                AIPL_FENCE_M = max(2000.0, min(200000.0, float(a[1]) * 1000.0))
+            except Exception:
+                pass
+        for _o in AIPL.values():
+            _o.pop('out_since', None)
+    if a[0].lower() == 'where':
+        rows = 0
+        for onum, o in sorted(AIPL.items(), key=lambda kv: (kv[1].get('room') or 0, kv[1].get('camp') or 0, kv[0])):
+            box = aipl_fence_box(o.get('room')); pos = o.get('pos'); d = aipl_fence_beyond(o.get('room'), pos)
+            mid = (f'{math.hypot(pos[0] - (box[0] + box[2]) / 2.0, pos[1] - (box[1] + box[3]) / 2.0) / 1000.0:.1f} km from the middle of the scenes'
+                   if (box and pos) else 'no scene table for this map')
+            log('CONSOLE', f'  0x{onum:04x} {(o.get("pilot") or {}).get("name") or "-"}: room {o.get("room")}, country {o.get("camp")}, plane id {o.get("plane")}, '
+                           + _aipl_fence_desc(o, now) + f'; {mid}; '
+                           + ('falling (a wreck)' if o.get('wreck') is not None else
+                              ('-' if d is None else ('inside the area' if d <= 0.0 else
+                               f'{d / 1000.0:.1f} km OUTSIDE the area' + (f' for {now - o["out_since"]:.0f} s' if o.get('out_since') else '')))))
+            rows += 1
+        if not rows:
+            log('CONSOLE', '  no AI aircraft')
+    boxes = {}
+    for o in AIPL.values():
+        boxes.setdefault(o.get('room'), aipl_fence_box(o.get('room')))
+    log('CONSOLE', f'aihost fence (by {src})' + aipl_fence_brief().lstrip(';') + '; the scenes\' box by room: '
+                   + (', '.join(f'{r}: ' + (f'x {b[0] / 1000.0:.1f}..{b[2] / 1000.0:.1f} km, y {b[1] / 1000.0:.1f}..{b[3] / 1000.0:.1f} km ({b[4]} scenes)' if b else 'not known - no fence')
+                                for r, b in sorted(boxes.items(), key=lambda kv: kv[0] or 0)) or '-'))
+
 def aipl_real_counts(room):
     """Real pilots of a room by country 0..4 (the AI host is not one) - what the host's PlayerCount should read."""
     c = [0, 0, 0, 0, 0]
@@ -13327,6 +13523,16 @@ def aihost_script_number(s, v):
             log('AIHOST', f'{s.current_pilot}: the script counts real pilots by country (US GB SU GE JP) {hc}; the server has {sc}'
                           + ('' if hc == sc else ' - NOT THE SAME: the script fills the countries by its own count'), level='INFO')
         return True
+    if 900000 <= v <= 999999:                               # v968f13a, script 19: an aircraft crossed the script's own fence
+        _slot = (v - 900000) // 100; _tk = (v - 900000) // 10 % 10; _dm = (v - 900000) % 10
+        log('AIHOST', f'{s.current_pilot}: the script reports slot {_slot} (country {_slot // 4}, {"hunter" if _slot % 4 < 2 else "guard"} place {_slot % 4}) '
+                      f'OUTSIDE its fence: task {_tk} ({ {0: "none", 1: "user", 2: "go to", 3: "attack", 4: "defense", 5: "move"}.get(_tk, "?") }), '
+                      f'damage {_dm * 10}..{_dm * 10 + 9} % - it is sent home', level='INFO')
+        return True
+    if 40000 <= v < 40020:                                  # v968f13a, script 19: it stayed outside - the script gives the slot up
+        log('AIHOST', f'{s.current_pilot}: the script GIVES UP slot {v - 40000} (country {(v - 40000) // 4}): its aircraft stayed outside the fence '
+                      f'and was not deleted - a new aircraft will be made for the slot', level='INFO')
+        return True
     return False
 
 def aihost_text_66(s, pl):
@@ -13336,6 +13542,11 @@ def aihost_text_66(s, pl):
     if len(d) < 5:
         return True
     camp = d[1]; text = d[4:].split(b'\x00')[0].decode('latin1', 'replace')
+    if 'script ' in text and ' started' in text:            # v968f13a: which script the host runs ('AI arena script 18 started; ..')
+        try:
+            s.__dict__['_aih_script'] = int(text.split('script ', 1)[1].split()[0])
+        except Exception:
+            pass
     if text.isdigit() and len(text) <= 9:                   # v968f12w: a number can be a request of the script
         try:
             if aihost_script_number(s, int(text)):
@@ -13436,6 +13647,8 @@ def ai_host_console(args, src='console'):
     """`aihost` | `aihost on|off` | `aihost account <name>|none` | `aihost room <id>|own`"""
     global AI_HOST_ENABLED, AI_HOST_ROOM, AIPL_WATCH, AIPL_GUNS, AIPL_NAMES, AIPL_WRECKS, AIPL_WEB, AIPL_WRECK_RATES, AIPL_WRECK_HZ, AIPL_TEXT, AI_HOST_BYNAME, AIPL_SCORE, AIPL_DRAIN, AIPL_SP_DELAY_MS
     a = [x for x in (args or '').split() if x]
+    if a and a[0].lower() in ('fence', 'where'):                                        # v968f13a
+        return aipl_fence_console(a, src)
     if len(a) >= 2 and a[0].lower() == 'watch' and a[1].lower() in ('on', 'off'):       # v968f12l
         AIPL_WATCH = (a[1].lower() == 'on')
         for _o in AIPL.values():
@@ -13539,7 +13752,8 @@ def ai_host_console(args, src='console'):
                    f'{[(p.current_room, p.__dict__.get("_aih_retired_n", 0), "DEAF" if p.__dict__.get("_aih_drain_deaf") else "ok", (p.__dict__.get("_aih_pc") or [None])[0]) for p in hosts] or "-"}'
                    f' = (room, aircraft, host obeys, real pilots by country as the script counts them)); '
                    f'spdelay = {AIPL_SP_DELAY_MS:g} ms (`aihost spdelay <ms>`, A TEST AID, 0 = off: the start-place answer to an AI host is held back, as if the host were that '
-                   f'far from the server - the live run of 12-13 measured 120..160 ms; leave it 0 on the live server)')
+                   f'far from the server - the live run of 12-13 measured 120..160 ms; leave it 0 on the live server)'
+                   + (globals().get('aipl_fence_brief') or (lambda: ''))())
 
 def build_appspace_pkt_exact(data_bytes):
     """Like build_appspace_pkt but the payload is the EXACT length of data_bytes -
@@ -13785,19 +13999,26 @@ def _stats_conn():
                      "room_id INTEGER NOT NULL DEFAULT 0, squadron_id INTEGER DEFAULT 0, online_s INTEGER DEFAULT 0, "
                      "kills INTEGER DEFAULT 0, triggers INTEGER DEFAULT 0, PRIMARY KEY (day, pilot, room_id))")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_psd_day ON pilot_stats_daily(day)")
+        try:                                             # v968f12y: ship credits per day (the 'ship kills' board)
+            if 'ships' not in [r[1] for r in conn.execute("PRAGMA table_info(pilot_stats_daily)").fetchall()]:
+                conn.execute("ALTER TABLE pilot_stats_daily ADD COLUMN ships INTEGER DEFAULT 0")
+        except Exception:
+            pass
         conn.commit()
         _STATS_TABLE_OK = True
     return conn
 
 def stats_add_many(rows):
-    """rows: [(pilot, room_id, online_s, kills, triggers)] - one transaction."""
+    """rows: [(pilot, room_id, online_s, kills, triggers[, ships])] - one transaction."""
     if not rows:
         return
     day = time.strftime('%Y-%m-%d', time.gmtime())
     conn = _stats_conn()
     _sqc = {}                                        # v892f5: one squadron lookup per pilot per flush
     try:
-        for pilot, room_id, on, k, tr in rows:
+        for _row in rows:
+            pilot, room_id, on, k, tr = _row[:5]
+            sh = _row[5] if len(_row) > 5 else 0         # v968f12y
             if not pilot:
                 continue
             if pilot not in _sqc:
@@ -13806,16 +14027,16 @@ def stats_add_many(rows):
                 except Exception:
                     _sqc[pilot] = 0
             sid = _sqc[pilot]
-            conn.execute("INSERT INTO pilot_stats_daily (day, pilot, room_id, squadron_id, online_s, kills, triggers) "
-                         "VALUES (?,?,?,?,?,?,?) ON CONFLICT(day, pilot, room_id) DO UPDATE SET "
+            conn.execute("INSERT INTO pilot_stats_daily (day, pilot, room_id, squadron_id, online_s, kills, triggers, ships) "
+                         "VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(day, pilot, room_id) DO UPDATE SET "
                          "online_s=online_s+excluded.online_s, kills=kills+excluded.kills, "
-                         "triggers=triggers+excluded.triggers, squadron_id=excluded.squadron_id",
-                         (day, pilot, int(room_id or 0), sid, int(on), int(k), int(tr)))
+                         "triggers=triggers+excluded.triggers, ships=COALESCE(ships,0)+excluded.ships, squadron_id=excluded.squadron_id",
+                         (day, pilot, int(room_id or 0), sid, int(on), int(k), int(tr), int(sh)))
         conn.commit()
     finally:
         conn.close()
 
-def stats_add(pilot, room_id=None, online_s=0, kills=0, triggers=0):
+def stats_add(pilot, room_id=None, online_s=0, kills=0, triggers=0, ships=0):
     """v892f5: QUEUED - kills and triggers are recorded on the packet path, so the database write
     (open, upsert, commit = an fsync) happens on the stats thread within STATS_FLUSH_S instead."""
     if not pilot:
@@ -13824,11 +14045,188 @@ def stats_add(pilot, room_id=None, online_s=0, kills=0, triggers=0):
         s = next((x for x in get_all_sessions() if getattr(x, 'current_pilot', None) == pilot), None)
         room_id = getattr(s, 'current_room', None) if s is not None else None
     with _STATS_Q_LOCK:
-        _STATS_Q.append((pilot, room_id or 0, online_s, kills, triggers))
+        _STATS_Q.append((pilot, room_id or 0, online_s, kills, triggers, ships))
 
 _STATS_Q = []
 _STATS_Q_LOCK = threading.Lock()
 STATS_FLUSH_S = 5.0
+
+# --- v968f12z: THE CONDUCT LOG (staff only) --------------------------------------------------------------------------
+# Taurus via Alon 12-13: 'a section for tracking for escaping out or crashing out? Same for chute shooters?' - Alon: yes,
+# 'private to admins only'. Nothing here changes what a pilot is booked: it WRITES DOWN what the server already sees.
+# One row in pilot_conduct per event, shown on the web admin page /admin/conduct (never to the pilots):
+#   esc    he left the flight with Esc while the plane was moving. The client says so itself: msg 83 [1] goes out right
+#          before the plane's delete (messages02 12-06 10:07:59 'out 83'2' then 'out 3'14', MissExitCode 21; all 55 exits
+#          with exit flag 0x10 in the client logs, none of the deaths - those send msg 24; msg 83 [0] = into the world).
+#          Server logs: 67 plane deletes follow a msg 83 [1], all within 26 ms - 62 direct ([00220000|5301]) and 5 behind
+#          a 4-byte prefix ([..|00220000|5301], July); both forms set the mark.
+#          FA.exe FUN_0045e3c0: with damage at or over the client's threshold and a killer on record the Esc becomes exit
+#          code 5 ('X has destroyed You' - the kill is booked like any other); under the threshold it stays 26 = a clean
+#          exit and nothing is booked. The row says which of the two it was.
+#   quit   the client closed its connection while he was in the air (vcncDisconnect - the game was shut down)
+#   drop   the connection went silent while he was in the air (crash to desktop, cable, power, a killed process - the
+#          server cannot tell these apart)
+#   chute  he shot a pilot under his parachute (the PILOTKILL booking; `other` = the victim)
+# For esc / quit / drop the row carries: was the plane damaged by a pilot, how many seconds before the exit the last hit
+# landed, who the last hitter was, and whether a loss was booked. Rows are queued and written by the stats thread, never
+# on the packet path. Kill switch CONDUCT_LOG; console `conduct [on|off]`.
+CONDUCT_LOG = True
+CONDUCT_KINDS = ('esc', 'quit', 'drop', 'chute')
+CONDUCT_WHAT = {'esc': 'left the flight with Esc while moving', 'quit': 'closed the game while in the air',
+                'drop': 'lost the connection while in the air', 'chute': 'shot a pilot under his parachute'}
+CONDUCT_ESC_WINDOW_S = 3.0        # msg 83 [1] this long before the plane's delete = that delete is an Esc exit
+CONDUCT_Q_MAX = 2000
+_CONDUCT_Q = []
+_CONDUCT_Q_LOCK = threading.Lock()
+_CONDUCT_TABLE_OK = False
+
+def conduct_note(kind, pilot, room_id=None, other=None, damaged=False, hit_age=None, booked=False, detail=''):
+    """Queue one row of the conduct log. True when it was taken."""
+    if not CONDUCT_LOG or not pilot or kind not in CONDUCT_KINDS:
+        return False
+    try:
+        _ha = None if hit_age is None else int(max(0, min(float(hit_age), 86400)))
+    except Exception:
+        _ha = None
+    row = (time.time(), str(pilot), kind, int(room_id or 0), str(other) if other else '', 1 if damaged else 0, _ha,
+           1 if booked else 0, str(detail or '')[:240])
+    with _CONDUCT_Q_LOCK:
+        if len(_CONDUCT_Q) >= CONDUCT_Q_MAX:
+            return False
+        _CONDUCT_Q.append(row)
+    log('CONDUCT', f'{pilot}: {CONDUCT_WHAT[kind]} (room {room_id})'
+                   + (f' - {"victim" if kind == "chute" else "last hitter"} {other}' if other else '')
+                   + ('' if kind == 'chute' else (f' - plane {"DAMAGED by a pilot" if damaged else "not damaged by a pilot"}'
+                                                  + (f', last hit {_ha} s before' if _ha is not None else '')
+                                                  + f', {"a loss was booked" if booked else "nothing booked"}'))
+                   + (f' | {detail}' if detail else '') + ' [staff log]')
+    return True
+
+def conduct_flush():
+    """Write the queued rows (stats thread). Returns how many."""
+    global _CONDUCT_TABLE_OK
+    with _CONDUCT_Q_LOCK:
+        rows = list(_CONDUCT_Q); _CONDUCT_Q.clear()
+    if not rows:
+        return 0
+    try:
+        conn = sqlite3.connect(DB_PATH, timeout=5)
+        try:
+            if not _CONDUCT_TABLE_OK:
+                conn.execute("CREATE TABLE IF NOT EXISTS pilot_conduct (id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL NOT NULL, "
+                             "day TEXT NOT NULL, pilot TEXT NOT NULL, kind TEXT NOT NULL, room_id INTEGER DEFAULT 0, "
+                             "other TEXT DEFAULT '', damaged INTEGER DEFAULT 0, hit_age_s INTEGER, booked INTEGER DEFAULT 0, "
+                             "detail TEXT DEFAULT '')")
+                conn.execute("CREATE INDEX IF NOT EXISTS idx_conduct_day ON pilot_conduct(day)")
+                conn.execute("CREATE INDEX IF NOT EXISTS idx_conduct_pilot ON pilot_conduct(pilot)")
+            conn.executemany("INSERT INTO pilot_conduct (ts, day, pilot, kind, room_id, other, damaged, hit_age_s, booked, detail) "
+                             "VALUES (?,?,?,?,?,?,?,?,?,?)",
+                             [(r[0], time.strftime('%Y-%m-%d', time.gmtime(r[0]))) + tuple(r[1:]) for r in rows])
+            conn.commit()
+            _CONDUCT_TABLE_OK = True
+        finally:
+            conn.close()
+    except Exception:
+        with _CONDUCT_Q_LOCK:                           # a busy database: keep the rows for the next round
+            if len(_CONDUCT_Q) + len(rows) <= CONDUCT_Q_MAX:
+                _CONDUCT_Q[0:0] = rows
+        raise
+    return len(rows)
+
+def conduct_plane_state(s, onum):
+    """What is on record about this plane right now - read BEFORE an exit is scored (the scoring takes the latches away):
+    {'t', 'onum', 'room', 'damaged', 'hit_age', 'hitter', 'move'}. Hits from before this plane's own spawn (a recycled
+    object number) do not count, nor do his own bombs."""
+    now = time.time()
+    born = float(s.__dict__.get('_obj_confirmed_at') or 0.0)
+    hitter = None; age = None; marked = False
+    lh = PLANE_LAST_HIT.get(onum) if onum is not None else None
+    try:
+        if lh and lh[0] != onum and float(lh[1]) >= born:
+            hitter = lh[2] or None; age = now - float(lh[1]); marked = True
+    except Exception:
+        pass
+    pk = PENDING_KILL.get(onum) if onum is not None else None
+    try:
+        if pk and pk.get('killer') not in (None, onum) and float(pk.get('at') or now) >= born:
+            marked = True
+            _a = now - float(pk.get('at') or now)
+            if hitter is None or age is None or _a < age:
+                _p, _ = _peer_owning_object(s, pk.get('killer'))
+                _nm = getattr(_p, 'current_pilot', None) if _p is not None else None
+                if _nm and not getattr(_p, 'is_ai_host', False):
+                    hitter = _nm
+            if age is None or _a < age:
+                age = _a
+    except Exception:
+        pass
+    if getattr(s, 'took_damage', False):
+        marked = True
+        _a = now - float(getattr(s, 'last_damaged_at', 0.0) or 0.0)
+        if _a < 86400 and (age is None or _a < age):
+            age = _a
+    return {'t': now, 'onum': onum, 'room': getattr(s, 'current_room', None), 'damaged': marked, 'hit_age': age,
+            'hitter': hitter, 'move': plane_movement(s)}
+
+def conduct_exit_pre(s, onum):
+    """At the pilot's own plane delete, before it is scored: the plane's state, or None when this exit is nobody's
+    business (an AI host, a pilot under his canopy - the plane is an empty husk -, a server shutdown)."""
+    if not CONDUCT_LOG or getattr(s, 'is_ai_host', False) or not getattr(s, 'current_pilot', None):
+        return None
+    if getattr(s, 'para_obj_number', None) is not None or getattr(s, '_soft_boot', False):
+        return None
+    if onum is not None and getattr(s, 'bailed_plane_obj', None) == onum:
+        return None
+    _cf = s.__dict__.get('_chute_fate')
+    if _cf is not None and _cf[0] is not None and _cf[0] == onum:
+        return None
+    return conduct_plane_state(s, onum)
+
+def conduct_exit_post(s, pre, exitb, mec_nib, se, killer):
+    """After the exit was scored: if the pilot left with Esc (msg 83 [1] just before) and the plane was moving, one
+    'esc' row. A death, a TAB, a re-fly or an exit from a parked plane leaves nothing."""
+    _lf = s.__dict__.pop('_left_flight_at', None)
+    if not pre or _lf is None or not (-1.0 <= pre['t'] - _lf <= CONDUCT_ESC_WINDOW_S):
+        return False
+    if pre['move'] < CRASH_MOVEMENT_MIN:
+        return False
+    _kn = getattr(killer, 'current_pilot', None) if killer is not None else None
+    _scores = scoring_mode_for_room(pre.get('room')) is not None
+    _booked = bool(_scores and (killer is not None or mec_nib != 0xa))
+    _dam = bool(pre['damaged'] or mec_nib == 5)
+    if mec_nib == 5:
+        _d = 'the client booked it as destroyed (damage over its limit, a killer on record)'
+    elif mec_nib == 0xa:
+        _d = ('damage under the client\'s limit: a clean exit, the hitter gets nothing' if _dam else 'a clean exit')
+    else:
+        _d = f'exit code {mec_nib}'
+    _d += f'; exit 0x{int(exitb) & 0xff:02x}, movement {int(pre["move"])}' + ('' if _scores else '; this arena does not score')
+    return conduct_note('esc', s.current_pilot, pre.get('room'), _kn or pre.get('hitter'), _dam, pre.get('hit_age'), _booked, _d)
+
+def conduct_disconnect(x, why, pk=None):
+    """A session of a pilot IN THE AIR ended without his plane's own exit (teardown, before the loss is booked)."""
+    if not CONDUCT_LOG or getattr(x, 'is_ai_host', False) or not getattr(x, 'current_pilot', None):
+        return False
+    _w = str(why or '').strip().strip('()').strip()
+    if 'arena reset' in _w or 'graceful' in _w or getattr(x, '_soft_boot', False):
+        return False                                    # the server's doing, not his
+    _kind = 'quit' if 'vcncDisconnect' in _w else 'drop'
+    _st = conduct_plane_state(x, getattr(x, 'my_obj_number', None))
+    _scores = scoring_mode_for_room(getattr(x, 'current_room', None)) is not None
+    _d = (_w or 'session ended') + ('; under his canopy' if getattr(x, 'para_obj_number', None) is not None else '') \
+        + ('' if _scores else '; this arena does not score')
+    return conduct_note(_kind, x.current_pilot, getattr(x, 'current_room', None), _st['hitter'], _st['damaged'] or bool(pk),
+                        _st['hit_age'], _scores, _d)
+
+def conduct_chute_kill(victim, killer, killer_name, penalised):
+    """A pilot was shot dead under his canopy and the shooter is a pilot (the PILOTKILL booking)."""
+    if not CONDUCT_LOG or not killer_name or (killer is not None and getattr(killer, 'is_ai_host', False)):
+        return False
+    _vn = getattr(victim, 'current_pilot', None)
+    if _vn and _vn == killer_name:
+        return False
+    _d = (f'{PILOT_KILL_SCORE:+d} points to the shooter, the victim lost his pilot' if penalised else 'this arena does not score')
+    return conduct_note('chute', killer_name, getattr(victim, 'current_room', None), _vn, False, None, bool(penalised), _d)
 
 def _stats_online_loop():
     _next_online = time.time() + STATS_ONLINE_TICK_S
@@ -13846,6 +14244,10 @@ def _stats_online_loop():
             stats_add_many(rows)
         except Exception:
             logx('STATS', 'stats writer failed')
+        try:
+            conduct_flush()                              # v968f12z: the staff conduct log
+        except Exception:
+            logx('CONDUCT', 'conduct log writer failed')
 
 # --- v891f5: MESSAGE OF THE DAY -------------------------------------------------------------------
 # motd.txt next to server.py (edited on the admin web page /admin/motd): every non-blank line is sent
@@ -24563,6 +24965,10 @@ def ship_kill_credit(onum, sh, killer, fam):
                 _bomber = is_bomber_plane(getattr(s_, 'plane_type', None)) if s_ is not None else False
                 _sc, _rk, _old = db_apply_score_delta(name, pts, bomber=_bomber, mode=_mode)
                 _ns = db_bump_pilot_counter(name, 'ai_ships', 1)
+                try:
+                    stats_add(name, room_id=room, ships=1)       # v968f12y: the week / month 'ship kills' board
+                except Exception:
+                    pass
                 try:
                     camp_stat_for_pilot(name, 'ship_assists', 1)
                 except Exception:
@@ -41378,6 +41784,10 @@ def _teardown_session(x, why='(session ended)', tag='SESSION', msg=None):
                 _pk = PENDING_KILL.get(x.my_obj_number)
                 log('DISCONNECT', f'{x.current_pilot} left while AIRBORNE {why} -> booked as '
                                   f'{"a kill for the last hitter" if _pk else "a crash"} (plane + pilot lost, aces reset)')
+                try:
+                    conduct_disconnect(x, why, _pk)       # v968f12z: before the booking takes the latch (conduct log)
+                except Exception:
+                    logx('CONDUCT', 'disconnect note failed')
                 score_on_death(x, b'', hunter_obj=None, victim_obj=x.my_obj_number, pilot_lost=True)
                 try:
                     if LIVE_ACE_TRACKING:
@@ -45176,6 +45586,10 @@ def _ingame_own_object_removed(s, tb, stored):
                                  f'(chute 0x{_ponum:04x} exit=0x{_pexit0:02x} '
                                  f'hunter=0x{(_phunterK or 0):04x}) -> +{PILOT_KILL_SCORE} score to '
                                  f'killer (NO plane kill), victim lost pilot +1 [v513f5]')
+                try:
+                    conduct_chute_kill(s, _pkkill, _pkname, _pksmode is not None)     # v968f12z (conduct log)
+                except Exception:
+                    logx('CONDUCT', 'chute-kill note failed')
             # v501f5 [BAIL-EXIT HUSK CTD]: the pilot exited to the menu while still under canopy
             # (parachuter removed with exit-to-HQ, MEC nibble 10). The empty bail plane is still
             # airborne; left alone it is torn down LATE during the client's ~GAME_DEF and a queued
@@ -45515,6 +45929,11 @@ def _ingame_own_object_removed(s, tb, stored):
         except Exception:
             logx('TOURNAMENT', 'exit hook failed')
 
+        _cd_pre = None
+        try:
+            _cd_pre = conduct_exit_pre(s, _onum)          # v968f12z: the plane's state before the exit is scored (conduct log)
+        except Exception:
+            logx('CONDUCT', 'exit pre-read failed')
         _killer = None; _kbailed = False
         if PILOT_FATE_SCORING:
             # v497f5: plane is lost on any DESTROY (bail plane MEC=5 / crash-land MEC=2 / crash MEC=1
@@ -45809,6 +46228,10 @@ def _ingame_own_object_removed(s, tb, stored):
             log('DEATH', f'{s.current_pilot} plane removed with exit=0x{exitb:02x} '
                          f'(MEC&0xf={mec_nib} SE={se}) -> re-fly/plane-swap, NOT a death')
 
+        try:
+            conduct_exit_post(s, _cd_pre, exitb, mec_nib, se, _killer)      # v968f12z: an Esc exit from a moving plane is written down
+        except Exception:
+            logx('CONDUCT', 'exit note failed')
         broadcast_object_delete_3(s, reason='(death)', clear_peer_created=False, killer=_killer,
                                   exit_byte=exitb, exit_entry=exit_entry)
         # v203: the 2009 host's AUTHORITATIVE credit - a separate msg-33 ScoreEvent to the
@@ -49568,6 +49991,10 @@ def handle_post_auth(s, cmd, pl):
     _h4=hx(stored[:4]) if len(stored)>=4 else hx(stored)
     _d4=hx(stored[4:8]) if len(stored)>=8 else (hx(stored[4:]) if len(stored)>4 else '')
     log('RX/REL/PL', f'  [{_h4}|{_d4}] +{hx(stored[8:8+80]) if len(stored)>8 else ""}')
+    if getattr(s, 'entered_game', False) and (
+            (len(stored) >= 6 and stored[4] == 0x53 and stored[5] == 1)
+            or (len(stored) == 10 and stored[4:8] == b'\x00\x22\x00\x00' and stored[8] == 0x53 and stored[9] == 1)):
+        s.__dict__['_left_flight_at'] = time.time()        # v968f12z: msg 83 [1] = he left the flight with Esc (conduct log)
     _ingame_msg_instrument(s, sub, stored)     # v258: dump watched types while a parachuter is alive
     _supply_msg_instrument(s, sub, cmd, stored)  # v263: capture supply/repair msgs (59/60/40/73)
     if sub == 0x39 and cmd == 0 and getattr(s, 'entered_game', False) and len(stored) >= 13:

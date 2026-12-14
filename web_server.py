@@ -3,6 +3,21 @@
 # main server file). Login / launcher / ladder / admin panel / arena settings / live console.
 #
 # CHANGELOG
+# 2026-12-13 (c): THE CONDUCT LOG, STAFF ONLY (Taurus via Alon: 'a section for tracking for escaping out or crashing out?
+#   Same for chute shooters?' - Alon: yes, 'private to admins only').
+#   * /admin/conduct (admins only, linked from the administration page): per pilot, how often he left a moving plane with
+#     Esc (damaged / got away with it / hit in the last 30 s / undamaged), closed the game or lost the connection in the
+#     air, and shot a pilot under his parachute - and the single events below it. Period, arena and pilot can be chosen.
+#     Reads the table pilot_conduct, written by server v968f12z. Nothing of it is shown to the pilots.
+#   * Delete pilot also removes his own conduct rows; a pilot rename carries them along (PILOT_REFS).
+# 2026-12-13 (b): LEADERS FOR EVERYBODY + SHIP KILLS (Taurus via Alon: 'Ship kills leaderboard for pilots/squads. Also, can
+#   we show current leaders to the public? right now it's just on the admin panel').
+#   * /leaders - the player / squadron of the week / month page without a login (the same code as /admin/leaders, which
+#     stays). Its arena box offers the arenas that have something in the chosen period. Linked from the ladder page
+#     and the dashboard.
+#   * a fourth pair of boards, 'Most ship kills' (pilots and squadrons), from pilot_stats_daily.ships - written by
+#     server v968f12y (one for every ship credit a pilot is booked). With an older server, or before the first ship
+#     goes down, the board reads 'No data yet'.
 # 2026-12-13: RELEASE SCORE RESET + DELETE PILOT (Alon: 'a database reset button that will reset the score across the
 #   entire database for the release of the game. it will reset all scores an ranks to 0 as if they just joined up' -
 #   'a delete button for pilots').
@@ -926,7 +941,8 @@ def _name_taken(conn, table, column, name):
 ACCOUNT_REFS = [('accounts', 'account_name'), ('pilots', 'account_name'),
                 ('room_players', 'account_name'), ('rooms', 'account_name')]
 PILOT_REFS   = [('pilots', 'pilot_name'), ('room_players', 'pilot_name'),
-                ('rooms', 'creator_pilot')]
+                ('rooms', 'creator_pilot'),
+                ('pilot_conduct', 'pilot'), ('pilot_conduct', 'other')]      # 2026-12-13 (c): the staff conduct log follows the name
 
 # 2026-12-13 [RELEASE SCORE RESET]. What 'as if they just joined up' sets to 0 on a pilot: every column that feeds the HQ
 # Scores screen (msg 25), the rank / aces (msg 88) and the three ladder boards. NOT these: who he is and what he may do.
@@ -1027,7 +1043,163 @@ def pilot_delete(conn, pilot):
     if 'pilot' in _table_cols(conn, 'pilot_stats_daily'):
         n = conn.execute("DELETE FROM pilot_stats_daily WHERE pilot=?", (pilot,)).rowcount
         done.append(f'pilot_stats_daily {n}')
+    if 'pilot' in _table_cols(conn, 'pilot_conduct'):                # 2026-12-13 (c): his own rows of the staff conduct log
+        n = conn.execute("DELETE FROM pilot_conduct WHERE pilot=?", (pilot,)).rowcount
+        done.append(f'pilot_conduct {n}')
     return rec, done
+
+# --- 2026-12-13 (c): THE CONDUCT LOG (staff only) ------------------------------------------------------------------------
+# The game server (v968f12z) writes one row per event into pilot_conduct:
+#   esc    the pilot left a MOVING plane with Esc         quit   his client closed its connection while he was in the air
+#   drop   his connection went silent while in the air    chute  he shot a pilot under his parachute (other = the victim)
+# with: damaged (a pilot had hit the plane), hit_age_s (seconds from the last hit to the exit), other (the last hitter),
+# booked (a loss was booked). This page only reads it. Admins only; nothing of it goes to the pilots.
+CONDUCT_KIND_LABEL = {'esc': 'Left with Esc, plane moving', 'quit': 'Game closed in the air',
+                      'drop': 'Connection lost in the air', 'chute': 'Shot a pilot in his parachute'}
+CONDUCT_PERIODS = (('1', 'Today'), ('7', 'Last 7 days'), ('30', 'Last 30 days'), ('90', 'Last 90 days'), ('all', 'Everything'))
+CONDUCT_FIRE_S = 30          # 'under fire': the last hit by a pilot landed this many seconds or less before he left
+CONDUCT_LIST_MAX = 300
+
+def conduct_page(q):
+    """The page /admin/conduct as HTML. q = the parsed query string (days, room, pilot, all)."""
+    import datetime as _dt
+    days = (q.get('days', ['7'])[0] or '7')
+    if days not in [k for k, _ in CONDUCT_PERIODS]:
+        days = '7'
+    room = (q.get('room', ['all'])[0] or 'all')
+    if not room.isdigit():
+        room = 'all'
+    pilot = (q.get('pilot', [''])[0] or '').strip()[:40]
+    show_all = q.get('all', ['0'])[0] == '1'
+    where = []; args = []
+    if days != 'all':
+        where.append("day >= ?")
+        args.append((_dt.datetime.now(_dt.timezone.utc).date() - _dt.timedelta(days=int(days) - 1)).isoformat())
+    if room != 'all':
+        where.append("room_id = ?"); args.append(int(room))
+    if pilot:
+        where.append("pilot = ? COLLATE NOCASE"); args.append(pilot)
+    summ = []; evs = []; rooms_seen = []; rname = {}; n_all = 0
+    conn = sqlite3.connect(SRV['db_path'])
+    try:
+        has = bool(_table_cols(conn, 'pilot_conduct'))
+        try:
+            rname = {int(r[0]): (r[1] or f'Arena {r[0]}') for r in conn.execute("SELECT room_id, room_name FROM rooms").fetchall()}
+        except Exception:
+            rname = {}
+        if has:
+            wsql = (' WHERE ' + ' AND '.join(where)) if where else ''
+            summ = conn.execute(
+                "SELECT pilot, SUM(kind='esc' AND damaged=1), SUM(kind='esc' AND damaged=1 AND booked=0), "
+                f"SUM(kind='esc' AND damaged=1 AND hit_age_s IS NOT NULL AND hit_age_s <= {int(CONDUCT_FIRE_S)}), "
+                "SUM(kind='esc' AND damaged=0), SUM(kind='quit' AND damaged=1), SUM(kind='quit'), "
+                "SUM(kind='drop' AND damaged=1), SUM(kind='drop'), SUM(kind='chute'), COUNT(*) "
+                "FROM pilot_conduct" + wsql + " GROUP BY pilot", args).fetchall()
+            ew = list(where) + ([] if show_all else ["NOT (kind='esc' AND damaged=0)"])
+            evs = conn.execute(
+                "SELECT ts, room_id, pilot, kind, other, damaged, hit_age_s, booked, detail FROM pilot_conduct"
+                + ((' WHERE ' + ' AND '.join(ew)) if ew else '') + " ORDER BY ts DESC, id DESC LIMIT ?",
+                args + [CONDUCT_LIST_MAX + 1]).fetchall()
+            rooms_seen = sorted({int(r[0] or 0) for r in conn.execute("SELECT DISTINCT room_id FROM pilot_conduct").fetchall()})
+            n_all = conn.execute("SELECT COUNT(*) FROM pilot_conduct").fetchone()[0]
+    finally:
+        conn.close()
+    def arena(rid):
+        return hesc(str(rname.get(int(rid or 0), f'Arena {rid}' if rid else '-')))
+    def num(v, warn=False):
+        v = int(v or 0)
+        if not v:
+            return "<td style='text-align:right; color:#bbb;'>&middot;</td>"
+        return f"<td style='text-align:right;{' font-weight:bold; color:#b02a37;' if warn else ''}'>{v}</td>"
+    def pair(a, b):
+        a = int(a or 0); b = int(b or 0)
+        if not b:
+            return "<td style='text-align:right; color:#bbb;'>&middot;</td>"
+        return f"<td style='text-align:right;'><strong>{a}</strong> of {b}</td>"
+    base = f"days={days}&room={room}"
+    summ = sorted(summ, key=lambda r: (-(int(r[1] or 0) + int(r[5] or 0) + int(r[7] or 0) + int(r[9] or 0)), -int(r[10] or 0), str(r[0]).lower()))
+    srows = ''
+    for r in summ:
+        link = f"/admin/conduct?{base}&pilot={urllib.parse.quote(str(r[0]))}&all=1"
+        srows += (f"<tr><td><a href='{hesc(link, quote=True)}'>{hesc(str(r[0]))}</a></td>"
+                  + num(r[1]) + num(r[2], warn=True) + num(r[3]) + num(r[4]) + pair(r[5], r[6]) + pair(r[7], r[8]) + num(r[9]) + "</tr>")
+    if not has:
+        stable = ("<p style='color:#888;'>Nothing recorded yet. The game server writes this table from v968f12z on - "
+                  "the first row creates it.</p>")
+    elif not summ:
+        stable = "<p style='color:#888;'>Nothing in this period.</p>"
+    else:
+        stable = ("<table><tr><th>Pilot</th><th style='text-align:right;'>Esc in flight,<br>plane damaged</th>"
+                  "<th style='text-align:right;'>... of those,<br>got away</th>"
+                  f"<th style='text-align:right;'>... hit {CONDUCT_FIRE_S} s or less<br>before</th>"
+                  "<th style='text-align:right;'>Esc in flight,<br>not damaged</th>"
+                  "<th style='text-align:right;'>Game closed in the air<br>(damaged of all)</th>"
+                  "<th style='text-align:right;'>Connection lost in the air<br>(damaged of all)</th>"
+                  "<th style='text-align:right;'>Chute kills</th></tr>" + srows + "</table>")
+    more = len(evs) > CONDUCT_LIST_MAX
+    erows = ''
+    for ts, rid, pl, kind, other, dmg, age, booked, detail in evs[:CONDUCT_LIST_MAX]:
+        when = time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(float(ts or 0)))
+        if kind == 'chute':
+            dcell = ''; acell = ''; out = 'penalty booked' if booked else 'not booked'
+        else:
+            dcell = 'yes' if dmg else 'no'
+            acell = '' if age is None else (f'<strong>{int(age)} s before</strong>' if int(age) <= CONDUCT_FIRE_S else f'{int(age)} s before')
+            if kind == 'esc':
+                out = 'loss booked' if booked else ('<strong>got away</strong>' if dmg else 'nothing to book')
+            else:
+                out = 'loss booked' if booked else 'not booked'
+        style = " style='background:#fdecea;'" if (kind == 'esc' and dmg and not booked) else ''
+        erows += (f"<tr{style}><td style='white-space:nowrap;'>{when}</td><td>{arena(rid)}</td><td>{hesc(str(pl))}</td>"
+                  f"<td>{hesc(CONDUCT_KIND_LABEL.get(kind, str(kind)))}</td><td>{hesc(str(other or ''))}</td><td>{dcell}</td>"
+                  f"<td style='white-space:nowrap;'>{acell}</td><td style='white-space:nowrap;'>{out}</td>"
+                  f"<td style='color:#666; font-size:0.9em;'>{hesc(str(detail or ''))}</td></tr>")
+    if not has:
+        etable = ''
+    elif not evs:
+        etable = "<p style='color:#888;'>No events in this period.</p>"
+    else:
+        etable = ("<table><tr><th>When (UTC)</th><th>Arena</th><th>Pilot</th><th>What</th><th>Last hitter / victim</th>"
+                  "<th>Plane damaged</th><th>Last hit</th><th>Outcome</th><th>Server note</th></tr>" + erows + "</table>"
+                  + (f"<p style='color:#888;'>The newest {CONDUCT_LIST_MAX} are shown - narrow the period, the arena or the pilot for the rest.</p>" if more else ''))
+    popts = ''.join(f"<option value='{k}'{' selected' if k == days else ''}>{v}</option>" for k, v in CONDUCT_PERIODS)
+    ropts = "<option value='all'>All arenas</option>" + ''.join(
+        f"<option value='{rid}'{' selected' if str(rid) == room else ''}>{arena(rid)}</option>" for rid in rooms_seen if rid)
+    only = (f"<p>Only <strong>{hesc(pilot)}</strong> is shown - <a href='/admin/conduct?{base}'>show everybody</a>.</p>" if pilot else '')
+    css = ("<style>.container { max-width: 1320px; } .cdw { overflow-x:auto; } .cdw th, .cdw td { padding:6px 9px; font-size:0.92em; } "
+           ".cdw th { cursor:default; vertical-align:bottom; }</style>")
+    return f"""
+        {css}
+        <div class="nav"><a href="/admin">&larr; Back to Administration</a></div>
+        <h1>Conduct log <span style="font-size:0.5em; color:#b02a37; vertical-align:middle;">staff only</span></h1>
+        <form method="GET" action="/admin/conduct" style="margin-bottom:12px;">
+          <select name="days" style="padding:6px;">{popts}</select>
+          <select name="room" style="padding:6px;">{ropts}</select>
+          <input type="text" name="pilot" value="{hesc(pilot, quote=True)}" placeholder="pilot (exact name)" style="width:180px; padding:6px; display:inline-block;">
+          <label style="display:inline-block; margin:0 10px;"><input type="checkbox" name="all" value="1"{' checked' if show_all else ''} style="width:auto;">
+            list Esc exits from undamaged planes too</label>
+          <button type="submit" style="width:auto; padding:6px 14px;">Show</button>
+        </form>
+        {only}
+        <div class="card">
+          <p style="margin-top:0;">What the game server writes down. <strong>Pilots never see this page, and nothing on it
+          changes a score</strong> - it records what the scoring already saw. {n_all} event(s) on record in all.</p>
+          <ul style="color:#555; max-width:1000px;">
+            <li><strong>Esc in flight</strong> - the pilot pressed Esc and left a plane that was moving (in the air, or
+              rolling fast). <em>Damaged</em> = another pilot had hit that plane. With damage over the game's own limit the
+              client reports the plane as destroyed and the last hitter gets the kill (<em>loss booked</em>); under the
+              limit it is a clean exit and the hitter gets nothing (<em>got away</em>, the red rows).</li>
+            <li><strong>Game closed in the air</strong> - his client shut its connection down while he was flying.
+              <strong>Connection lost in the air</strong> - his client went silent (a crash to desktop, the network, a
+              killed process). The server books both as a lost plane and pilot already. It cannot tell a crash from a
+              pulled cable: judge a pattern (damaged, hit seconds before, again and again), not one row.</li>
+            <li><strong>Chute kill</strong> - he shot a pilot under his parachute. The row is the shooter's.</li>
+          </ul>
+        </div>
+        <h2>Per pilot</h2>
+        <div class="cdw">{stable}</div>
+        <h2>Events</h2>
+        <div class="cdw">{etable}</div>"""
 
 def _rename_everywhere(conn, refs, old, new):
     """Apply a rename across every (table, column) that exists in this DB. Returns a report."""
@@ -1657,6 +1829,7 @@ class WebInterfaceHandler(BaseHTTPRequestHandler):
                 <div class="nav">
                     Logged in as <strong>{user}</strong> | 
                     <a href="/ladder" style="color:#17a2b8;">Ladder Board</a> |
+                    <a href="/leaders" style="color:#198754;">Leaders</a> |
                     <a href="/scoring" style="color:#fd7e14;">Scoring</a> |
                     <a href="/squadrons" style="color:#20c997;">Squadrons</a> |
                     <a href="/my_arenas" style="color:#6f42c1;">My Arenas</a> |
@@ -1813,6 +1986,7 @@ class WebInterfaceHandler(BaseHTTPRequestHandler):
 
             content = f"""
                 <div class="nav"><a href="/">&larr; Back to Dashboard</a> |
+                    <a href="/leaders" style="color:#198754;">Leaders of the Week</a> |
                     <a href="/scoring" style="color:#fd7e14;">Scoring Reference</a></div>
                 <h1>Top Aces Ladder</h1>
                 <div class="card" style="padding: 0;">
@@ -2151,6 +2325,7 @@ class WebInterfaceHandler(BaseHTTPRequestHandler):
                     <a href="/admin/lobby_news" style="color:#6f42c1;">Lobby News</a> |
                     <a href="/admin/motd" style="color:#b8860b;">Message of the Day</a> |
                     <a href="/admin/leaders" style="color:#198754;">Leaderboards</a> |
+                    <a href="/admin/conduct" style="color:#b02a37;">Conduct log</a> |
                     <a href="/admin/badwords" style="color:#dc3545;">Chat Filter</a> |
                     Logged in as <strong>{hesc(str(user))}</strong></div>
                 <h1>Server Administration</h1>
@@ -3887,9 +4062,11 @@ tick();setInterval(tick,5000);
                 </div>"""
             self.send_html(content)
 
-        elif self.path.startswith('/admin/leaders'):
+        elif self.path.startswith('/admin/leaders') or self.path.split('?')[0] == '/leaders':
             # v891f5: player / squadron of the week / month from pilot_stats_daily
-            if not is_user_admin(user):
+            # 2026-12-13: the same page for everybody at /leaders (no login); /admin/leaders stays for the admins
+            _pub = not self.path.startswith('/admin/')
+            if not _pub and not is_user_admin(user):
                 self.send_html("<h2>Access Denied</h2><a href='/'>&larr; Back</a>"); return
             _q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
             _period = _q.get('period', ['week'])[0]
@@ -3910,15 +4087,20 @@ tick();setInterval(tick,5000);
             conn = sqlite3.connect(SRV['db_path'])
             try:
                 _has = conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='pilot_stats_daily'").fetchone()
+                _dcols = [r[1] for r in conn.execute("PRAGMA table_info(pilot_stats_daily)").fetchall()] if _has else []
                 _rooms = conn.execute("SELECT room_id, room_name FROM rooms ORDER BY room_name").fetchall()
                 _rname = {int(r[0]): (r[1] or f'Arena {r[0]}') for r in _rooms}
+                if _pub:                      # the public page offers the arenas that have something in this period
+                    _live = {int(r[0]) for r in conn.execute("SELECT DISTINCT room_id FROM pilot_stats_daily WHERE day >= ? AND day <= ?",
+                                                             (_d0.isoformat(), _d1.isoformat())).fetchall()} if _has else set()
+                    _rname = {k: v for k, v in _rname.items() if k in _live}
                 _sq = {int(r[0]): (r[1], r[2]) for r in conn.execute("SELECT squadron_id, name, tag FROM squadrons").fetchall()}
                 _where = "day >= ? AND day <= ?"
                 _args = [_d0.isoformat(), _d1.isoformat()]
                 if _room != 'all' and _room.isdigit():
                     _where += " AND room_id = ?"; _args.append(int(_room))
                 def _top(col, by_squad, extra=''):
-                    if not _has:
+                    if not _has or col not in _dcols:
                         return []
                     if by_squad:
                         return conn.execute(f"SELECT squadron_id, SUM({col}) v FROM pilot_stats_daily WHERE {_where} "
@@ -3931,6 +4113,7 @@ tick();setInterval(tick,5000);
                     ('Most time online', 'online_s', 'time'),
                     ('Most kills', 'kills', 'n'),
                     ('Most TC triggers', 'triggers', 'n'),
+                    ('Most ship kills', 'ships', 'n'),           # 2026-12-13: server v968f12y writes the column
                 ]
                 def _fmt(v, kind):
                     if kind == 'time':
@@ -3961,19 +4144,34 @@ tick();setInterval(tick,5000);
             _popts = ''.join(f"<option value='{k}'{' selected' if k == _period else ''}>{v[0]}</option>" for k, v in _periods.items())
             _ropts = "<option value='all'>All arenas</option>" + ''.join(
                 f"<option value='{rid}'{' selected' if str(rid) == _room else ''}>{hesc(nm)}</option>" for rid, nm in _rname.items())
+            if _pub:
+                _nav = ('<div class="nav"><a href="/">&larr; Back to Dashboard</a> | '
+                        '<a href="/ladder" style="color:#17a2b8;">Ladder Board</a></div>')
+            else:
+                _nav = ('<div class="nav"><a href="/admin">&larr; Back to Administration</a> | '
+                        '<a href="/leaders" style="color:#198754;">The public page (/leaders)</a></div>')
+            _act = '/leaders' if _pub else '/admin/leaders'
             content = f"""
-                <div class="nav"><a href="/admin">&larr; Back to Administration</a></div>
+                {_nav}
                 <h1>Player &amp; Squadron of the {'Week' if 'week' in _period else 'Month'}</h1>
-                <form method="GET" action="/admin/leaders" style="margin-bottom:12px;">
+                <form method="GET" action="{_act}" style="margin-bottom:12px;">
                   <select name="period" style="padding:6px;">{_popts}</select>
                   <select name="room" style="padding:6px;">{_ropts}</select>
                   <button type="submit" style="width:auto; padding:6px 14px;">Show</button>
                 </form>
                 <p style="color:#888;">{_plabel}: {_d0.isoformat()} to {_d1.isoformat()} (UTC days, weeks start Monday).
                 Time online counts time inside an arena's world, not the lobby. A pilot's squadron is the one he
-                flew under when the time or kill was recorded. The starred row is the player / squadron of the period.</p>
+                flew under when the time or kill was recorded. The starred row is the player / squadron of the period.
+                A ship kill is a ship credit: at least a tenth of the damage on a ship that went down (the 'Ships' row of the
+                HQ Scores screen) - several pilots can earn one on the same ship.</p>
                 {_html}"""
             self.send_html(content)
+
+        elif self.path.split('?')[0] == '/admin/conduct':
+            # 2026-12-13 (c): the staff conduct log (table pilot_conduct, game server v968f12z) - admins only
+            if not is_user_admin(user):
+                self.send_html("<h2>Access Denied</h2><a href='/'>&larr; Back</a>"); return
+            self.send_html(conduct_page(urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)))
 
         elif self.path.startswith('/admin/lobby_news'):
             # v731f5: edit the lobby News page (msg 202): the right-hand news lines and the left

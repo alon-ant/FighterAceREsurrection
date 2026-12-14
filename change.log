@@ -20739,3 +20739,135 @@ BANKED: v968f12x-stable   (user 12-13 10:28 local: "good that can be banked", af
     reset / Delete pilot on the LIVE database.
   LIVE: not read from here since 12-10 (then v968f12f). Alon deploys himself; what the live server runs now is his to say.
   CHECKED on the banked files: test_12a..12g, 12h, 12i, 12l..12o, 12s..12w and test_web_1213 all pass.
+
+
+2026-12-13 12:06 local  v968f12y + web_server.py - LEADERS FOR EVERYBODY (/leaders) and a SHIP KILLS board for pilots and squadrons
+  TAURUS, relayed by Alon 12:01: 'Ship kills leaderboard for pilots/squads. Also, can we show current leaders to the public?
+     right now it's just on the admin panel. I've been asked a few times if that info was going to be posted anywhere. Also,
+     what do you think about including a section for tracking for escaping out or crashing out? Same for chute shooters?'
+  DONE - the first two. The last two are questions: answered to Alon, nothing built for them.
+  CHANGE (server.py, sha1 29f3cb06ed64, v968f12y; before: _scratch\server.py.bak_v968f12x-stable 4506023bd855; patch _scratch\patch_12y.py):
+     pilot_stats_daily gets a column ships (added to an existing table at the first stats write). stats_add(.., ships=0) and
+     the stats queue carry it; stats_add_many takes five- or six-field rows. ship_kill_credit: every pilot who is booked a
+     ship credit (the game's rule: 10 % or more of the damage on a ship that went down - pilots.ai_ships, the HQ screen's
+     'Ships') also gets ships +1 for that day, that arena and the squadron he flies under. An arena without scoring: no
+     credit, so nothing on the board. Nothing else in the ship code is touched.
+  CHANGE (web_server.py, sha1 bd06d1b6a10e; before: _scratch\web_server.py.bak_pre_1213b 92661cf8d743; patch _scratch\patch_web_1213b.py):
+   1. /leaders = the player / squadron of the week / month page WITHOUT A LOGIN - the same code as /admin/leaders (which stays,
+      admins only, and now links to the public page). This week / last week / this month / last month; all arenas or one.
+      The public page's arena box lists only the arenas that have something in the chosen period; no link into the admin
+      panel. Linked from the ladder page ('Leaders of the Week') and the dashboard ('Leaders').
+   2. A fourth pair of boards on it: 'Most ship kills' - pilots and squadrons, top ten, from the new column. With a server
+      that does not write the column, or before the first ship goes down, it reads 'No data yet'.
+  STARTS FROM ZERO: ships are counted per day from the moment v968f12y runs - there is no history to fill in (the career
+     counter ai_ships is per pilot, not per day or squadron).
+  CHECKED: _scratch\test_12y.py 11 / 0 (an old table gets the column; kills / triggers / time still add up; a sunk ship gives
+     the 60 % and the 35 % pilot a ship each and the 5 % pilot none; the squadron sum; an unscored arena nothing);
+     _scratch\test_web_1213b.py 15 / 0 (the real page code on a throw-away database: /leaders without a login; the ship boards
+     for pilots and squadrons; the three old boards unchanged; one arena; other periods; nonsense in the address; /admin/leaders
+     still denied to non-admins; a database without the column; the ladder's link); test_web_1213 31, test_10u (ship credit),
+     11k, 12m..12w pass.
+  NOT TRIED: the pages in a browser; a ship sunk on a running server.
+  Nothing deployed, not banked (bank: v968f12x-stable).
+
+
+2026-12-13 12:33 local  v968f12z + web_server.py - THE CONDUCT LOG, STAFF ONLY (/admin/conduct): Esc exits, the game closed / the connection lost in the air, chute kills
+  ASKED: Taurus via Alon 12:01 'what do you think about including a section for tracking for escaping out or crashing out? Same for
+     chute shooters?' - my answer: collect all three, staff only. Alon 12:09: 'agreed', 'do it', 'private to admins only', 'yes'.
+  WHAT IT IS: the server writes down what it already sees - one row per event in a new table pilot_conduct. It changes NOTHING a
+     pilot is booked, and nothing is shown or said to the pilots. Four kinds:
+       esc    the pilot left a MOVING plane with Esc (in the air, or rolling fast - the crash classifier's own movement test)
+       quit   his client closed its connection while he was in the air (vcncDisconnect)
+       drop   his connection went silent while he was in the air (idle reap, heartbeat lost, superseded by a new connection)
+       chute  he shot a pilot under his parachute (the PILOTKILL booking; the row is the shooter's, other = the victim)
+     esc / quit / drop carry: damaged (a pilot had hit this plane), hit_age_s (seconds from the last hit to the exit), other (the
+     last hitter), booked (a loss was booked), detail (the server's note).
+  HOW AN ESC EXIT IS KNOWN (new finding): the client says so. Msg 83 is [0x53][flag]: [0] when the pilot enters the world, [1]
+     when he leaves the flight with Esc - sent right before the plane's delete (msg 3). Client logs (C:\games\FA\DebugLogs): all 55
+     exits with exit flag 0x10 (MissExitCode 26, 21, 17) send 'out 83'2' then 'out 3'; none of the deaths do (they send msg 24).
+     Server logs (800 runs, _scratch\replay_12z_mark.py runs the new statement over every logged message): 1186 msg 83 [1]; the
+     msg 3 that follows within 3 s carries exit 0xa0 1072 times, 0x53 70 times, 0x50 4 times (a husk after a bail), 2 others;
+     405 msg 3 with exit 0x53 have no msg 83 before them - the deaths. Two wire forms, both read: [00220000|5301] and the same
+     behind a 4-byte prefix.
+  WHAT THE CLIENT DOES WITH AN ESC (FA.exe FUN_0045e3c0, read again today): exit flag 0x10; when the plane's damage is at or over
+     the client's limit (DAT_00bf6340) AND a killer is on record, the code becomes (flag | 5) = 21 -> on the wire MEC 5 with the
+     hunter ('X has destroyed You') = the kill is booked like any other. Under the limit it stays 26 -> exit 0xa0 -> the server's
+     PILOT_FATE path books 'clean exit -> no loss' and the hitter gets nothing. So what I told Alon at 12:06 ('a damaged exit
+     already counts as a death and the last hitter gets the kill') is true only over the client's limit. The log shows the
+     other case as 'got away' (damaged = 1, booked = 0). NOT CHANGED here - whether to book it is Alon's call.
+  CHANGE (server.py, sha1 98d85e4da9f7, v968f12z; before: _scratch\server.py.bak_v968f12y 29f3cb06ed64; patch _scratch\patch_12z.py):
+     new: CONDUCT_LOG (True), conduct_note / conduct_flush (queue, written by the stats thread every 5 s - never on the packet
+     path; a failed write keeps the rows), conduct_plane_state (damage, last hitter, hit age - hits from before the plane's own
+     spawn and his own bombs do not count), conduct_exit_pre / conduct_exit_post, conduct_disconnect, conduct_chute_kill.
+     Hooks, each in its own try: (1) the reliable-message path sets s._left_flight_at on msg 83 [1]; (2) the pilot's own plane
+     delete reads the plane's state before the scoring and writes the 'esc' row after it (only with the mark within 3 s and the
+     plane moving; not under a canopy, not a bailed husk, not during a soft boot, not an AI host); (3) _teardown_session's
+     'left while AIRBORNE' branch, before the loss is booked (not for an arena reset or a graceful restart); (4) the PILOTKILL
+     booking; (5) _stats_online_loop calls conduct_flush; (6) console `conduct [on|off]`. A [CONDUCT] line per row in the log.
+  CHANGE (web_server.py, sha1 89644796cbbe; before: _scratch\web_server.py.bak_pre_1213c bd06d1b6a10e; patch _scratch\patch_web_1213c.py):
+     /admin/conduct (admins only; link 'Conduct log' on the administration page): a table per pilot - Esc in flight with the plane
+     damaged / of those got away / hit 30 s or less before / Esc not damaged / game closed in the air (damaged of all) /
+     connection lost in the air (damaged of all) / chute kills, the most marked first - and the events under it (newest 300;
+     Esc exits from undamaged planes only when the box is ticked; 'got away' rows red). Period (today / 7 / 30 / 90 days /
+     everything), arena, pilot. A pilot's name links to his rows. Delete pilot also removes his own conduct rows; a pilot rename
+     carries his rows and the rows that name him (PILOT_REFS). The release score reset does not touch the conduct log.
+  ALSO: MODERATION.md - row `conduct [on|off]` (before: _scratch\MODERATION.md.bak_pre12z).
+  CHECKED: _scratch\test_12z.py 53 / 0 (each kind writes its row with the right fields; parked exits, deaths, an old mark, a canopy,
+     a husk, a soft boot, an AI host, arena resets write none; a recycled object number's old hits and own bombs are ignored;
+     the switch; a failed write keeps the row; the hooks sit before / after the scoring; the msg 83 statement lifted out of the
+     handler and run on both wire forms); _scratch\test_web_1213c.py 33 / 0 (denied without an admin login; the per-pilot numbers and
+     order; the event list; the filters; names and notes escaped; no table yet; a long list; Delete pilot; rename; nothing on
+     /leaders or /ladder); the page drawn from made-up rows and looked at (_scratch\preview_conduct.py -> conduct_preview.html);
+     test_web_1213b 15, test_web_1213 31, test_12a..12y, 10u, 11k, 9z pass. Both files compile with Python 3.10.
+  NOT TRIED: on a running server - no Esc exit, disconnect or chute kill has gone through the real handlers with these hooks
+     (they are covered by try / except: a fault there costs the row, not the exit's booking); the page in a browser on the server.
+  Nothing deployed, not banked (bank: v968f12x-stable; on top of it, unbanked: v968f12y + web b, v968f12z + web c).
+
+
+2026-12-14 10:26 local  v968f13a + host scripts 19 - THE FENCE: AI aircraft that leave the area are taken out and replaced
+  REPORT (Alon 12-14 10:07): the AI pilots now run on a machine of Taurus, live, Nations at War II - 'they all appear to have flown off
+     the map. this isn't good'. (12-13 08:55 already: 'some aircraft just went a flew off the edges of the map for no reason'.)
+  WHAT I COULD SEE: no log of the live server here. Alon's own client log of the morning (C:\games\FA\DebugLogs\messages03.log, 09:18 to
+     10:04 local, 34 minutes flown in the arena): the AI pilots are in his player list (msg 62), and not one AI aircraft was ever created
+     on his client - none came within 12 km of him (AIPL_CREATE_M).
+  WHY IT ENDS WITH ALL OF THEM GONE (certain): the host's arena has LimitedFuel=no / LimitedAmmo=0 - an aircraft that leaves never comes
+     down. The script makes a new aircraft for a slot only when the slot's aircraft is gone (Exist() false). So every aircraft that
+     wanders off keeps its slot for good, and the arena ends as 20 names in the list and an empty sky. Nations at War II is small: ten
+     scenes within 11.5 km of the middle, the map edge 32.8 km out - four minutes of straight flight.
+  WHY AN AIRCRAFT LEAVES (not known): to be read from the LEAVING lines of v968f13a on the live server (position, heading, speed, age,
+     nearest enemy, frame flags) and, with script 19, its task and damage. Guesses not tested: a damaged aircraft the game will not
+     give a task; a hunter following its target out; the stock patrol's radius on so small a map.
+  CHANGE (server.py, sha1 b2408969da4a, v968f13a; before: _scratch\server.py.bak_v968f12z 98d85e4da9f7; patch _scratch\patch_13a.py):
+     AIPL_FENCE (True), AIPL_FENCE_M 13 km, AIPL_FENCE_S 20 s, AIPL_FENCE_GAP_S 3 s. aipl_fence_box(room) = the box around the scenes of
+     the room's map (mapdata\fa_scene_profiles_trnNN.json; none -> no fence); aipl_fence_tick in the 5 s janitor of aihost_coords:
+     an AI aircraft (not a wreck) outside box + 13 km gets a LEAVING line; outside for 20 s -> aipl_fence_out: aipl_remove (the pilots
+     who hold it get an ordinary delete, its pilot waits in the hangar and takes the next aircraft of his country - the player list
+     does not change) and msg 3 to the host for its number, the request the drain uses. The script then finds the slot free and makes
+     a new aircraft at the front. THE FIRST REQUEST TO A HOST IS A PROBE (the request had never been seen to work): nothing else is
+     taken out until the host has gone quiet about that aircraft ('the host DELETED aircraft .. when asked') or still sends it 20 s
+     later (the drain's 'STILL FLIES IT' = deaf). A deaf host keeps its aircraft, unless it runs script 19+ (which gives the slot up
+     itself): then they are taken off the pilots without a request. A retired number the host still sends is re-quarantined on every
+     frame (it cannot be handed to another object). Script lines 9SSSTD and 40000 + slot are decoded in the log; the script's number
+     is read from its first line. Console: `aihost fence [on|off|<km>]`, `aihost where` (every AI aircraft: position, heading, speed,
+     age, km from the middle of the scenes, inside / outside); the `aihost` status line says the fence state per host.
+  CHANGE (host scripts, C:\games\FA\GameDefs and _scratch\ai_pilots\host_files\GameDefs; builder host_files\build_script19.py):
+     AIArena.spp = SCRIPT 19 (sha1 a15eb3c783e2; before: script 18, AIArena_v18_..spp), AITC.spp = SCRIPT 19 (e394753f471d; before:
+     script 17, AITC_v17_..spp). The box around all scenes + nfen 9000 m is worked out at the start. An aircraft outside: one line
+     900000 + slot x 100 + task x 10 + damage / 10, ST_GOTO to a scene of its own country, its job back when 3000 m inside; nobody
+     hunts an aircraft that is outside; still outside 120 passes later -> 40000 + slot and the slot is free. New import: 130 =
+     GetCurrentDamage. The .cfg files are unchanged. SCRIPT 19 NEEDS SERVER v968f13a OR LATER.
+  READ IN FA.exe FOR THIS: the intrinsic table (0x669d0c.., 142 entries); GetUnitPosX on a plane group is guarded (0x4e9a00: no lead
+     aircraft -> a zero vector, not the escort crash); GetCurrentDamage on a plane group divides by the number of aircraft asked for
+     (1); a plane that leaves the world (0x4b2640) is removed from its group (PLNGROUP::remove 0x4e9d30), an empty group goes, the
+     unit is unregistered (0x5b8570) and Exist() is false - the same end whether the plane was shot or deleted on the server's
+     request. Notes: _scratch\ai_pilots\NOTES.md section 19.
+  ALSO: MODERATION.md (aihost row), host_files\READ_ME.txt; tests 12h, 12i, 12l, 12m, 12n, 12o got a stand-in for aipl_fence_tick
+     (backups .bak_pre13a).
+  CHECKED: _scratch\test_13a.py 45 / 0 (the box of terrain 45 and the distance to it; LEAVING once, out after 20 s, the delete to the
+     holder, the request to the host, the pilot in the hangar; the probe holds the others back, 'obeys' releases them one per look;
+     an aircraft that comes back; wrecks, another host, a map without scenes, the switch; a deaf host with script 18 and with script
+     19; the script lines; `aihost where` / `fence`); test_12h..12z, test_10u, 11k, 9z and the web tests pass. Compiled with Python 3.10.
+  NOT TRIED - ALL OF IT IN THE GAME: no host has run against v968f13a; script 19 has never been compiled or started by a client (the
+     edits use only forms the earlier scripts use); the host deleting an aircraft on request is still unseen. First run: the local
+     server, look for 'script 19 started', then `aihost where`.
+  Nothing deployed, not banked (bank: v968f12x-stable; on top, unbanked: v968f12y + web b, v968f12z + web c, v968f13a + scripts 19).
