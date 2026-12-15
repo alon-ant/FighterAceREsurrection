@@ -21317,3 +21317,193 @@ BANKED: v968f13f-stable   (user 12-15 16:05 local: "good bank", after the ticker
     spawn. `weather N status` shows 'cumulus guard: spawn'.
   Files: server.py v968f13h sha1 7194765dc3be (backups _scratch\server.py.bak_v968f13g, .bak_v968f13f-stable; patch _scratch\patch_13h.py);
     web_server.py sha1 83cde5dee0aa (backup _scratch\web_server.py.bak_pre_1215e; patch _scratch\patch_web_1215e.py). NOT BANKED, not deployed.
+
+2026-12-15 18:15  v968f13i + web 2026-12-15 (f)  SCORES PER GAME TYPE: DOGFIGHTING / TERRITORIAL COMBAT / EVENTS EACH WITH ITS OWN POINTS, RANK AND ACES; A TOTAL
+            (Alon 17:49: 'before release I need to make a change to scoring: Scoring needs to be kept separate per game type: Dogfighting
+            (NAW and FFA), Territorial combat, Events, Total or career. Aces, rank and points will all tally separately per game type, i.e. I
+            can have 3 aces in TC but none in NAW or FFA, the rank will be different too.')
+  HIS RULINGS (asked before building): Total = 'best of three for rank and scores, others should add up'; 'ranks are not shown in the lobby
+    or out of the arena, but they can be displayed on the website'; 'on release i'm resetting the score, but right now keep the current
+    scoring and split new scoring on each arena'; rank limits (hot guns of the rookie arena) by the Total rank.
+  BEFORE: one career set per pilot - rank, aces, kill streak and the 17 rows of the HQ Scores screen - shown in every arena; since v406f5 a
+    mirror of points / kills / deaths per arena type for the web ladder only.
+  NOW (server.py):
+    - every game type ('ffa' = Dogfighting, 'tc', 'events': scoring_mode_for_room, unchanged, so the web editor's Scoring mode still decides)
+      has the whole set in `pilots`: score_<t>, bscore_<t>, kills_<t>, deaths_<t> (were there) + 16 new columns per type (rank, aces,
+      kills_in_a_row, kills_fighters, kills_bombers, planes_lost, planes_lost_ai, assists, ai_fighters, ai_bombers, ai_ships, ai_tanks,
+      ai_ground, ai_buildings, ai_trains, captures)
+    - WRITTEN: all 24 point bookings, the kill / death / capture bookings already named the arena's type (mode=). The two calls that did not
+      (db_bump_pilot_counter, db_set_pilot_aces) now look up the arena the pilot is in (pilot_score_type; for 15 min after he left it still
+      that type - a bomb that lands late). rank of a type = rank_for_score(its fighter + bomber points); a type's streak and aces count
+      kills in that type and are wiped by a death in that type
+    - READ: db_get_pilot_stat25 / _career / _stats return the set of the type of the arena the pilot is in. Every in-arena reader goes
+      through them: msg 25 (HQ Scores, the promotion and ace flashes), msg 88 (rank and aces beside the name), the rank a kill is valued by
+      and a loss is charged by, the ace rule. In no arena, or in one that does not score: the Total
+    - TOTAL (the columns without a suffix): rank = the highest of the three, score / bomber_score = those of the type with the most points
+      (set at every booking and by score_total_refresh); kills, deaths and all counters are written in parallel as before = all types added
+      up; aces = the three added
+    - 'KEEP THE CURRENT SCORING': at the first start init_db copies every pilot's career rank / fighter and bomber score / aces / streak to
+      table pilots_pre_split, sets rank_<t> from the points each type already holds, and leaves the Total alone: the pre-split career counts
+      as a FOURTH candidate for the best-of until the release reset empties that table. So no Total and no standing against a rank limit
+      changes on the day; a Total starts to move when one type alone passes the old career. (Without it Alon's own local pilot - 200000
+      points typed in the editor, none in a type - would have read rank 0.) What a pilot had in aces and detailed counters before the split
+      stays in his Total; a type's aces / streak / detailed counters start at 0, its points / kills / deaths are what the ladder boards held
+    - points with no game type are not booked and say so in the log ('NOT booked'): an arena that does not score names none, and every
+      caller is gated on that already
+    - rename / delete of a pilot take the pre-split record along; console `scoretype <pilot>`
+  WEBSITE (web_server.py (f)): ladder tabs Dogfighting / Territorial Combat / Events / Total, each board with its OWN rank and an Aces
+    column (it used to print the career rank on all four); Edit Pilot Stats has a group per game type with the whole set, the Total is
+    recomputed at Save, and a Total rank or score typed by hand is kept as the pilot's pre-split record (so 'make him a Captain' still
+    works); the release reset zeroes the 48 new columns and empties pilots_pre_split; Delete pilot / Delete account remove the record.
+  WHAT A PILOT SEES after the deploy: in an arena his rank, aces and HQ Scores are those of that game type - for most lower than the
+    career rank they wore everywhere until now, and no aces until he earns them there. A pilot who goes from an arena where he ranks low
+    to one where he ranks high may get the game's 'promoted' / 'ace' flash at his first stat block there (the client compares with what
+    it showed last) - not checked with a client.
+  TESTED OFFLINE: _scratch\test_13i.py 55 / 0 (a database made by v968f13h's init_db, then opened by this build: the split, run once; what
+    each arena type shows; points / rank / Total incl. the pre-split candidate; kills, streak, aces - '3 aces in TC, 1 in Dogfighting',
+    a death in TC wipes TC only; counters; which arena a pilot is in; 1500 random events with the rules checked after every 50; rename,
+    delete). _scratch\test_web_1215f.py 21 / 0 (ladder before and after the split, editor, reset, delete - on the real columns). Both fail
+    on the previous build. All earlier tests pass (test_web_1213: two lines adapted - its hand-made table has no per-type columns).
+  NOT TESTED: no game client; the server was not started (init_db ran in the harness on a throw-away database only - the first real start
+    adds 48 columns and writes pilots_pre_split into fa_server.db). score_on_death and the other callers were not driven end to end; that
+    they reach the new code is by reading: every in-arena read is one of the three readers, every booking passes mode=. The pages were not
+    looked at in a browser.
+  [v968f13j: on a real start the second of these two lines never came - the split failed with a NameError; see the next entry]
+  HOW TO CHECK (local): start the server - the log has 'pilots: added 48 column(s) ...' and 'scores split per game type: N pilot(s) ...'.
+    `scoretype AC2E_Bigalon^CO`: three sets at Cadet, Total rank 5 / 200000, 'before the split' line. Enter a Dogfighting arena: HQ >
+    Scores shows the Dogfighting set (rank Cadet, zeros). Shoot something: the points land in Dogfighting only (`scoretype` again), TC and
+    Events unchanged. Enter a TC arena: its own set. Website /ladder: four tabs, own rank and aces on each.
+    TO GO BACK: the previous files (_scratch\server.py.bak_v968f13h, _scratch\web_server.py.bak_pre_1215f); the old career numbers are in
+    pilots_pre_split (UPDATE pilots SET rank, score, bomber_score, aces, kills_in_a_row from it). The new columns do no harm to the old build.
+  Files: server.py v968f13i sha1 e0c09cd70c8a (patch _scratch\patch_13i.py); web_server.py sha1 fe9ecfd087a9 (patch _scratch\patch_web_1215f.py).
+    NOT BANKED, not deployed. server.py now holds THIS build on top of the weather build v968f13h - the weather build alone is
+    _scratch\server.py.bak_v968f13h + _scratch\web_server.py.bak_pre_1215f.
+
+2026-12-15 18:31  v968f13j  (1) THE START-UP SPLIT OF v968f13i FAILED ON A REAL START; (2) A LOSS IN A BOMBER WITH NO BOMBER SCORE COST NOTHING
+            (Alon 18:26: 'tested offline on the local server, scoring works as espected. I did notice that if I crash or kill myself
+            no points are lost'; his local run_20261215_181740 = v968f13i)
+  (1) MY BUG, found in his log: 'score split migration failed: NameError("name 'rank_for_score' is not defined")' at 18:17:40.
+      init_db() is called at line 12113 of the script; rank_for_score is defined at line 39701. score_split_migrate needed it to set
+      the type ranks. My v968f13i tests loaded every function before calling init_db, so they never ran the order the server runs.
+      What that start did: the 48 columns added; every pilot's career copied to pilots_pre_split (the true originals: Bigalon rank 5 /
+      200000); then the error - no type rank set from the points a type holds, nothing marked done. From then on a type's rank was
+      set only when points were booked in it. On a live database it would mean: every pilot a Cadet in an arena until his first
+      points there. Nothing lost.
+      FIX: score_split_migrate (init_db) only adds columns and copies - nothing in it needs the ladder; the copies a v968f13i start
+      made are kept (INSERT OR IGNORE, marker 'pre_split_at'). The ranks are set by score_split_finish, called at the end of the
+      start-up (before _load_tank_consts, line ~54400) and, in case one runs first, by the three score readers; once per database
+      (marker 'split_at').
+  (2) HIS REPORT. The log: five crashes, '-45', '-80', '-80', '-35', '-280', each with '| total' unchanged. He flew a Mosquito FB VI
+      (plane 63) and an Avenger II (plane 89): bombers. A loss is charged to the score of what the pilot FLEW (v242) and each of the
+      two scores stops at 0; he had fighter points only (typed in the editor), so every loss hit an empty bomber score. Not from the
+      split: v968f13h and before did the same. In a fighter the same crashes cost points (checked on a copy of his database).
+      CHANGED (SCORE_LOSS_OVERFLOW = True; False = as it was): what the flown class cannot pay comes off the OTHER score of the same
+      game type; only the type's total stops at 0. Nothing is taken from another game type. Gains are untouched.
+      NOT DECIDED BY HIM: whether a score should rather be allowed below 0 (the editor accepts negative numbers; the game shows a
+      float). This build keeps 'never below 0'.
+  TESTED OFFLINE: _scratch\test_13j.py 22 / 0 - it runs the script's definitions in file order and calls init_db at the script's own
+    init_db() line (rank_for_score does not exist there), then the rest; the same on a database v968f13i has already started on (the
+    failure reproduced with v968f13i, this build then keeps its copies and sets the ranks); his 18:24:42 crash on the numbers he had:
+    200000 -> 199720. test_13i 55 / 0 and test_web_1215f 21 / 0 (one line each: the ranks are read after score_split_finish), and the
+    whole earlier list pass.
+  NOT TESTED: the server was not started by me; no game client. On his local database the next start should log 'scores per game
+    type: the career ... of 9 pilot(s) ... (9 of them from the v968f13i start, left as they were)' and 'scores split per game type:
+    9 pilot(s); N got the rank ...'.
+  Files: server.py v968f13j sha1 9a1dc5155e2a (backup _scratch\server.py.bak_v968f13i, patch _scratch\patch_13j.py). web_server.py unchanged
+    (fe9ecfd087a9). NOT BANKED, not deployed.
+
+
+BANKED: v968f13j-stable   (user 12-15 21:57 local: "bank", after his local run on v968f13j)   previous bank: v968f13f-stable (12-15 16:05)
+  SNAPSHOT: _scratch/bank/server.py.v968f13j (3536302 B, sha1 28eb6831417d...) + web_server.py.v968f13j (460911 B, sha1 fe9ecfd087a9...)
+    + MODERATION.md.v968f13j (changed: Live weather section, `scoretype` row; sha1 744b0f47f972...) + web_pages.v968f13j\ / fa_ip_backfill.py /
+    EVENTS.md / EVENT_SCRIPTING.md / ADDING_A_MAP.md / fa_build_bld_classes.py / ai_pilot_names.txt / fa_fleets.py / fa_mapdata.py /
+    fa_watermap.py / fa_logging.py / fa_ship_watch.py .v968f13j (all unchanged since the last bank; mapdata\ unchanged too - as in
+    mapdata.v968f12x\; the AI host files unchanged - as in ai_host_files.v968f13f\, AIArena.spp / AITC.spp in C:\games\FA\GameDefs still
+    sha1 a15eb3c783e2 / e394753f471d).
+    The VERSION string v968f13j -> v968f13j-stable is the only difference to the server.py he ran at 21:53 (sha1 9a1dc5155e2a, kept as
+    _scratch/server.py.bak_v968f13j); also _scratch/server.py.bak_v968f13j-stable. Compiled with Python 3.10.
+    server.py and web_server.py belong together (the ladder, the pilot editor and the release reset know the columns this server makes).
+    THE FIRST START on a database adds 48 columns to `pilots` and the tables pilots_pre_split and score_meta.
+  IN THIS BANK (since the v968f13f bank):
+    v968f13g + web (d)    the weather CTD traced to the client: msg 137 over Cumulus frees clouds still queued for the scene. The server
+                          keeps what weather each client holds; an arena with live weather is served it in the GAME_DEF; an arena-settings
+                          save changes the weather only when the forecast or the dynamic switch changed. Its no-Cumulus rule is now the
+                          mode `weather <room> guard strict`
+    v968f13h + web (e)    what killed the clients was the message right after the SPAWN (4 of 23; none of 83 in flight): Cumulus stays in
+                          the rotation, a client that shows Cumulus gets msg 137 only 30 s past his spawn / arrival (guard mode `spawn`,
+                          the default); `guard off` = as before
+    v968f13i + web (f)    scores per game type: Dogfighting / Territorial Combat / Events each with its own points, rank, aces, streak
+                          and counters, shown in arenas of that type; Total = best of the three for rank and scores, the rest added up;
+                          the career from before the split counts for the Total until the release reset (`scoretype <pilot>`; ladder
+                          tabs, Edit Pilot Stats per type, the reset knows the new columns)
+    v968f13j              the start-up split of v968f13i failed on a real start (init_db runs before rank_for_score exists) - repaired,
+                          a database v968f13i started on included; a loss the flown class cannot pay comes off the other score of the
+                          same game type (SCORE_LOSS_OVERFLOW)
+  SEEN BY ALON, as far as he said and his local logs show:
+    weather (v968f13h, 17:49): 'tested. i'm going to let the weather roll for a while. still no CTDs. cloud hold worked.' His
+      run_20261215_173524: room 49, Cumulus 85 %, cycle 1 min - two messages held back past his spawn, three steps delivered.
+    scores (v968f13i, 18:26): 'tested offline on the local server, scoring works as espected' + the report that led to v968f13j.
+    v968f13j (run_20261215_215323, 21:53-21:57): the split lines without a failure ('9 pilot(s) ... 9 of them from the v968f13i start, left
+      as they were'); three crashes in three game types with the totals going DOWN now (-80 -> 920 and Cadet in TC, -700 -> 299999300 in
+      Events, -280 -> 199720 in Dogfighting). Then 'bank'.
+  NOT YET SEEN IN THE GAME: any of it with MORE THAN ONE pilot - the weather with players on the live server (he meant to deploy it:
+    'I'll deploy and have some results with others soon'; whether he has, he did not say); a kill between two pilots under the split
+    (the rank a kill is valued by, an ace earned in one type and not shown in another, a death wiping one type's aces only); the
+    'promoted' / 'ace' flash a pilot may get on entering an arena of a type where he ranks higher; `guard strict` and the held-back
+    message on anyone but himself; the split on the live database; the release reset on the new columns outside the test; the ladder and
+    the editor pages in a browser, as far as he said. And from the last bank, unchanged: v968f13e / 13f with a client, the server's
+    fence, hot guns by rank with a Captain's account, the conduct log / address page / backfill with live data, the pilot trace.
+  KNOWN AND OPEN:
+    - weather: by the client code a message in flight can still hit the bad frame (0 of 83 in the logs); the 30 s after a spawn are a
+      guess, not measured; no crash was produced or cured under a debugger
+    - scores: whether a score may go below 0 instead of stopping there - not ruled; a type's aces / streak / detailed counters started
+      at 0 at the split (what a pilot had stays in his Total until the release reset)
+    - from the last bank: the host's crash in ATTACKPLANEBYFIGHTERTASK (no cure; a watchdog on the host PC is offered), the first-pilot
+      timeout (Flench) not found, a second copy of the game that LOGS IN still takes the account's session, the port pin and a router
+      that sends one client from two ports in turn (`portpin off`)
+  LIVE: the log read on 12-15 showed v968f13f from 14:13 UTC (run_20261215_141336). Alon deploys himself; what the live server runs now is
+    his to say. If v968f13i was put there, its first start left the type ranks unset (Cadet in an arena until the first points) - this
+    build sets them at its first start.
+  CHECKED on the banked files: test_9j, 9k, 9r, 9z, 9p, 10i, 10k, 10u, 11c, 11k, 11p, 12a..12i, 12l..12o, 12s..12w, 12y, 12z, 13a..13j,
+    test_web_1213 / b / c, 1214b, 1215, 1215f and test_ip_backfill all pass.
+
+2026-12-15 22:17  v968f13k (server.py 6188c10bc527, from v968f13j-stable 28eb6831417d) + web_server.py (g) 9ff0e9dbec1b (from (f) fe9ecfd087a9)
+  EVENT SCRIPTS: KILL THE FLAG - flag pilots, rounds, teams that switch sides. NOT BANKED, not deployed.
+  Alon 12-15 22:02, with the poster of the KTF event: 'i need to have the event system to script this event according to the scoring
+    rules set out in this event poster'. The poster: two 25-minute rounds; Flag Kills Flag 15, Flag Kills Player 5, Player Kills
+    Flag 3, Player Kills Player 0; teams fly SU vs GB and switch after each round; highest combined score of both rounds wins.
+  WHAT THE ENGINE DID NOT HAVE, and has now (all of it only for a script that asks for it):
+    "flags": {"points": {flag_kills_flag, flag_kills_player, player_kills_flag, player_kills_player}, "pilots": [...]}
+        a flag is a PILOT; every shoot-down of an enemy is one of the four cases, its points go to the killer's team, on top of the
+        ordinary kill table (which the KTF script leaves empty). 0 points = no board entry, no chat line. Flags come from the script
+        and / or from a sysop: ##Flag <pilot> | remove <pilot> | clear | (nothing = who they are); console event flag <room> ...
+        One flag a side (naming one replaces that side's flag); a flag stays a flag after he is shot down and whatever nation he
+        flies; _EVS_FLAGS is kept until ##Flag clear or a restart.
+    "rounds": N, "round_min": M     evs_finish before the last round ends the ROUND only: 'ROUND n OVER' + score, board kept and
+        paused (EVS[room]['paused']), weapons locked (event_time_up / event_end_room), no winner. The next event fight continues the
+        board (evs_next_round). round_min is the event length when the arena has none (event_length_min).
+    "switch_sides": true            exactly two teams; at each new round the team / kill boards are swapped between the two camps, so
+        a team's score follows the team; e['side'] remembers the nation each started on; "team_names" (by round-1 nation) for the
+        lines, otherwise the final reads 'GB (started SU)'.
+    ##EventScores                   the standings in game (update to the arena, board to the sysop).
+    New templates: flags, flag_you, flag_ff, flag_fp, flag_pf, round_start, round_end, round_switch - web (g) adds them to the
+        builder's Message templates list (that is the whole web change; before it a wording typed for them was dropped by the form).
+  MY OWN DECISIONS, none of them on the poster - each is one line to change:
+    - how a flag is chosen (the host names him; one per side) and that a shot-down flag remains the flag
+    - a kill on the own side scores nothing, flag or not; a flag that crashes by himself costs nothing
+    - the pilots change nation themselves between the rounds, the host starts round 2 with ##EventFight
+    - ##EventReset and an arena reset BETWEEN two rounds keep the board (EVENTS.md calls ##EventReset 'next round'); ##EventEnd
+      there closes the event; a waiting board older than EVS_ROUND_KEEP_S (3 h) is dropped by the next fight
+    - the round score line replaces 'EVENT: OVER - time is up.' at a round end (one line less), banner 'ROUND n OVER'
+  FILES: event_scripts/KTF - Kill The Flag.json (new, the poster's rules); EVENT_SCRIPTING.md (recipe, Flags, Rounds, templates,
+    running table, troubleshooting, JSON keys), EVENTS.md (next round, section 7, typical sequence), MODERATION.md (##Flag,
+    ##EventScores, event flag). Patches _scratch/patch_13k.py, patch_web_1215g.py; backups server.py.bak_v968f13j-stable,
+    web_server.py.bak_pre_1215g, *.md.bak_pre13k.
+  CHECKED: _scratch/test_13k.py 59 / 0 - the poster's event replayed (15 / 5 / 3 / 0, own-side kills, time up after 25 min, the
+    switch, round 2 on the same board, FINAL with the combined score), flags by command, team names, by-hand ends, the reset between
+    rounds, the 3 h limit, and 'Fox hunt' + 'Battle of Midway' giving line for line what v968f13j-stable gives. test_13a..13j, 12h..12z
+    (as listed in the bank), 9j, 9k, 9r, 9x, 9y, 10a, 10h, 10m, 10r, 10t, 10u, 10v, 11k and the web tests 1213 / b / c, 1214b, 1215,
+    1215f pass; test_10l, 8w, 9g, 9h, 9i fail the same way on the banked build (old). Builder JS: node --check, its 26 templates =
+    the server's 26, same defaults.
+  NOT SEEN IN THE GAME: all of it. No client was connected: the ##Flag / ##EventScores words through the real chat path, the lines
+    on a screen (length, wrapping), a real 25-minute clock, pilots actually changing nation between the rounds.

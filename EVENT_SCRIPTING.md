@@ -1,4 +1,4 @@
-# Event Scripting - a guide for moderators (v958f5f; commands as of v968f9k)
+# Event Scripting - a guide for moderators (v958f5f; commands as of v968f9k; Kill The Flag, rounds and switched sides v968f13k)
 
 An **event script** tells the server how to keep score during an event: what earns points, whether
 teams or individual pilots compete, what the arena is told after every score, how often a progress
@@ -86,6 +86,24 @@ scoreboard (air kills 1 / 2, a ship 5, an island 25) every 30 minutes, and at th
 condition has not ended the round before - a `final` line that calls the draw. Library: `Battle of Midway`. The three
 parts that belong together are listed in EVENTS.md, section 8.
 
+**KTF - Kill The Flag (team, two rounds, the teams switch sides; v968f13k).** Each side has one FLAG pilot. Only kills that
+involve a flag score: flag kills flag 15, flag kills player 5, player kills flag 3, player kills player 0. Two rounds of
+25 minutes, SU against GB; after round 1 the teams swap nations and their scores go with them; the higher combined score
+wins. Library: `KTF - Kill The Flag` (load it on the arena's Events tab, tick Event mode, Save). Running it:
+
+```
+##Flag Ivan            the host names each side's flag (he must be in the arena and have picked his side);
+##Flag Tommy             ##Flag alone shows who they are. Or write the names into the script: "pilots": ["Ivan", "Tommy"]
+##EventOpen            weapons locked while everybody gets ready
+##EventFight           ROUND 1 of 2 - the arena is told who the flags are, each flag is told privately
+   ... 25 minutes ...  "ROUND 1 OVER - KTF - Kill The Flag: GB 8  SU 20", weapons locked by the server
+                       "Switch sides for round 2: SU pilots fly GB, GB pilots fly SU." - the pilots change nation themselves
+##EventFight           ROUND 2 of 2 - the board goes on: the 20 points are now with GB, where that team flies
+   ... 25 minutes ...  "FINAL - ...: GB (started SU) 23  SU (started GB) 26", "SU (started GB) WINS", EVENT OVER
+```
+With `"team_names": {"SU": "Red Stars", "GB": "Lions"}` (the nation is the one flown in round 1) every line carries the
+team's name instead, and the final reads `Red Stars 23  Lions 26`.
+
 ---
 
 ## 3. The building blocks
@@ -156,6 +174,45 @@ Fox pilot, points per fox kill, optional teams. Any pilot of any camp who shoots
 for his team (or himself in a personal event), whatever camp the fox flies for. The fox kill also
 earns the ordinary kill points if the table has them. A running "fox down xN" counter is shown.
 
+### Flags - Kill The Flag (v968f13k; JSON box only, the form keeps the block as it is)
+```json
+"flags": {"points": {"flag_kills_flag": 15, "flag_kills_player": 5, "player_kills_flag": 3, "player_kills_player": 0},
+          "pilots": []}
+```
+A **flag** is a pilot. Every shoot-down of an enemy pilot is one of four cases, by whether the killer and the victim are
+flags, and its points go to the killer's team. A case with 0 points puts nothing on the board and nothing on the chat.
+These points come on top of the ordinary *Points per action* table - a KTF script leaves that table empty; fill it only
+if ordinary kills should be worth something too. Team events only. A kill on the own side never scores.
+
+Who the flags are:
+- in the script: `"pilots": ["Ivan", "Tommy_RAF"]` (exact names, case does not matter), and / or
+- in the arena, by a sysop: `##Flag <pilot>` (console `event flag <room> <pilot>`). The start of a name is enough when
+  only one pilot fits. He becomes the flag of the side he flies for and replaces that side's flag.
+  `##Flag remove <pilot>`, `##Flag clear` (drops everything typed in the arena, the script's names return), `##Flag` =
+  who they are (`flags: SU Ivan - GB (no flag!)`).
+A flag is a flag whatever nation he flies: when the teams switch sides he goes with his team. A flag who is shot down
+stays the flag - name another with `##Flag` if your rules say so. Flags named in the arena are kept until `##Flag clear`
+or a server restart. Naming a flag before the fight tells only him; at the fight (and at a change during it) the arena
+gets one line, `KILL THE FLAG - flags: SU Ivan - GB Tommy_RAF`.
+
+### Rounds, round length, switching sides (v968f13k; JSON box only)
+```json
+"rounds": 2, "round_min": 25, "switch_sides": true, "team_names": {"SU": "Red Stars", "GB": "Lions"}
+```
+- `rounds` (1-9): the board is kept over this many fights. A round ends when its time is up or at `##EventEnd`: the round
+  score is announced, weapons are locked, no winner yet. The next `##EventFight` starts the next round on the same board;
+  the winner is called after the last one.
+- `round_min`: the length of a round in minutes, used when the arena has no *Event length* of its own (General event
+  settings); the arena's own value wins when it is set. With neither, the host ends each round with `##EventEnd`.
+- `switch_sides`: needs exactly two teams under `teams`. At the start of every new round the two teams' scores change
+  sides, because the teams did: the score follows the TEAM, not the nation. The pilots change nation themselves - the
+  server cannot move them - and the host starts the round when they have.
+- `team_names` (optional): a name per team, keyed by the nation it flies in round 1.
+
+Between two rounds: `##EventReset` and `##ResetGame` keep the board (they are how a host prepares the next round);
+`##EventEnd` closes the event there, with the final and the winner on what there is. A board nobody continues for three
+hours is dropped - the next fight is then a new event.
+
 ---
 
 ## 4. What the pilots see - and how to change the wording
@@ -180,6 +237,14 @@ onto a second yellow line, so keep them short.
 | top / then | Top: {list} / Then: {list} | reports (team: top 3 pilots; personal: places 4-8) | list |
 | win / win_banner | {winner} WINS "{name}"! / {winner} WINS | the end | winner name |
 | draw / draw_banner | "{name}" ends in a draw. / DRAW | the end | name |
+| flags | KILL THE FLAG - flags: {flags} | fight starts (every round), a flag changed during the fight | flags name |
+| flag_you | You are the {team} FLAG. Stay alive - the other side scores on you. | private, to a flag | team pilot |
+| flag_ff | FLAG KILLS FLAG! {pilot} shot down {victim}: {team} {delta} | a flag shot the other flag down | pilot victim team vteam delta total |
+| flag_fp | {team} {delta}: flag {pilot} shot down {victim} | a flag shot a player down | same |
+| flag_pf | {team} {delta}: {pilot} shot down the {vteam} flag {victim} | a player shot a flag down | same |
+| round_start | ROUND {round} of {rounds} is ON. | fight starts, scripts with rounds | round rounds |
+| round_end | ROUND {round} OVER - {name}: {scores} | a round ends that is not the last | round rounds scores name |
+| round_switch | Switch sides for round {next}: {switch}. | same moment, with switch_sides | next switch round rounds |
 
 `{delta}` already carries its sign (`+3`), `{total}` is the scorer's running total, `{what}` is the
 deed (`shot down Hans (bomber)`, `captured Dover (46)`, `delivered 1500 kg to Lille (12)`...).
@@ -202,10 +267,12 @@ Example - a louder fox hunt:
 | during the fight | awards announced, updates every N min, hold points every minute |
 | `event scores <room>` | prints the standings on the console and pushes an update to the arena now |
 | `event status <room>` / `##EventStatus` | script name, mode, time since start, standings, top 10 pilots (`##EventStatus` gives the clock, lock and Fly-button state; the standings are on the console form) |
+| `##EventScores` (v968f13k) | the in-game form of `event scores`: an update to the arena now, the board (round, flags, flag-kill counts, top 10 pilots) to the sysop |
+| `##Flag [<pilot> \| remove <pilot> \| clear]` / `event flag <room> ...` (v968f13k) | names the Kill The Flag pilots - section 3, Flags |
 | `event hold <room>` / `##EventHold` | weapons locked; the board keeps its scores (nothing can be scored anyway) |
-| event length elapses or `event end <room>` | FINAL update, winner (or draw), banner; the board is frozen |
-| `event fight <room>` again | a new round - the board starts from zero |
-| `event reset <room>` / `##EventReset` / arena reset | board wiped |
+| event length elapses or `event end <room>` | FINAL update, winner (or draw), banner; the board is frozen. A script with `rounds`, before its last round: ROUND n OVER with the round score, weapons locked, the board KEPT (v968f13k) |
+| `event fight <room>` again | a new event - the board starts from zero. After a finished round of a script with `rounds`: the NEXT ROUND on the same board (scores switched with the sides when the script says so) |
+| `event reset <room>` / `##EventReset` / arena reset | board wiped - except between two rounds of a script with `rounds`, where it is kept (`event end` closes that event) |
 
 Only pilots inside the arena score; a pilot who leaves keeps his points. Moderators score like anyone
 else - fly as a referee on the neutral side, or in a plane that cannot score, if that matters.
@@ -227,6 +294,11 @@ else - fly as a referee on the neutral side, or in a plane that cannot score, if
   have simply never scores.
 - **Pilots say nothing changed** - settings reach a client on entry; the script is re-read at every
   `event fight`, the arena settings (modes, length) only on re-entry.
+- **KTF: kills score nothing** - `##Flag` shows `(no flag!)` for a side, or the flag's name in the script is not
+  his exact pilot name. A kill between two ordinary players is worth 0 by the poster's rules - no line is right.
+- **KTF: round 2 started from zero** - `##EventFight` was typed while round 1 was still running (that restarts the
+  event), or the script on the arena was changed to one with another name between the rounds. The log's `EVS` lines
+  (`ROUND 1 of 2 OVER ... standings=`) have the round score for the referee.
 - Every award is also in the server log as an `EVS` line with the running score - the place to settle
   arguments afterwards.
 
@@ -260,6 +332,9 @@ else - fly as a referee on the neutral side, or in a plane that cannot score, if
   "messages": {"win": "And the winner is {winner}!"}   // optional, see section 4
 }
 ```
+Kill The Flag, rounds and switched sides (v968f13k, section 3) are further top-level keys: `"rounds": 2`,
+`"round_min": 25`, `"switch_sides": true`, `"team_names": {...}`, `"flags": {"points": {...}, "pilots": [...]}` - the
+library script `KTF - Kill The Flag` is the complete example.
 (JSON itself does not allow the `//` comments - they are here for reading only; the builder writes
 clean JSON for you.) Keys you leave out take their defaults; keys the builder does not know are kept
 untouched, so a note such as `"author": "Taurus"` survives form edits.

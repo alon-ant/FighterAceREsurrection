@@ -169,6 +169,7 @@ the `##` words typed in game by a sysop (the tests used the console).
 | --- | --- |
 | `##EventReset` / `event reset <room>` | tournament cleared, lock back on, guns-cold hold ended; `##EventOpen` (or the first ordinary pilot's spawn in an arena without event mode) starts the next round |
 | `##ResetGame` or console `reset <room>` | the full arena rebuild (scores, scenes, clock) - also clears the event |
+| `##EventFight` after a round of an event script with `"rounds"` (v968f13k) | the script's NEXT ROUND on the same board - see EVENT_SCRIPTING.md, *Rounds*. Between two such rounds `##EventReset` and `##ResetGame` keep the script's board; `##EventEnd` closes the event |
 
 ## 7. Event scripts - custom scoring, objectives, victory (v958f5)
 
@@ -252,6 +253,12 @@ most points - or most air kills with `"victory": "kills"` - wins ("GE WINS", or 
 - `event scores <room>` prints the standings and pushes a report to the arena now; `event status`
   shows them too. Scene numbers are the terrain's scene indices (`tc status`, the map grid tools).
 
+- **Kill The Flag, rounds, switched sides (v968f13k):** `"flags"` (a flag pilot per side, named in the script or with
+  `##Flag <pilot>` / `event flag <room> <pilot>`; four kill values by who is a flag), `"rounds"` + `"round_min"` (the
+  board is kept over several fights, each ended by the clock or `##EventEnd`) and `"switch_sides"` (two teams swap
+  nations each round, the score follows the team). `##EventScores` shows the board in game. Library script
+  `KTF - Kill The Flag`; EVENT_SCRIPTING.md has the recipe.
+
 Scoring is on top of the normal ladder scoring - it does not replace it.
 
 ## Typical sequences
@@ -268,6 +275,11 @@ like (0 / 0 is fine). Pilots enter and fly - engines run, weapons refuse. `##Eve
 minutes of joining on every clock, then the shooting countdown, then the server frees the weapons and
 calls FIGHT by itself. Or skip the clock: `##EventFight` when the field is complete. `##EventReset` for
 the next round.
+
+*KTF - Kill The Flag, two rounds (v968f13k):* web: event mode on, Events tab -> library `KTF - Kill The Flag` -> Save;
+pilots enter and pick SU or GB -> `##Flag <pilot>` once for each side -> `##EventOpen` (locked) -> `##EventFight`
+(round 1, 25 min by the script) -> the server ends the round, locks the weapons and announces the round score -> the
+pilots swap nations -> `##EventFight` (round 2 on the same board) -> the server announces FINAL and the champion.
 
 *Formation / race event without shooting:* event mode ticked, engines free -> pilots enter and form up
 (`##FlyEnable` if the Fly button was left off) -> `##EventFight` for the combat part, `##EventHold` to

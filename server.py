@@ -359,7 +359,7 @@ for _stream in (sys.stdout, sys.stderr):
 # what a session log is read against when reconstructing which code served a run - so it must never
 # drift from the docstring again. v286 shipped with the banner still hardcoded to 'v285', which made
 # a live log claim the wrong build and sent a diagnosis down the wrong path. Bump VERSION only.
-VERSION = 'v968f13h'
+VERSION = 'v968f13k'
 
 HOST = "0.0.0.0"; PORT = 38999
 FA_EPOCH = 0x7C558180; STATUS_INDEX = 0x1FF
@@ -761,6 +761,12 @@ def init_db():
         if _c not in pcols:
             conn.execute(f"ALTER TABLE pilots ADD COLUMN {_c} INTEGER NOT NULL DEFAULT 0")
             log('DB', f'pilots: added `{_c}` column (default 0) [per-mode ladder board]')
+    _f13i = globals().get('score_split_migrate')                 # v968f13i: rank / aces / counters per game type
+    if _f13i:
+        try:
+            _f13i(conn)
+        except Exception as _e:
+            log('DB', f'score split migration failed: {_e!r}')
     conn.commit(); conn.close()
 
 def db_upsert_account(acct, pid, f45, ab):
@@ -846,6 +852,10 @@ def db_get_pilots(acct):
 def db_delete_pilot(pilot_name, acct):
     conn = sqlite3.connect(DB_PATH)
     conn.execute("DELETE FROM pilots WHERE pilot_name=? AND account_name=?", (pilot_name, acct))
+    try:                                                     # v968f13i: his record from before the score split goes with him
+        conn.execute("DELETE FROM pilots_pre_split WHERE pilot_name=?", (pilot_name,))
+    except sqlite3.OperationalError:
+        pass
     # v850f5 [SQUADRONS FOLLOW THE PILOT]: membership and command are keyed by PILOT name; a
     # deleted pilot leaves his squadron, and if he commanded it the command passes to the
     # longest-serving officer (or member) so nobody has to be re-engaged by hand (Taurus 09-25).
@@ -2250,11 +2260,19 @@ def event_status_text(rid=None):
 _EVENT_END = {}        # room_id -> {'end': unix, 'timers': [Timer, ...], 'by': str}
 
 def event_length_min(room_id):
+    n = 0
     try:
         v = (db_get_room_settings(room_id) or {}).get('ev_length', '')
-        return max(0, int(float(v))) if v not in (None, '') else 0
+        n = max(0, int(float(v))) if v not in (None, '') else 0
     except (TypeError, ValueError):
-        return 0
+        n = 0
+    if not n:                                # v968f13k: no length on the arena - the event script may carry one ("round_min")
+        try:
+            _f13k = globals().get('evs_script_for_room')
+            n = max(0, int(float(((_f13k(room_id) if _f13k else None) or {}).get('round_min', 0) or 0)))
+        except Exception:
+            n = 0
+    return n
 
 def event_end_cancel(room_id):
     ent = _EVENT_END.pop(room_id, None)
@@ -2292,7 +2310,9 @@ def event_time_up(room_id):
     done = []
     if EVS.get(room_id) and not EVS[room_id].get('finished'):
         _w, _rows = evs_finish(room_id, by='time up')                     # v958f5: the script's winner
-        done.append(f'script finished (winner {evs_tag(_w) if _w is not None else "draw"})')
+        _rnd13k = (EVS.get(room_id) or {}).get('round') if (EVS.get(room_id) or {}).get('paused') else None
+        done.append(f'script: round {_rnd13k} over, the board is kept for the next' if _rnd13k else
+                    f'script finished (winner {evs_tag(_w) if _w is not None else "draw"})')
     cfg = tournament_cfg_for_room(room_id)
     e = tournament_state(room_id, create=False)
     if cfg and e and e['start'] is not None and not e['finished']:
@@ -2307,9 +2327,11 @@ def event_time_up(room_id):
     if event_mode(room_id):
         event_stop(room_id, by='time up')
         done.append('weapons locked')
-    room_system_msg(room_id, 'EVENT: OVER - time is up.')
+    _rnd13k = (EVS.get(room_id) or {}).get('round') if (EVS.get(room_id) or {}).get('paused') else None      # v968f13k
+    if not _rnd13k:                          # a ROUND that ended has said so itself (round_end) - one line less on the screens
+        room_system_msg(room_id, 'EVENT: OVER - time is up.')
     try:
-        room_banner(room_id, 'EVENT OVER')
+        room_banner(room_id, f'ROUND {_rnd13k} OVER' if _rnd13k else 'EVENT OVER')
     except Exception:
         pass
     log('EVENT', f'room {room_id}: TIME UP -> ' + (', '.join(done) if done else 'nothing was running'))
@@ -2373,6 +2395,15 @@ EVS_MSG_DEFAULTS = {
     'win_banner':     '{winner} WINS',
     'draw':           '"{name}" ends in a draw.',
     'draw_banner':    'DRAW',
+    # v968f13k: Kill The Flag, rounds
+    'flags':          'KILL THE FLAG - flags: {flags}',
+    'flag_you':       'You are the {team} FLAG. Stay alive - the other side scores on you.',
+    'flag_ff':        'FLAG KILLS FLAG! {pilot} shot down {victim}: {team} {delta}',
+    'flag_fp':        '{team} {delta}: flag {pilot} shot down {victim}',
+    'flag_pf':        '{team} {delta}: {pilot} shot down the {vteam} flag {victim}',
+    'round_start':    'ROUND {round} of {rounds} is ON.',
+    'round_end':      'ROUND {round} OVER - {name}: {scores}',
+    'round_switch':   'Switch sides for round {next}: {switch}.',
 }
 EVS_MSG_FIELDS = {
     'start': 'name', 'personal': 'name', 'objective': 'team objective name', 'fox_start': 'fox points name',
@@ -2381,6 +2412,9 @@ EVS_MSG_FIELDS = {
     'pps_hit': 'dist target radius pilot', 'pps_miss': 'dist target radius pilot',
     'update': 'mins name scores', 'final': 'mins name scores', 'top': 'list name', 'then': 'list name',
     'win': 'winner name', 'win_banner': 'winner name', 'draw': 'name', 'draw_banner': 'name',
+    'flags': 'flags name', 'flag_you': 'team pilot name', 'flag_ff': 'pilot victim team vteam delta total name',
+    'flag_fp': 'pilot victim team vteam delta total name', 'flag_pf': 'pilot victim team vteam delta total name',
+    'round_start': 'round rounds name', 'round_end': 'round rounds scores name', 'round_switch': 'next switch round rounds name',
 }
 
 class _EvsFmt(dict):
@@ -2401,7 +2435,8 @@ def evs_msg(sc, key, **kw):
     except (ValueError, IndexError):
         return tpl
 
-EVS_MSG_KIND = {'score_team': 'SCORE', 'score_personal': 'SCORE', 'fox_team': 'SCORE', 'fox_personal': 'SCORE'}
+EVS_MSG_KIND = {'score_team': 'SCORE', 'score_personal': 'SCORE', 'fox_team': 'SCORE', 'fox_personal': 'SCORE',
+                'flag_ff': 'SCORE', 'flag_fp': 'SCORE', 'flag_pf': 'SCORE'}                      # v968f13k
 def evs_say(room_id, sc, key, camp=None, **kw):
     txt = evs_msg(sc, key, **kw)
     if txt:
@@ -2472,6 +2507,56 @@ def evs_parse(text):
             return None, 'each objective needs a type (chute_on_target or kill_target)'
         if not str(o.get('target', '') or '').strip():
             return None, f'objective {o.get("type")} needs a "target" pilot name'
+    # v968f13k: rounds / teams that switch sides / Kill The Flag
+    try:
+        sc['rounds'] = max(1, min(9, int(sc.get('rounds', 1) or 1)))
+    except (TypeError, ValueError):
+        return None, 'rounds must be a number (1..9)'
+    try:
+        sc['round_min'] = max(0, int(float(sc.get('round_min', 0) or 0)))
+    except (TypeError, ValueError):
+        return None, 'round_min must be a number of minutes'
+    sc['switch_sides'] = bool(sc.get('switch_sides', False))
+    if sc['switch_sides'] and (m != 'team' or len(teams) != 2):
+        return None, 'switch_sides needs a team event with exactly two teams under "teams" (the two nations that swap)'
+    tn = sc.get('team_names') or {}
+    if not isinstance(tn, dict):
+        return None, 'team_names must be an object {nation flown in round 1: name}'
+    sc['_team_names'] = {}
+    for k, v in tn.items():
+        ck = _EVS_TAGS.get(str(k).upper())
+        if ck is None:
+            try:
+                ck = int(k)
+            except ValueError:
+                return None, f'team_names: unknown team "{k}" (use US GB SU GE JP)'
+        sc['_team_names'][ck] = str(v).strip()[:24]
+    fl = sc.get('flags')
+    sc['_flags'] = None
+    if fl is not None:
+        if not isinstance(fl, dict):
+            return None, 'flags must be an object {"points": {...}, "pilots": [...]}'
+        if m != 'team':
+            return None, 'flags need a team event (mode "team")'
+        _fk = ('flag_kills_flag', 'flag_kills_player', 'player_kills_flag', 'player_kills_player')
+        fpts = {}
+        if not isinstance(fl.get('points') or {}, dict):
+            return None, 'flags.points must be an object'
+        for k, v in (fl.get('points') or {}).items():
+            if k not in _fk:
+                return None, f'flags.points: unknown key "{k}" (valid: {" ".join(_fk)})'
+            try:
+                fpts[k] = float(v)
+            except (TypeError, ValueError):
+                return None, f'flags.points.{k} must be a number'
+        pil = fl.get('pilots') or []
+        if isinstance(pil, dict):
+            pil = list(pil.values())
+        if isinstance(pil, str):
+            pil = [pil]
+        if not isinstance(pil, list):
+            return None, 'flags.pilots must be a list of pilot names (or {nation: pilot})'
+        sc['_flags'] = {'points': fpts, 'pilots': [str(p).strip() for p in pil if str(p).strip()]}
     return sc, None
 
 def evs_script_for_room(room_id):
@@ -2506,9 +2591,215 @@ def evs_points_table_raw(sc, key):
             return v
     return None
 
+# --- v968f13k [KILL THE FLAG - FLAG PILOTS, ROUNDS, TEAMS THAT SWITCH SIDES] ------------------------------------------------------
+# Alon 12-15 22:02, with the poster of the KTF event: 'i need to have the event system to script this event according to the
+# scoring rules set out in this event poster'. The poster: two 25-minute rounds; Flag Kills Flag 15, Flag Kills Player 5,
+# Player Kills Flag 3, Player Kills Player 0; teams fly SU vs GB and switch after each round; the team with the highest
+# COMBINED score of both rounds is the champion.
+# Three things the engine did not have:
+#   "flags": {"points": {"flag_kills_flag": 15, "flag_kills_player": 5, "player_kills_flag": 3, "player_kills_player": 0},
+#             "pilots": ["name", ...]}      a FLAG is a pilot. Each shoot-down of an enemy pilot is one of the four cases, by
+#       whether the killer and the victim are flags; its points go to the killer's team (on top of the ordinary kill table,
+#       which a KTF script leaves empty). Flags are named in the script and / or by a sysop in the arena: ##Flag <pilot>
+#       (console: event flag <room> <pilot>) - the flag of the side that pilot flies for, replacing that side's flag;
+#       ##Flag remove <pilot>, ##Flag clear, ##Flag = who they are. A flag is a flag whatever side he flies: when the
+#       teams switch he goes with his team. A flag who is shot down stays the flag.
+#   "rounds": 2, "round_min": 25    the board is kept over this many fights. A round ends when its time is up (round_min,
+#       used when the arena has no event length of its own) or at `event end`: scores announced, weapons locked, no winner
+#       yet. The next ##EventFight / `event fight` starts the next round on the same board; the winner is called after the
+#       last. (`event fight` in the MIDDLE of a round is a restart from zero, as before; `event end` between two rounds
+#       finishes the event there. ##EventReset and an arena reset BETWEEN two rounds keep the board - they are how a host
+#       prepares the next round; a board nobody continues for EVS_ROUND_KEEP_S is dropped by the next fight.)
+#   "switch_sides": true            the two teams under "teams" swap nations for every new round. The board is kept per SIDE
+#       (so every other hook works unchanged) and is swapped with them at the start of a round: a team's score follows the
+#       team. "team_names": {"SU": "Red", "GB": "Blue"} names the teams by the nation they fly in ROUND 1; without names a
+#       line shows the nation flown now, and the final says 'GB (started SU)'.
+# The pilots change their nation themselves between the rounds (the server cannot move them); the host starts round 2 when
+# they have.
+EVS_ROUND_KEEP_S = 3 * 3600.0      # a board waiting for its next round is kept this long; after that the next fight is a new event
+def evs_between_rounds(room_id):
+    """The round number just played when the room's script is waiting for its next round (the board must be kept), else 0."""
+    e = EVS.get(room_id)
+    if (e and e.get('paused') and not e.get('finished') and int(e.get('round', 1)) < int(e.get('rounds', 1))
+            and time.time() - float(e.get('paused_at') or 0) < EVS_ROUND_KEEP_S):
+        return int(e.get('round', 1))
+    return 0
+
+_EVS_FLAGS = {}          # room_id -> {'on': {lower name: Name as typed}, 'off': set(lower names)} - set by ##Flag, kept until ##Flag clear
+EVS_FLAG_POINT_KEYS = ('flag_kills_flag', 'flag_kills_player', 'player_kills_flag', 'player_kills_player')
+
+def evs_flag_names(room_id, sc):
+    """{lower name: display name} of the flag pilots: the script's and the ##Flag ones, minus the removed."""
+    st = _EVS_FLAGS.get(room_id) or {}
+    out = {}
+    for n in ((sc or {}).get('_flags') or {}).get('pilots') or []:
+        out[n.lower()] = n
+    out.update(st.get('on') or {})
+    for n in st.get('off') or ():
+        out.pop(n, None)
+    return out
+
+def evs_is_flag(room_id, sc, name):
+    return bool(name) and str(name).lower() in evs_flag_names(room_id, sc)
+
+def evs_flags_by_camp(room_id, sc):
+    """({camp: [names of the flags flying for it in the arena now]}, [flag names not in the arena])"""
+    names = evs_flag_names(room_id, sc); by = {}; here = set()
+    for p in get_sessions_in_room(room_id):
+        n = (getattr(p, 'current_pilot', None) or '')
+        if n.lower() in names and getattr(p, 'nation', None) is not None:
+            by.setdefault(int(p.nation), []).append(n); here.add(n.lower())
+    return by, [d for l, d in names.items() if l not in here]
+
+def evs_label(e, camp, final=False):
+    """What a side is called in a line: the team's name if the script names it, else the nation it flies now
+    (final: with the nation it started on, when the teams have switched)."""
+    try:
+        sc = (e or {}).get('script') or {}
+        key = ((e or {}).get('side') or {}).get(camp, camp)
+        nm = (sc.get('_team_names') or {}).get(key)
+        if nm:
+            return nm
+        if final and key != camp:
+            return f'{evs_tag(camp)} (started {evs_tag(key)})'
+    except Exception:
+        pass
+    return evs_tag(camp)
+
+def evs_flags_text(room_id, e_or_sc):
+    """'SU Ivan - GB Tommy' ; a team of the script without a flag in the arena reads 'GB (no flag!)'."""
+    e = e_or_sc if (isinstance(e_or_sc, dict) and 'script' in e_or_sc) else None
+    sc = e['script'] if e else e_or_sc
+    by, away = evs_flags_by_camp(room_id, sc)
+    camps = list((sc or {}).get('_teams') or {}) or sorted(by)
+    for c in sorted(by):
+        if c not in camps:
+            camps.append(c)
+    parts = [f'{evs_label(e, c) if e else evs_tag(c)} ' + (', '.join(by[c]) if by.get(c) else '(no flag!)') for c in camps]
+    return ' - '.join(parts) + (f'  [not in the arena: {", ".join(away)}]' if away else '')
+
+def evs_flags_tell(room_id, e):
+    """the 'flags' line to the arena and a private line to each flag"""
+    sc = e['script']
+    evs_say(room_id, sc, 'flags', flags=evs_flags_text(room_id, e))
+    names = evs_flag_names(room_id, sc)
+    for p in get_sessions_in_room(room_id):
+        if (getattr(p, 'current_pilot', None) or '').lower() in names and getattr(p, 'nation', None) is not None:
+            _t = evs_msg(sc, 'flag_you', team=evs_tag(p.nation), pilot=p.current_pilot)
+            if _t:
+                send_system_msg(p, msg_prefixed('EVENT', _t))
+
+def evs_flag_command(room_id, args, by='console'):
+    """##Flag / `event flag <room>`: [<pilot> | remove <pilot> | clear]. Returns the answer lines."""
+    sc = (EVS.get(room_id) or {}).get('script') or evs_script_for_room(room_id)
+    st = _EVS_FLAGS.setdefault(room_id, {'on': {}, 'off': set()})
+    note = '' if (sc and sc.get('_flags')) else '  (this arena\'s event script has no "flags" block - a flag scores nothing here)'
+    args = [a for a in (args or []) if a.strip()]
+    verb = args[0].lower() if args else 'list'
+    def _find(txt):
+        low = txt.lower(); ps = [p for p in get_sessions_in_room(room_id) if getattr(p, 'current_pilot', None)]
+        for test in (lambda n: n == low, lambda n: n.split('@')[0] == low, lambda n: n.startswith(low), lambda n: low in n):
+            hit = [p for p in ps if test(p.current_pilot.lower())]
+            if len(hit) == 1:
+                return hit[0], None
+            if len(hit) > 1:
+                return None, 'more than one pilot fits "%s": %s' % (txt, ', '.join(p.current_pilot for p in hit))
+        return None, None
+    if verb in ('list', 'status', 'who'):
+        return ['flags: ' + (evs_flags_text(room_id, EVS.get(room_id) or sc) if evs_flag_names(room_id, sc) else 'none named - ##Flag <pilot>') + note]
+    if verb == 'clear':
+        st['on'].clear(); st['off'].clear()
+        log('EVS', f'room {room_id}: flags cleared by {by}')
+        return ['flags named in the arena cleared' + ('; the script\'s own: ' + ', '.join(sc['_flags']['pilots']) if (sc and sc.get('_flags') and sc['_flags']['pilots']) else '') + note]
+    if verb in ('remove', 'off', 'del', 'unflag') and len(args) >= 2:
+        p, err = _find(' '.join(args[1:]))
+        if err:
+            return [err]
+        nm = p.current_pilot if p else ' '.join(args[1:])
+        if nm.lower() not in evs_flag_names(room_id, sc):
+            return [f'{nm} is not a flag']
+        st['on'].pop(nm.lower(), None); st['off'].add(nm.lower())
+        log('EVS', f'room {room_id}: flag {nm} removed by {by}')
+        return [f'{nm} is no longer a flag. flags: ' + evs_flags_text(room_id, EVS.get(room_id) or sc) + note]
+    txt = ' '.join(args)
+    p, err = _find(txt)
+    if err:
+        return [err]
+    nm = p.current_pilot if p else txt
+    out = []
+    if p is not None and getattr(p, 'nation', None) is not None:       # one flag a side: the others of his side step down
+        for q in get_sessions_in_room(room_id):
+            qn = (getattr(q, 'current_pilot', None) or '')
+            if q is not p and getattr(q, 'nation', None) == p.nation and qn.lower() in evs_flag_names(room_id, sc):
+                st['on'].pop(qn.lower(), None); st['off'].add(qn.lower()); out.append(f'{qn} is no longer the {evs_tag(p.nation)} flag')
+    st['off'].discard(nm.lower()); st['on'][nm.lower()] = nm
+    log('EVS', f'room {room_id}: flag {nm} named by {by}' + (f' (side {evs_tag(p.nation)})' if (p is not None and getattr(p, "nation", None) is not None) else ' (not in the arena / no side yet)'))
+    if p is None:
+        out.append(f'{nm} is a flag - he is not in the arena now; his side is the one he flies for when he is')
+    elif getattr(p, 'nation', None) is None:
+        out.append(f'{nm} is a flag - he has not picked a side yet')
+    else:
+        out.append(f'{nm} is the {evs_tag(p.nation)} flag')
+    e = EVS.get(room_id)
+    if e and not e.get('finished') and e['script'].get('_flags'):
+        evs_flags_tell(room_id, e)                       # a change while the event runs is told to everybody
+    elif p is not None and getattr(p, 'nation', None) is not None and sc:
+        _t = evs_msg(sc, 'flag_you', team=evs_tag(p.nation), pilot=nm)
+        if _t:
+            send_system_msg(p, msg_prefixed('EVENT', _t))
+    out.append('flags: ' + evs_flags_text(room_id, EVS.get(room_id) or sc) + note)
+    return out
+
+def _cmd_flag(s, args):
+    if not sess_rights(s):
+        return 'Sysops only.'
+    rid = getattr(s, 'current_room', None)
+    if rid is None:
+        return 'Not in an arena.'
+    return '\n'.join(evs_flag_command(rid, args, by=getattr(s, 'current_pilot', None) or 'sysop'))
+
+def _cmd_event_scores(s, args):
+    """##EventScores: the standings to the arena now (the console's `event scores <room>`)."""
+    if not sess_rights(s):
+        return 'Sysops only.'
+    rid = getattr(s, 'current_room', None)
+    if rid is None:
+        return 'Not in an arena.'
+    if EVS.get(rid):
+        evs_report(rid)
+    return '\n'.join(evs_status_text(rid))
+
+def evs_next_round(room_id, e, sc, by='console'):
+    """The fight after a finished round: the same board, one round on; the two teams' scores change sides with them."""
+    for tm in e.get('timers', []):
+        try: tm.cancel()
+        except Exception: pass
+    e['timers'] = []
+    e['round'] = int(e.get('round', 1)) + 1; e['paused'] = False; e['script'] = sc; e['rounds'] = sc['rounds']
+    e['start'] = time.time(); e['by'] = by
+    if sc.get('switch_sides') and len(sc['_teams']) == 2:
+        a, b = list(sc['_teams'])
+        sw = lambda d, dflt: {**{k: v for k, v in d.items() if k not in (a, b)}, a: d.get(b, dflt), b: d.get(a, dflt)}
+        e['team'] = sw(e['team'], 0.0); e['kills'] = sw(e['kills'], 0)
+        side = e.get('side') or {}
+        e['side'] = {**side, a: side.get(b, b), b: side.get(a, a)}
+    evs_say(room_id, sc, 'round_start', round=e['round'], rounds=e['rounds'])
+    if sc.get('_flags'):
+        evs_flags_tell(room_id, e)
+    if sc['report_min'] > 0:
+        tm = threading.Timer(sc['report_min'] * 60.0, evs_report_tick, args=(room_id,)); tm.daemon = True; tm.start()
+        e['timers'].append(tm)
+    if isinstance(evs_points_table_raw(sc, 'hold_specific'), dict):
+        tm = threading.Timer(60.0, evs_hold_tick, args=(room_id,)); tm.daemon = True; tm.start()
+        e['timers'].append(tm)
+    log('EVS', f'room {room_id}: ROUND {e["round"]} of {e["rounds"]} started by {by} - "{sc.get("name")}" board carried over'
+               + (' with the sides switched' if sc.get('switch_sides') else '') + f': {evs_scoreline(e)}'
+               + (f' | flags: {evs_flags_text(room_id, e)}' if sc.get('_flags') else ''))
+    return e
+
 def evs_active(room_id):
     e = EVS.get(room_id)
-    return e if (e and e.get('start') is not None and not e.get('finished')) else None
+    return e if (e and e.get('start') is not None and not e.get('finished') and not e.get('paused')) else None
 
 def evs_stop(room_id):
     e = EVS.pop(room_id, None)
@@ -2519,13 +2810,21 @@ def evs_stop(room_id):
     return e
 
 def evs_start(room_id, by='console'):
-    """Start (or restart) the scoring for the room's script - called at `event fight`."""
+    """Start (or restart) the scoring for the room's script - called at `event fight`.
+    v968f13k: after a finished ROUND of a script with more rounds to go, the same board goes on (evs_next_round)."""
+    _prev = EVS.get(room_id)
+    if (globals().get('evs_between_rounds') or (lambda _r: 0))(room_id):
+        _sc = evs_script_for_room(room_id)
+        if _sc and _sc.get('name') == _prev['script'].get('name') and int(_sc.get('rounds', 1)) > int(_prev.get('round', 1)):
+            return evs_next_round(room_id, _prev, _sc, by=by)
     evs_stop(room_id)
     sc = evs_script_for_room(room_id)
     if not sc:
         return None
     e = EVS[room_id] = {'script': sc, 'start': time.time(), 'team': {}, 'pilot': {}, 'kills': {}, 'pkills': {},
-                        'log': [], 'timers': [], 'finished': False, 'by': by}
+                        'log': [], 'timers': [], 'finished': False, 'by': by,
+                        'round': 1, 'rounds': int(sc.get('rounds', 1) or 1), 'paused': False,          # v968f13k
+                        'side': {ck: ck for ck in sc['_teams']}, 'round_scores': [], 'flagkills': {}}
     if sc['mode'] == 'personal':
         evs_say(room_id, sc, 'personal')
     for ck, t in sc['_teams'].items():
@@ -2533,6 +2832,10 @@ def evs_start(room_id, by='console'):
         if t.get('objective'):
             evs_say(room_id, sc, 'objective', camp=ck, team=evs_tag(ck), objective=t['objective'])
     evs_say(room_id, sc, 'start')
+    if e['rounds'] > 1:                                                                         # v968f13k
+        evs_say(room_id, sc, 'round_start', round=1, rounds=e['rounds'])
+    if sc.get('_flags'):
+        evs_flags_tell(room_id, e)
     for o in sc.get('objectives') or []:                                                    # v958f5c fox hunt
         if o.get('type') == 'kill_target':
             evs_say(room_id, sc, 'fox_start', fox=o.get('target'), points=f'{float(o.get("points", 1) or 1):g}')
@@ -2543,7 +2846,9 @@ def evs_start(room_id, by='console'):
         t = threading.Timer(60.0, evs_hold_tick, args=(room_id,)); t.daemon = True; t.start()
         e['timers'].append(t)
     log('EVS', f'room {room_id}: scoring started by {by} - "{sc.get("name")}" victory={sc["victory"]} '
-               f'teams={ {evs_tag(k): v.get("points") for k, v in sc["_teams"].items()} } shared={sc["_points"]}')
+               f'teams={ {evs_tag(k): v.get("points") for k, v in sc["_teams"].items()} } shared={sc["_points"]}'
+               + (f' rounds={e["rounds"]} switch_sides={bool(sc.get("switch_sides"))}' if e['rounds'] > 1 else '')
+               + (f' flags={sc["_flags"]["points"]} : {evs_flags_text(room_id, e)}' if sc.get('_flags') else ''))
     return e
 
 def evs_award(room_id, pilot, camp, key, qty=1.0, what='', sub=None, pts=None, quiet=False):
@@ -2573,20 +2878,22 @@ def evs_award(room_id, pilot, camp, key, qty=1.0, what='', sub=None, pts=None, q
         del e['log'][:-500]
     log('EVS', f'room {room_id}: {evs_tag(camp)} {total:+g} {pilot or ""} {key} {what} -> {evs_scoreline(e)}')
     if sc.get('announce', True) and not quiet:
+        _lb13k = (globals().get('evs_label') or (lambda _e, _c, final=False: evs_tag(_c)))(e, camp)      # v968f13k: the team's name
         evs_say(room_id, sc, 'score_personal' if (sc['mode'] == 'personal' and pilot) else 'score_team',
-                team=evs_tag(camp), delta=f'{total:+g}', pilot=pilot or evs_tag(camp), what=what,
+                team=_lb13k, delta=f'{total:+g}', pilot=pilot or _lb13k, what=what,
                 total=f'{e["pilot"].get(pilot, 0.0):g}' if pilot else f'{e["team"][camp]:g}')
     return total
 
-def evs_scoreline(e):
+def evs_scoreline(e, final=False):
     sc = e['script']
     if sc['mode'] == 'personal':
         rows = evs_standings(e)[:3]
         return '  '.join(f'{n} {v:g}' + (' kills' if sc['victory'] == 'kills' else '') for n, v in rows) or 'no scores yet'
+    _lb = globals().get('evs_label') or (lambda _e, _c, final=False: evs_tag(_c))               # v968f13k
     camps = sorted(set(e['team']) | set(e['kills']))
     if sc['victory'] == 'kills':
-        return '  '.join(f'{evs_tag(c)} {e["kills"].get(c, 0)} kills' for c in camps)
-    return '  '.join(f'{evs_tag(c)} {e["team"].get(c, 0.0):g}' for c in camps)
+        return '  '.join(f'{_lb(e, c, final=final)} {e["kills"].get(c, 0)} kills' for c in camps)
+    return '  '.join(f'{_lb(e, c, final=final)} {e["team"].get(c, 0.0):g}' for c in camps)
 
 def evs_standings(e):
     """[(camp|pilot, value)] best first by the victory rule (pilots in personal mode)."""
@@ -2607,7 +2914,7 @@ def evs_report(room_id, final=False):
         return
     sc = e['script']
     mins = int((time.time() - e['start']) / 60.0)
-    evs_say(room_id, sc, 'final' if final else 'update', mins=mins, scores=evs_scoreline(e))
+    evs_say(room_id, sc, 'final' if final else 'update', mins=mins, scores=evs_scoreline(e, final=final) if final else evs_scoreline(e))
     if sc['mode'] == 'personal':
         top = evs_standings(e)[3:8]                      # the scoreline already carried the top 3
         if top:
@@ -2648,25 +2955,45 @@ def evs_hold_tick(room_id):
     e['timers'].append(t)
 
 def evs_finish(room_id, by='time up'):
-    """Declare the winning team (victory rule), broadcast, stop scoring. Returns (winner_camp|None, rows)."""
+    """Declare the winning team (victory rule), broadcast, stop scoring. Returns (winner_camp|None, rows).
+    v968f13k: when the script has more rounds to go this ends the ROUND only - scores announced, the board kept and
+    paused (EVS[room]['paused']), no winner; returns (None, rows). Called again while paused it finishes the event."""
     e = EVS.get(room_id)
     if not e or e.get('finished'):
         return None, []
-    e['finished'] = True
+    sc = e['script']
+    _lb = globals().get('evs_label') or (lambda _e, _c, final=False: evs_tag(_c))
+    if not e.get('paused') and int(e.get('round', 1)) < int(e.get('rounds', 1)):
+        for t in e.get('timers', []):
+            try: t.cancel()
+            except Exception: pass
+        e['timers'] = []
+        e['paused'] = True; e['paused_at'] = time.time()
+        rows = evs_standings(e)
+        e.setdefault('round_scores', []).append({_lb(e, c): v for c, v in rows})
+        evs_say(room_id, sc, 'round_end', round=e['round'], rounds=e['rounds'], scores=evs_scoreline(e))
+        if sc.get('switch_sides') and len(sc['_teams']) == 2:
+            a, b = list(sc['_teams'])
+            evs_say(room_id, sc, 'round_switch', next=e['round'] + 1, round=e['round'], rounds=e['rounds'],
+                    switch=f'{evs_tag(a)} pilots fly {evs_tag(b)}, {evs_tag(b)} pilots fly {evs_tag(a)}')
+        log('EVS', f'room {room_id}: ROUND {e["round"]} of {e["rounds"]} OVER ({by}) standings={[(_lb(e, c), v) for c, v in rows]} '
+                   f'pilots={sorted(e["pilot"].items(), key=lambda kv: -kv[1])[:10]} - the board is kept for the next round')
+        return None, rows
+    e['finished'] = True; e['paused'] = False
     for t in e.get('timers', []):
         try: t.cancel()
         except Exception: pass
     rows = evs_standings(e)
-    sc = e['script']
     winner = None
     if sc['victory'] != 'none' and rows:
         if len(rows) == 1 or rows[0][1] > rows[1][1]:
             winner = rows[0][0]
     evs_report(room_id, final=True)
+    _wn = (_lb(e, winner, final=True) if sc['mode'] != 'personal' else evs_tag(winner)) if winner is not None else None
     if winner is not None:
-        evs_say(room_id, sc, 'win', winner=evs_tag(winner))
+        evs_say(room_id, sc, 'win', winner=_wn)
         try:
-            _b = evs_msg(sc, 'win_banner', winner=evs_tag(winner))
+            _b = evs_msg(sc, 'win_banner', winner=_wn)
             if _b: room_banner(room_id, _b[:60])
         except Exception:
             pass
@@ -2677,8 +3004,9 @@ def evs_finish(room_id, by='time up'):
             if _b: room_banner(room_id, _b[:60])
         except Exception:
             pass
-    log('EVS', f'room {room_id}: FINISHED ({by}) winner={evs_tag(winner) if winner is not None else "draw"} '
-               f'standings={[(evs_tag(c), v) for c, v in rows]} pilots={sorted(e["pilot"].items(), key=lambda kv: -kv[1])[:10]}')
+    log('EVS', f'room {room_id}: FINISHED ({by}) winner={_wn if winner is not None else "draw"} '
+               f'standings={[(evs_tag(c), v) for c, v in rows]} pilots={sorted(e["pilot"].items(), key=lambda kv: -kv[1])[:10]}'
+               + (f' rounds={e.get("round_scores")} flag kills={e.get("flagkills")}' if (e.get('round_scores') or e.get('flagkills')) else ''))
     return winner, rows
 
 def evs_status_text(room_id):
@@ -2688,9 +3016,18 @@ def evs_status_text(room_id):
         return [f'room {room_id}: no event script']
     out = [f'room {room_id}: script "{sc.get("name")}" mode={sc["mode"]} victory={sc["victory"]} report every {sc["report_min"]} min, '
            f'teams {[evs_tag(c) for c in sc["_teams"]]}' + ('' if e else ' - scoring NOT running (starts at event fight)')]
+    if int(sc.get('rounds', 1) or 1) > 1 or sc.get('_flags'):                                   # v968f13k
+        out.append(f'    rounds {sc.get("rounds", 1)}' + (f' of {sc["round_min"]} min' if sc.get('round_min') else '')
+                   + (', the teams switch sides each round' if sc.get('switch_sides') else '')
+                   + (f'; flag points {sc["_flags"]["points"]}; flags: ' + (evs_flags_text(room_id, e or sc) if evs_flag_names(room_id, sc)
+                                                                           else 'none named - ##Flag <pilot>') if sc.get('_flags') else ''))
     if e:
         out.append(f'    since {time.strftime("%H:%M:%S", time.gmtime(e["start"]))} UTC: ' + evs_scoreline(e)
-                   + (' (finished)' if e.get('finished') else ''))
+                   + (' (finished)' if e.get('finished') else '')
+                   + (f' - ROUND {e.get("round")} of {e.get("rounds")} OVER, waiting for the next fight' if e.get('paused') else
+                      f' - round {e.get("round")} of {e.get("rounds")}' if int(e.get('rounds', 1) or 1) > 1 else ''))
+        if e.get('flagkills'):
+            out.append('    flag kills: ' + ', '.join(f'{k.replace("_", " ")} x{v}' for k, v in sorted(e['flagkills'].items())))
         for n, v in sorted(e['pilot'].items(), key=lambda kv: -kv[1])[:10]:
             out.append(f'    {n:<24} {v:g}')
     return out
@@ -2946,6 +3283,20 @@ def evs_on_kill(killer, victim):
                 evs_say(rid, e['script'], 'fox_personal' if e['script']['mode'] == 'personal' else 'fox_team',
                         pilot=killer.current_pilot, fox=victim.current_pilot, team=evs_tag(kc), delta=f'{got:+g}',
                         total=f'{e["pilot"].get(killer.current_pilot, 0.0):g}', count=e['fox'])
+        _e13k = EVS[rid]; _fl13k = _e13k['script'].get('_flags')                                   # v968f13k: Kill The Flag
+        if _fl13k and vc is not None and kc != vc:
+            _kf = evs_is_flag(rid, _e13k['script'], killer.current_pilot); _vf = evs_is_flag(rid, _e13k['script'], victim.current_pilot)
+            _fkey = (('flag_kills_flag' if _vf else 'flag_kills_player') if _kf else ('player_kills_flag' if _vf else 'player_kills_player'))
+            _e13k.setdefault('flagkills', {})[_fkey] = _e13k.setdefault('flagkills', {}).get(_fkey, 0) + 1
+            _fp = float(_fl13k['points'].get(_fkey, 0) or 0)
+            if _fp:
+                _what = {'flag_kills_flag': f'flag shot down the flag {victim.current_pilot}', 'flag_kills_player': f'flag shot down {victim.current_pilot}',
+                         'player_kills_flag': f'shot down the flag {victim.current_pilot}', 'player_kills_player': f'shot down {victim.current_pilot}'}[_fkey]
+                _tk = {'flag_kills_flag': 'flag_ff', 'flag_kills_player': 'flag_fp', 'player_kills_flag': 'flag_pf'}.get(_fkey)
+                _got = evs_award(rid, killer.current_pilot, kc, _fkey, 1.0, _what, pts=_fp, quiet=bool(_tk))
+                if _got and _tk:
+                    evs_say(rid, _e13k['script'], _tk, pilot=killer.current_pilot, victim=victim.current_pilot, team=evs_label(_e13k, kc),
+                            vteam=evs_label(_e13k, vc), delta=f'{_got:+g}', total=f'{_e13k["team"].get(kc, 0.0):g}')
         if kc == vc and EVS[rid]['script']['mode'] != 'personal':      # personal events (FFA): any kill counts
             return
         bomber = is_bomber_plane(getattr(victim, 'plane_type', None))
@@ -3570,6 +3921,10 @@ def event_open_room(rid, by='console', at=None, join_s=None):
 def event_end_room(rid, winner=None, by='console'):
     if EVS.get(rid) and not EVS[rid].get('finished'):
         evs_finish(rid, by='console')                                 # v958f5
+        if EVS.get(rid, {}).get('paused') and event_mode(rid):        # v968f13k: a ROUND ended by hand - weapons locked until the next fight
+            event_stop(rid, by=by)
+            event_end_cancel(rid)
+            return f'round {EVS[rid].get("round")} of {EVS[rid].get("rounds")} ended, the board is kept; weapons locked (##EventFight starts the next round, a second end finishes the event)'
     if tournament_cfg_for_room(rid):
         tournament_finish(rid, winner=winner, by=by)
     event_end_cancel(rid)
@@ -3579,7 +3934,10 @@ def event_reset_room(rid, by='console'):
     _had_tn10h = TOURNAMENTS.pop(rid, None) is not None; _TN_CFG.pop(rid, None)
     for _p10h in get_sessions_in_room(rid):
         ghost_watch_end(_p10h, '(event reset)', quiet=True)
-    event_end_cancel(rid); evs_stop(rid)                              # v958f5
+    event_end_cancel(rid)
+    _keep13k = (globals().get('evs_between_rounds') or (lambda _r: 0))(rid)     # v968f13k: between two rounds the script's board stays
+    if not _keep13k:
+        evs_stop(rid)                                                 # v958f5
     for _reg in (_EVS_START_TIMERS, _TN_FIGHT_TIMERS):
         _t0 = _reg.pop(rid, None)
         if _t0:
@@ -3597,6 +3955,7 @@ def event_reset_room(rid, by='console'):
     if event_mode(rid):
         event_stop(rid, by=by)
     return ('cleared - back to the start' + (' (weapons locked)' if event_mode(rid) else '')
+            + (f'; the score of round {_keep13k} is KEPT for the next round (##EventEnd closes the event instead)' if _keep13k else '')
             + '; `event open` / ##EventOpen starts the clock'
             + ('' if event_mode(rid) else ', and so does the first ordinary pilot\'s spawn'))
 
@@ -3939,6 +4298,10 @@ def db_rename_pilot(old_name, new_name, acct):
     conn = sqlite3.connect(DB_PATH)
     conn.execute("UPDATE pilots SET pilot_name=? WHERE pilot_name=? AND account_name=?",
                  (new_name, old_name, acct))
+    try:                                                     # v968f13i: ... and follows a rename
+        conn.execute("UPDATE OR REPLACE pilots_pre_split SET pilot_name=? WHERE pilot_name=?", (new_name, old_name))
+    except sqlite3.OperationalError:
+        pass
     # v850f5 [SQUADRONS FOLLOW THE PILOT]: a renamed pilot keeps his membership, role and command.
     # Before, the squadron kept the OLD name: the pilot was 'no longer in the squad' after adding
     # his tag and the CO had to remove the old entry and re-appoint the new one (Taurus 09-25).
@@ -4189,6 +4552,252 @@ def db_next_slot(acct):
             return i
     return (max(used) if used else 0) + 1
 
+# --- v968f13i [SCORES PER GAME TYPE] (Alon 12-15 17:49) -------------------------------------------------------------------
+# 'Scoring needs to be kept separate per game type: Dogfighting (NAW and FFA), Territorial combat, Events, Total or career.
+#  Aces, rank and points will all tally separately per game type, i.e. I can have 3 aces in TC but none in NAW or FFA, the
+#  rank will be different too.'  His rulings the same evening: Total = the BEST of the three for rank and scores, the other
+#  numbers add up; ranks are not shown outside an arena (the website may show them); rank limits (hot guns of the rookie
+#  arena) go by the Total rank; the scores are reset at release - until then keep what there is and split what comes.
+# BEFORE: one career set per pilot (rank, aces, streak, the 17 rows of the HQ Scores screen) which every arena showed, and
+#  since v406f5 a mirror of points / kills / deaths per arena type for the web ladder.
+# NOW: each game type ('ffa' = Dogfighting, 'tc', 'events' - scoring_mode_for_room, unchanged) has the WHOLE set in its own
+#  columns of `pilots`: score_<t> / bscore_<t> / kills_<t> / deaths_<t> (they were there) and <name>_<t> for SCORE_TYPE_BASES.
+#  - written: every scoring call names the arena's type already (mode=); the two that do not (db_bump_pilot_counter,
+#    db_set_pilot_aces) look the pilot's arena up (pilot_score_type)
+#  - read: what an arena shows (msg 25 = HQ Scores, msg 88 = rank and aces beside the name), what a kill is worth by rank and
+#    what a loss costs by rank all come from the type of the arena the pilot is in (db_get_pilot_stat25 / _career / _stats)
+#  - rank of a type = rank_for_score(its fighter + bomber points); aces of a type: every ACE_KILLS_PER kills in a row IN THAT
+#    TYPE, wiped by a death IN THAT TYPE
+#  - the columns without a suffix are the TOTAL: rank = the highest of the three, score / bomber_score = those of the type
+#    with the most points (kept by db_apply_score_delta and score_total_refresh), every counter = all types added up (they
+#    are written in parallel as before, so what a pilot had before the split stays in them), aces = the three added
+#    (+ what he had before the split)
+#  - 'right now keep the current scoring': what a pilot had as his career at the split (table pilots_pre_split: rank, fighter
+#    and bomber score, aces, streak) is a FOURTH candidate for the best-of until the release reset empties that table - so
+#    nobody's Total (and nobody's standing against a rank limit) drops on the day of the split; it starts to move when one
+#    of his game types alone passes it. A career set by hand in the web editor has no type points at all (Alon's own pilot
+#    locally: 200000, rank 5) and would otherwise have read 0.
+#  A pilot who is in no arena, or in one that does not score, reads the Total. Points with no game type are not booked.
+# START-UP (init_db -> score_split_migrate, once): the columns are added; the career rank / scores / aces / streak of every
+#  pilot are copied to pilots_pre_split; rank_<t> is set from the points each type already holds. Aces, streak and the
+#  detailed counters of a type start at 0. Console: `scoretype <pilot>`.
+SCORE_TYPES = ('ffa', 'tc', 'events')
+SCORE_TYPE_NAMES = {'ffa': 'Dogfighting', 'tc': 'Territorial Combat', 'events': 'Events'}
+SCORE_AUTO = 'auto'               # mode=SCORE_AUTO: the type of the arena the pilot is in
+SCORE_TYPE_BASES = ('rank', 'aces', 'kills_in_a_row', 'kills_fighters', 'kills_bombers', 'planes_lost', 'planes_lost_ai', 'assists',
+                    'ai_fighters', 'ai_bombers', 'ai_ships', 'ai_tanks', 'ai_ground', 'ai_buildings', 'ai_trains', 'captures')
+SCORE_TYPE_ROOM_TTL_S = 5.0       # an arena's type is read from the database at most this often
+SCORE_TYPE_LAST_S = 900.0         # a pilot who has left his arena still books a late credit to its type this long
+# v968f13j (Alon 12-15 18:26, local run_20261215_181740: 'if I crash or kill myself no points are lost'): he flew a Mosquito
+# FB VI and an Avenger II - bombers. A loss is charged to the score of what the pilot FLEW (v242), and each of the two
+# scores stops at 0: with 200000 fighter points and no bomber points five crashes cost him '-45', '-80', '-80', '-35',
+# '-280' in the log and nothing in the database. It was so before the split too. Now what the flown class cannot pay
+# comes off the OTHER score of the same game type; only the type's total stops at 0. False = as it was.
+SCORE_LOSS_OVERFLOW = True
+_ROOM_SCORE_TYPE = {}             # room_id -> (when read, type)
+_PILOT_SCORE_TYPE = {}            # pilot -> (when seen in an arena, its type)
+
+def stat_col(base, mode):
+    """The column that holds career column `base` for a game type (the name itself without a type = the Total)."""
+    if mode not in SCORE_TYPES:
+        return base
+    if base == 'score':
+        return 'score_' + mode
+    if base == 'bomber_score':
+        return 'bscore_' + mode
+    return f'{base}_{mode}'
+
+def room_score_type(room_id):
+    """'ffa' | 'tc' | 'events' | None for an arena (scoring_mode_for_room, remembered for a few seconds)."""
+    if room_id is None:
+        return None
+    now = time.time(); c = _ROOM_SCORE_TYPE.get(room_id)
+    if c and 0 <= now - c[0] < SCORE_TYPE_ROOM_TTL_S:
+        return c[1]
+    m = scoring_mode_for_room(room_id)
+    m = m if m in SCORE_TYPES else None
+    _ROOM_SCORE_TYPE[room_id] = (now, m)
+    return m
+
+def pilot_score_type(name):
+    """The game type of the arena this pilot is in; for SCORE_TYPE_LAST_S after he left it, still that one (a bomb of his
+    that lands late). None = no arena, or an arena that does not score."""
+    if not name:
+        return None
+    try:
+        s = next((x for x in get_all_sessions() if getattr(x, 'current_pilot', None) == name), None)
+        rid = getattr(s, 'current_room', None) if s is not None else None
+        now = time.time()
+        if rid is not None:
+            m = room_score_type(rid)
+            _PILOT_SCORE_TYPE[name] = (now, m)
+            return m
+        last = _PILOT_SCORE_TYPE.get(name)
+        if last and 0 <= now - last[0] < SCORE_TYPE_LAST_S:
+            return last[1]
+    except Exception:
+        pass
+    return None
+
+def _score_type_arg(name, mode):
+    if mode == SCORE_AUTO:
+        return pilot_score_type(name)
+    return mode if mode in SCORE_TYPES else None
+
+def score_split_columns(conn):
+    """Add the per-type columns that are missing. Returns their names."""
+    have = {r[1] for r in conn.execute("PRAGMA table_info(pilots)").fetchall()}
+    added = []
+    for t_ in SCORE_TYPES:
+        for b in ('score', 'bomber_score', 'kills', 'deaths') + SCORE_TYPE_BASES:
+            c = stat_col(b, t_)
+            if c not in have:
+                conn.execute(f"ALTER TABLE pilots ADD COLUMN {c} INTEGER NOT NULL DEFAULT 0")
+                have.add(c); added.append(c)
+    return added
+
+def _score_pre_split(conn, name):
+    """(fighter score, bomber score, rank) the pilot had as his career when the scores were split - (0, 0, 0) without a record
+    (a pilot made since, or after the release reset)."""
+    try:
+        r = conn.execute("SELECT COALESCE(score,0), COALESCE(bomber_score,0), COALESCE(rank,0) FROM pilots_pre_split WHERE pilot_name=?", (name,)).fetchone()
+        return (int(r[0] or 0), int(r[1] or 0), int(r[2] or 0)) if r else (0, 0, 0)
+    except sqlite3.OperationalError:
+        return (0, 0, 0)
+
+def score_total_refresh(name=None, ranks_from_scores=False, conn=None):
+    """Set the TOTAL of one pilot (or of all): rank = the highest of his three, score / bomber_score = those of the type
+    with the most points - his career from before the split (pilots_pre_split) counting as a fourth until the release reset.
+    ranks_from_scores=True first sets each type's rank from its points. Returns the rows changed."""
+    own = conn is None
+    if own:
+        conn = sqlite3.connect(DB_PATH)
+    n = 0
+    try:
+        have = {r[1] for r in conn.execute("PRAGMA table_info(pilots)").fetchall()}
+        if not all(stat_col(b, t_) in have for t_ in SCORE_TYPES for b in ('score', 'bomber_score', 'rank')) or 'bomber_score' not in have:
+            return 0
+        q = ("SELECT pilot_name, " + ", ".join(f"COALESCE(score_{t_},0), COALESCE(bscore_{t_},0), COALESCE(rank_{t_},0)" for t_ in SCORE_TYPES)
+             + ", COALESCE(score,0), COALESCE(bomber_score,0), COALESCE(rank,0) FROM pilots" + (" WHERE pilot_name=?" if name else ""))
+        for row in conn.execute(q, (name,) if name else ()).fetchall():
+            sets = {}; ranks = []; best = None
+            for i, t_ in enumerate(SCORE_TYPES):
+                f, b, rk = (int(v or 0) for v in row[1 + 3 * i:4 + 3 * i])
+                if ranks_from_scores:
+                    nr = rank_for_score(f + b)
+                    if nr != rk:
+                        sets[f'rank_{t_}'] = nr; rk = nr
+                ranks.append(rk)
+                if best is None or f + b > best[0]:
+                    best = (f + b, f, b)
+            _pf, _pb, _pr = _score_pre_split(conn, row[0])
+            if _pf + _pb > best[0]:
+                best = (_pf + _pb, _pf, _pb)
+            ranks.append(_pr)
+            want = (best[1], best[2], max(ranks))
+            if tuple(int(v or 0) for v in row[-3:]) != want:
+                sets.update(score=want[0], bomber_score=want[1], rank=want[2])
+            if sets:
+                conn.execute("UPDATE pilots SET " + ", ".join(f"{k}=?" for k in sets) + " WHERE pilot_name=?", list(sets.values()) + [row[0]])
+                n += 1
+        if own:
+            conn.commit()
+    finally:
+        if own:
+            conn.close()
+    return n
+
+def score_split_migrate(conn):
+    """init_db, at every start: the per-type columns; ONCE: every pilot's career rank / scores / aces / streak copied to
+    pilots_pre_split. v968f13j: NOTHING here may need the rank ladder - init_db runs at line 12113 of this script, long before
+    rank_for_score is defined (v968f13i called it here: 'score split migration failed: NameError', the copy was kept, the
+    ranks of the game types were never set). The ranks are score_split_finish's, at the end of the start-up."""
+    added = score_split_columns(conn)
+    if added:
+        log('DB', f'pilots: added {len(added)} column(s) for the scores per game type (rank / aces / streak / counters of '
+                  f'{", ".join(SCORE_TYPES)}) [v968f13i]')
+    conn.execute("CREATE TABLE IF NOT EXISTS score_meta (k TEXT PRIMARY KEY, v TEXT)")
+    if conn.execute("SELECT 1 FROM score_meta WHERE k IN ('split_at', 'pre_split_at')").fetchone():
+        return
+    stamp = time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime())
+    conn.execute("CREATE TABLE IF NOT EXISTS pilots_pre_split (pilot_name TEXT PRIMARY KEY, rank INTEGER, score INTEGER, "
+                 "bomber_score INTEGER, aces INTEGER, kills_in_a_row INTEGER, saved_at TEXT)")
+    _had = conn.execute("SELECT COUNT(*) FROM pilots_pre_split").fetchone()[0]       # rows of a v968f13i start: the true originals, kept
+    conn.execute("INSERT OR IGNORE INTO pilots_pre_split SELECT pilot_name, COALESCE(rank,0), COALESCE(score,0), COALESCE(bomber_score,0), "
+                 "COALESCE(aces,0), COALESCE(kills_in_a_row,0), ? FROM pilots", (stamp,))
+    _np = conn.execute("SELECT COUNT(*) FROM pilots_pre_split").fetchone()[0]
+    conn.execute("INSERT OR REPLACE INTO score_meta (k, v) VALUES ('pre_split_at', ?)", (stamp,))
+    log('DB', f'scores per game type: the career rank / fighter and bomber score / aces / streak of {_np} pilot(s) as they were are in table '
+              f'pilots_pre_split' + (f' ({_had} of them from the v968f13i start, left as they were)' if _had else '') + ' [v968f13j]')
+
+_SCORE_SPLIT_DONE = False
+_SCORE_SPLIT_LOCK = threading.Lock()
+
+def score_split_finish():
+    """ONCE per database, when the whole script is loaded (called at the end of the start-up, and by the score readers in
+    case they run first): each game type's rank from the points that type holds, and every pilot's Total by rule."""
+    global _SCORE_SPLIT_DONE
+    if _SCORE_SPLIT_DONE:
+        return False
+    with _SCORE_SPLIT_LOCK:
+        if _SCORE_SPLIT_DONE:
+            return False
+        try:
+            conn = sqlite3.connect(DB_PATH)
+            try:
+                conn.execute("CREATE TABLE IF NOT EXISTS score_meta (k TEXT PRIMARY KEY, v TEXT)")
+                if conn.execute("SELECT 1 FROM score_meta WHERE k='split_at'").fetchone():
+                    _SCORE_SPLIT_DONE = True
+                    return False
+                if 'rank_ffa' not in {r[1] for r in conn.execute("PRAGMA table_info(pilots)").fetchall()}:
+                    return False                             # init_db has not run on this database yet
+                _np = conn.execute("SELECT COUNT(*) FROM pilots").fetchone()[0]
+                n = score_total_refresh(None, ranks_from_scores=True, conn=conn)
+                conn.execute("INSERT OR REPLACE INTO score_meta (k, v) VALUES ('split_at', ?)", (time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime()),))
+                conn.commit()
+            finally:
+                conn.close()
+            _SCORE_SPLIT_DONE = True
+            log('DB', f'scores split per game type: {_np} pilot(s); {n} got the rank of their game types set from the points each type holds '
+                      f'(the Total: best of the three, the career from before counting until the release reset) [v968f13j]')
+            return True
+        except Exception as _e:
+            log('DB', f'score split (ranks of the game types) failed: {_e!r}')
+            return False
+
+def score_type_text(name):
+    """Console `scoretype <pilot>`: his three sets and the Total."""
+    score_split_finish()
+    conn = sqlite3.connect(DB_PATH)
+    try:
+        have = {r[1] for r in conn.execute("PRAGMA table_info(pilots)").fetchall()}
+        row = conn.execute("SELECT * FROM pilots WHERE pilot_name=? COLLATE NOCASE", (name,)).fetchone()
+        if not row:
+            return [f'no pilot {name!r}']
+        d = dict(zip([r[1] for r in conn.execute("PRAGMA table_info(pilots)").fetchall()], row))
+    finally:
+        conn.close()
+    def _rn(i):
+        return RANK_NAMES[i] if 0 <= int(i or 0) < len(RANK_NAMES) else '?'
+    def _line(label, m):
+        g = lambda b: int(d.get(stat_col(b, m), 0) or 0)
+        return (f'  {label:<19} rank {g("rank")} ({_rn(g("rank"))}), aces {g("aces")}, in a row {g("kills_in_a_row")}, fighter {g("score")} + bomber '
+                f'{g("bomber_score")} = {g("score") + g("bomber_score")}, kills {g("kills")} (F {g("kills_fighters")} / B {g("kills_bombers")}), lost pilots {g("deaths")}, '
+                f'planes lost {g("planes_lost") + g("planes_lost_ai")}, ground: tanks {g("ai_tanks")} ships {g("ai_ships")} units {g("ai_ground")} buildings {g("ai_buildings")}')
+    now_t = pilot_score_type(d['pilot_name'])
+    out = [f'{d["pilot_name"]}: ' + (f'in a {SCORE_TYPE_NAMES[now_t]} arena now - that set is what the game shows him' if now_t else
+                                     'in no scoring arena now - the game would show him the Total')]
+    out += [_line(SCORE_TYPE_NAMES[t_] + ':', t_) for t_ in SCORE_TYPES]
+    out.append(_line('Total:', None))
+    try:
+        _c = sqlite3.connect(DB_PATH); _pf, _pb, _pr = _score_pre_split(_c, d['pilot_name']); _c.close()
+        if _pf or _pb or _pr:
+            out.append(f'  before the split:   rank {_pr} ({_rn(_pr)}), fighter {_pf} + bomber {_pb} = {_pf + _pb} - counts for the Total until the release reset')
+    except Exception:
+        pass
+    out.append('  (Total: rank and scores = the best of the three; the counters and aces add up, with what he had before the split)')
+    return out
+
 def db_credit_kill(killer_name, victim_name, points, victim_is_bomber=False, lost_to_ai=False,
                    mode=None, count_pilot_death=True):
     """Accumulate a combat result into persistent pilot stats (global scoring).
@@ -4205,13 +4814,18 @@ def db_credit_kill(killer_name, victim_name, points, victim_is_bomber=False, los
     planes_lost (f4), which is where an AA/flak kill belongs. The HQ screen shows f4 + f13, so the
     total is right either way - but the breakdown is what the game actually tracks.
     v407f5: `mode` ('ffa'|'tc'|'events') also increments that arena mode's OWN kill/death
-    counters (kills_<mode> / deaths_<mode>) so each web ladder board is a complete scoreboard;
-    career kills/deaths/streak/planes-lost are maintained exactly as before.
+    counters (kills_<mode> / deaths_<mode>) so each web ladder board is a complete scoreboard.
+    v968f13i: with a game type EVERY counter of this function is kept in that type's own column as
+    well (the streak of a type is broken by a death in that type); the columns without a suffix
+    are the totals over all types, written exactly as before.
     Columns are added conditionally so an un-migrated DB still works.
     """
     conn = sqlite3.connect(DB_PATH)
     have = {r[1] for r in conn.execute("PRAGMA table_info(pilots)").fetchall()}
     _msuf = mode if mode in ('ffa', 'tc', 'events') else None
+    def _t(col):                                             # the type's twin of a career column, when it exists
+        c = stat_col(col, _msuf) if _msuf else None
+        return c if (c and c in have) else None
     if killer_name:
         sets, args = ['kills=kills+1', 'score=score+?'], [points]
         _kcol = 'kills_bombers' if victim_is_bomber else 'kills_fighters'
@@ -4219,8 +4833,9 @@ def db_credit_kill(killer_name, victim_name, points, victim_is_bomber=False, los
             sets.append(f'{_kcol}={_kcol}+1')
         if 'kills_in_a_row' in have:
             sets.append('kills_in_a_row=kills_in_a_row+1')
-        if _msuf and f'kills_{_msuf}' in have:
-            sets.append(f'kills_{_msuf}=kills_{_msuf}+1')      # v407f5 per-mode board
+        for _c in ('kills', _kcol, 'kills_in_a_row'):        # v407f5 kills_<mode>; v968f13i the rest
+            if _t(_c):
+                sets.append(f'{_t(_c)}={_t(_c)}+1')
         args.append(killer_name)
         conn.execute(f"UPDATE pilots SET {', '.join(sets)} WHERE pilot_name=?", args)
     if victim_name:
@@ -4233,10 +4848,14 @@ def db_credit_kill(killer_name, victim_name, points, victim_is_bomber=False, los
         _lcol = 'planes_lost_ai' if lost_to_ai else 'planes_lost'
         if _lcol in have:
             sets.append(f'{_lcol}={_lcol}+1')
+        if _t(_lcol):
+            sets.append(f'{_t(_lcol)}={_t(_lcol)}+1')
         if count_pilot_death and 'kills_in_a_row' in have:
             sets.append('kills_in_a_row=0')          # dying breaks the streak (a survivor keeps it)
-        if count_pilot_death and _msuf and f'deaths_{_msuf}' in have:
-            sets.append(f'deaths_{_msuf}=deaths_{_msuf}+1')    # v407f5 per-mode board
+        if count_pilot_death and _t('kills_in_a_row'):
+            sets.append(f'{_t("kills_in_a_row")}=0')
+        if count_pilot_death and _t('deaths'):
+            sets.append(f'{_t("deaths")}={_t("deaths")}+1')    # v407f5 per-mode board
         if sets:
             conn.execute(f"UPDATE pilots SET {', '.join(sets)} WHERE pilot_name=?", (victim_name,))
     conn.commit(); conn.close()
@@ -4259,7 +4878,8 @@ def db_credit_kill(killer_name, victim_name, points, victim_is_bomber=False, los
 def db_credit_capture(victim_name, mode=None):
     """v497f5: the DEFERRED pilot death for a bail/crash-land that ended in CAPTURE (parachuter
     or plane exit ScoreEvent=12 - enemy ground). The PLANE was already counted when it came down,
-    so this settles the PILOT only: deaths +1 and the streak breaks. Aces are wiped by the caller."""
+    so this settles the PILOT only: deaths +1 and the streak breaks. Aces are wiped by the caller.
+    v968f13i: the streak of the arena's game type breaks with it."""
     if not victim_name:
         return
     conn = sqlite3.connect(DB_PATH)
@@ -4270,47 +4890,72 @@ def db_credit_capture(victim_name, mode=None):
         sets.append('kills_in_a_row=0')
     if _msuf and f'deaths_{_msuf}' in have:
         sets.append(f'deaths_{_msuf}=deaths_{_msuf}+1')
+    if _msuf and f'kills_in_a_row_{_msuf}' in have:
+        sets.append(f'kills_in_a_row_{_msuf}=0')
     conn.execute(f"UPDATE pilots SET {', '.join(sets)} WHERE pilot_name=?", (victim_name,))
     conn.commit(); conn.close()
     db_squadron_score_add(victim_name, ddeaths=1)   # v545f5: the deferred death counts for the squad too
 
-def db_set_pilot_aces(name, aces):
+def db_set_pilot_aces(name, aces, mode=SCORE_AUTO):
     """v222: SET the pilot's ace status to an absolute value (not additive).
 
     Ace status is SERVER-AUTHORITATIVE and lives in the DB, which is the single source of truth the
     admin editor writes and msg 88 states to the client. FA's rule is a LIVE one - ACE_KILLS_PER
     (5) kills WITHOUT dying earns an ace, and DYING WIPES YOUR ACES - so this is called with 0 on
     death and with the incremented value when a kill completes a 5-kill streak.
+    v968f13i: the value is the aces of ONE game type (mode; by default the type of the arena the
+    pilot is in). The Total moves by the same difference, so aces of the other types - and aces from
+    before the split - stay in it. Without a game type the Total itself is set, as before.
     """
     if not name:
         return
     aces = min(max(int(aces), 0), 255)   # msg-88 aces field is a u8 (score obj +0x50)
+    m = _score_type_arg(name, mode)
     conn = sqlite3.connect(DB_PATH)
-    conn.execute("UPDATE pilots SET aces=? WHERE pilot_name=?", (aces, name))
+    col = stat_col('aces', m) if m else None
+    if col and col in {r[1] for r in conn.execute("PRAGMA table_info(pilots)").fetchall()}:
+        row = conn.execute(f"SELECT COALESCE({col},0), COALESCE(aces,0) FROM pilots WHERE pilot_name=?", (name,)).fetchone()
+        if row:
+            total = min(max(int(row[1] or 0) + aces - int(row[0] or 0), 0), 255)
+            conn.execute(f"UPDATE pilots SET {col}=?, aces=? WHERE pilot_name=?", (aces, total, name))
+    else:
+        conn.execute("UPDATE pilots SET aces=? WHERE pilot_name=?", (aces, name))
     conn.commit(); conn.close()
 
-def db_get_pilot_stats(name):
+def db_get_pilot_stats(name, mode=SCORE_AUTO):
+    """(fighter score, kills, deaths) or None - v968f13i: of the game type of the arena the pilot is in (the Total elsewhere)."""
+    score_split_finish()
+    m = _score_type_arg(name, mode)
     conn = sqlite3.connect(DB_PATH)
-    row = conn.execute("SELECT score,kills,deaths FROM pilots WHERE pilot_name=?",
-                       (name,)).fetchone()
+    try:
+        row = conn.execute(f"SELECT {stat_col('score', m)},{stat_col('kills', m)},{stat_col('deaths', m)} FROM pilots WHERE pilot_name=?",
+                           (name,)).fetchone()
+    except sqlite3.OperationalError:                         # a database without the per-type columns
+        row = conn.execute("SELECT score,kills,deaths FROM pilots WHERE pilot_name=?", (name,)).fetchone()
     conn.close(); return row   # (score,kills,deaths) or None
 
-def db_get_pilot_career(name):
-    """The pilot's PERSISTENT career stats for the in-game scoreboard.
+def db_get_pilot_career(name, mode=SCORE_AUTO):
+    """The pilot's PERSISTENT stats for the in-game scoreboard.
     Returns (score, kills, deaths, rank, aces) - defaults to zeros for an unknown pilot.
 
     These are the AUTHORITATIVE values the server pushes to the client (msg 88 for aces/rank).
     `aces` is now STORED (v221) rather than derived from kills: FA's live ace status is a CLIENT-side
     session rule (5 kills without dying, reset on death) which the server must not try to compute -
-    so the DB holds the pilot's persistent/career ace standing, which we state authoritatively.
+    so the DB holds the pilot's persistent ace standing, which we state authoritatively.
     A team change or room change must NOT reset a pilot's real standing - it is RE-READ from the DB
-    and re-pushed, so the career numbers survive the transition.
+    and re-pushed, so the numbers survive the transition.
+    v968f13i: they are the numbers of ONE game type - `mode`, by default the type of the arena the pilot
+    is in. In no arena, or in one that does not score, they are the Total.
     """
+    score_split_finish()
+    m = _score_type_arg(name, mode)
     conn = sqlite3.connect(DB_PATH)
     pcols = [r[1] for r in conn.execute("PRAGMA table_info(pilots)").fetchall()]
-    acol = 'aces' if 'aces' in pcols else '0'
-    row = conn.execute(f"SELECT score,kills,deaths,rank,{acol} FROM pilots WHERE pilot_name=?",
-                       (name,)).fetchone()
+    if m and not all(stat_col(b, m) in pcols for b in ('score', 'kills', 'deaths', 'rank', 'aces')):
+        m = None
+    acol = stat_col('aces', m) if stat_col('aces', m) in pcols else '0'
+    row = conn.execute(f"SELECT {stat_col('score', m)},{stat_col('kills', m)},{stat_col('deaths', m)},{stat_col('rank', m)},{acol} "
+                       f"FROM pilots WHERE pilot_name=?", (name,)).fetchone()
     conn.close()
     if not row:
         return (0, 0, 0, 0, 0)
@@ -10199,6 +10844,14 @@ def console_handler():
                     broadcast_everyone(parts[1].strip(), src='console')
                 else:
                     log('CONSOLE', 'usage: broadcast <text>')
+            elif cmd in ('scoretype', 'scoretypes'):                                    # v968f13i: a pilot's three sets and his Total
+                _sa = (parts[1].strip() if len(parts) > 1 else '')
+                if not _sa:
+                    log('CONSOLE', 'usage: scoretype <pilot>  - rank, aces, points and counters of the pilot in Dogfighting, Territorial Combat and '
+                                   'Events, and his Total (rank and scores = the best of the three, the rest added up)')
+                else:
+                    for _l in score_type_text(_sa):
+                        log('CONSOLE', _l)
             elif cmd == 'weather':
                 # v962f5: weather <room> <args> - see weather_command()
                 _wa = (parts[1].split() if len(parts) > 1 else [])
@@ -10447,6 +11100,10 @@ def console_handler():
                     elif _sub == 'reset':
                         _rid = int(_a[1], 0)
                         log('CONSOLE', f'event reset room {_rid}: ' + event_reset_room(_rid, by=_by))
+                    elif _sub in ('flag', 'flags'):                                         # v968f13k: event flag <room> [<pilot> | remove <pilot> | clear]
+                        _rid = int(_a[1], 0)
+                        for _l in evs_flag_command(_rid, _a[2:], by=_by):
+                            log('CONSOLE', f'event flag room {_rid}: ' + _l)
                     elif _sub in ('scores', 'score', 'report'):
                         _rid = int(_a[1], 0)
                         for _l in evs_status_text(_rid):
@@ -16323,6 +16980,10 @@ CHAT_SERVER_COMMANDS = {
     'eventreset':  lambda s, a: _cmd_event(s, a, 'reset'),
     'resetevent':  lambda s, a: _cmd_event(s, a, 'reset'),
     'eventstatus': lambda s, a: _cmd_event(s, a, 'status'),
+    'flag':        lambda s, a: _cmd_flag(s, a),               # v968f13k: ##Flag <pilot> | remove <pilot> | clear - the Kill The Flag pilots
+    'flags':       lambda s, a: _cmd_flag(s, a),
+    'eventscores': lambda s, a: _cmd_event_scores(s, a),       # v968f13k: the standings to the arena now
+    'eventscore':  lambda s, a: _cmd_event_scores(s, a),
     'flyenable':   lambda s, a: _cmd_event(s, a, 'flyon'),
     'enablefly':   lambda s, a: _cmd_event(s, a, 'flyon'),
     'flydisable':  lambda s, a: _cmd_event(s, a, 'flyoff'),
@@ -17268,21 +17929,28 @@ STAT25_PROBE_SCORE_AS_FLOAT = True
 STAT25_PROBE_F9  = 1234.0
 STAT25_PROBE_F10 = 5678.0
 
-def db_get_pilot_stat25(name):
+def db_get_pilot_stat25(name, mode=SCORE_AUTO):
     """v240: read every column that feeds the msg-25 stat block (the HQ Scores career screen).
     Returns a dict keyed by STAT25_MAP's keys, so send_stat_block_25 is a straight copy. Missing
-    columns read as 0, so this is safe on an un-migrated DB."""
+    columns read as 0, so this is safe on an un-migrated DB.
+    v968f13i: the columns of ONE game type - `mode`, by default the type of the arena the pilot is in
+    (so the HQ Scores screen, the rank used for a kill's value and for a loss are that type's).
+    In no arena, or in one that does not score: the Total."""
     keys = ('rank', 'deaths', 'kills_fighters', 'kills_bombers', 'planes_lost', 'assists',
             'kills_in_a_row', 'aces', 'score', 'bomber_score', 'ai_fighters', 'ai_bombers',
             'planes_lost_ai', 'ai_ships', 'ai_tanks', 'ai_ground', 'ai_buildings')
     out = {k: 0 for k in keys}
     if not name:
         return out
+    score_split_finish()
+    m = _score_type_arg(name, mode)
     conn = sqlite3.connect(DB_PATH)
     have = {r[1] for r in conn.execute("PRAGMA table_info(pilots)").fetchall()}
-    cols = [k for k in keys if k in have]
+    if m and stat_col('rank', m) not in have:                # a database without the per-type columns
+        m = None
+    cols = [k for k in keys if stat_col(k, m) in have]
     if cols:
-        sel = ', '.join(f'COALESCE({c},0)' for c in cols)
+        sel = ', '.join(f'COALESCE({stat_col(c, m)},0)' for c in cols)
         row = conn.execute(f"SELECT {sel} FROM pilots WHERE pilot_name=?", (name,)).fetchone()
         if row:
             for c, v in zip(cols, row):
@@ -34267,7 +34935,10 @@ def arena_reset_state(room_id):
         except Exception: pass
     WEATHER.pop(room_id, None)                                   # v962f5: back to the arena's weather
     event_end_cancel(room_id)                                    # v956f5
-    evs_stop(room_id)                                            # v958f5
+    if (globals().get('evs_between_rounds') or (lambda _r: 0))(room_id):    # v968f13k: an arena rebuilt BETWEEN two rounds keeps the event's board
+        log('EVS', f'room {room_id}: arena reset between two rounds - the board of the event script is kept ({evs_scoreline(EVS[room_id])})')
+    else:
+        evs_stop(room_id)                                        # v958f5
     EVENTS.pop(room_id, None)                                    # v953f5: event back to 'not started'
     for onum in [o for o, t in list(TANKS.items()) if t['room'] == room_id]:
         delete_tank(onum, reason='(arena reset)')
@@ -39714,9 +40385,11 @@ def rank_for_score(score):
             break
     return min(max(rank, 0), 12)
 
-def db_bump_pilot_counter(name, col, n=1):
+def db_bump_pilot_counter(name, col, n=1, mode=SCORE_AUTO):
     """v558f5: +n on one integer stat column (ai_buildings / ai_tanks / ai_ground ...). Missing
-    column (un-migrated DB) -> no-op. Returns the new value or None."""
+    column (un-migrated DB) -> no-op. Returns the new value or None.
+    v968f13i: the same +n goes into the column of the game type (mode; by default the type of the arena
+    the pilot is in) and the value returned is that type's - it is what his HQ Scores screen shows."""
     if not name or n == 0:
         return None
     try:                                                   # v651f5: Country Scores rows
@@ -39731,28 +40404,34 @@ def db_bump_pilot_counter(name, col, n=1):
             db_squadron_counter_add(name, col, n)
     except Exception:
         pass
+    m = _score_type_arg(name, mode)
     conn = sqlite3.connect(DB_PATH)
     have = {r[1] for r in conn.execute("PRAGMA table_info(pilots)").fetchall()}
     if col not in have:
         conn.close(); return None
     conn.execute(f"UPDATE pilots SET {col} = MAX(0, COALESCE({col},0) + ?) WHERE pilot_name=?",
                  (int(n), name))
-    row = conn.execute(f"SELECT COALESCE({col},0) FROM pilots WHERE pilot_name=?", (name,)).fetchone()
+    rcol = col
+    if m and stat_col(col, m) in have and stat_col(col, m) != col:
+        rcol = stat_col(col, m)
+        conn.execute(f"UPDATE pilots SET {rcol} = MAX(0, COALESCE({rcol},0) + ?) WHERE pilot_name=?", (int(n), name))
+    row = conn.execute(f"SELECT COALESCE({rcol},0) FROM pilots WHERE pilot_name=?", (name,)).fetchone()
     conn.commit(); conn.close()
     return int(row[0]) if row else None
 
 def db_apply_score_delta(name, delta, bomber=False, mode=None):
-    """v223/v242: add `delta` points to a pilot's career score, recompute their RANK, persist both.
+    """v223/v242: add `delta` points to a pilot's score, recompute his RANK, persist both.
 
     v242: FA keeps TWO scores - Fighter Score and Bomber Score - and which one you feed depends on
     WHAT YOU WERE FLYING when you earned the points, not on what you shot down. So `bomber` selects
-    the column (`bomber_score` vs `score`). RANK is computed from the COMBINED total, since it is a
-    single ladder.
-    v406f5/v408f5: `mode` ('ffa'|'tc'|'events') additionally mirrors the same delta into that
-    arena mode's own tally - split fighter/bomber EXACTLY like the career (`bomber` picks
-    bscore_<mode> vs score_<mode>), clamped at 0 like the career columns. These feed the web
-    ladder's per-mode boards; career columns and RANK are unaffected by them.
-    Returns (new_total, new_rank, old_rank) so the caller can log a promotion/demotion.
+    the column. RANK is computed from the COMBINED total, since it is a single ladder.
+    v968f13i: the points belong to ONE game type - `mode` ('ffa'|'tc'|'events'): its score_<mode> /
+    bscore_<mode> (never negative), and its rank_<mode> from the two together. The pilot's TOTAL
+    (the columns without a suffix) is then set by rule: rank = the highest of his three, score /
+    bomber_score = those of the type with the most points (his career from before the split counts
+    as a fourth until the release reset, _score_pre_split). Without a game type nothing is booked
+    (an arena that does not score names none).
+    Returns (the type's new total, its new rank, its old rank) so the caller can log a promotion.
     """
     if not name:
         return (0, 0, 0)
@@ -39762,35 +40441,41 @@ def db_apply_score_delta(name, delta, bomber=False, mode=None):
         pass
     conn = sqlite3.connect(DB_PATH)
     have = {r[1] for r in conn.execute("PRAGMA table_info(pilots)").fetchall()}
-    _col = 'bomber_score' if (bomber and 'bomber_score' in have) else 'score'
-    _bs  = 'COALESCE(bomber_score,0)' if 'bomber_score' in have else '0'
-    row = conn.execute(f"SELECT COALESCE(score,0), {_bs}, COALESCE(rank,0) "
-                       f"FROM pilots WHERE pilot_name=?", (name,)).fetchone()
+    if mode not in SCORE_TYPES or not all(stat_col(b, t_) in have for t_ in SCORE_TYPES for b in ('score', 'bomber_score', 'rank')):
+        row = conn.execute("SELECT COALESCE(score,0) + COALESCE(bomber_score,0), COALESCE(rank,0) FROM pilots WHERE pilot_name=?", (name,)).fetchone()
+        conn.close()
+        log('SCORE', f'{name}: {int(delta):+d} NOT booked - ' + ('no game type was named (mode=%r)' % (mode,) if mode not in SCORE_TYPES
+                                                                  else 'the database has no per-type columns') + ' [v968f13i]')
+        return (int(row[0]), int(row[1]), int(row[1])) if row else (0, 0, 0)
+    row = conn.execute("SELECT " + ", ".join(f"COALESCE(score_{t_},0), COALESCE(bscore_{t_},0), COALESCE(rank_{t_},0)" for t_ in SCORE_TYPES)
+                       + " FROM pilots WHERE pilot_name=?", (name,)).fetchone()
     if not row:
         conn.close(); return (0, 0, 0)
-    f_score, b_score, old_rank = row[0] or 0, row[1] or 0, row[2] or 0
-    if _col == 'bomber_score':
-        b_score = max(0, b_score + int(delta))          # never negative
+    st = {t_: [int(row[3 * i] or 0), int(row[3 * i + 1] or 0), int(row[3 * i + 2] or 0)] for i, t_ in enumerate(SCORE_TYPES)}
+    f_score, b_score, old_rank = st[mode]
+    if bomber:
+        b_score = b_score + int(delta)
+        if b_score < 0:                                  # never negative ...
+            if SCORE_LOSS_OVERFLOW:                      # v968f13j: ... the rest of a loss comes off his fighter score
+                f_score = max(0, f_score + b_score)
+            b_score = 0
     else:
-        f_score = max(0, f_score + int(delta))
+        f_score = f_score + int(delta)
+        if f_score < 0:
+            if SCORE_LOSS_OVERFLOW:
+                b_score = max(0, b_score + f_score)
+            f_score = 0
     new_total = f_score + b_score
     new_rank = rank_for_score(new_total)
-    if 'bomber_score' in have:
-        conn.execute("UPDATE pilots SET score=?, bomber_score=?, rank=? WHERE pilot_name=?",
-                     (f_score, b_score, new_rank, name))
-    else:
-        conn.execute("UPDATE pilots SET score=?, rank=? WHERE pilot_name=?",
-                     (f_score, new_rank, name))
-    # v406f5/v408f5: PER-MODE TALLY (web ladder FFA/TC/Events boards) - same delta, the mode's
-    # own column with the career's fighter/bomber split (`bomber` -> bscore_<mode>), same
-    # never-negative clamp. Missing column (un-migrated DB) -> silently skipped.
-    _mcol = {'ffa': 'score_ffa', 'tc': 'score_tc', 'events': 'score_events'}.get(mode)
-    if _mcol:
-        if bomber:
-            _mcol = 'b' + _mcol                      # bscore_ffa / bscore_tc / bscore_events
-        if _mcol in have:
-            conn.execute(f"UPDATE pilots SET {_mcol} = MAX(0, COALESCE({_mcol},0) + ?) "
-                         f"WHERE pilot_name=?", (int(delta), name))
+    st[mode] = [f_score, b_score, new_rank]
+    best = max(SCORE_TYPES, key=lambda t_: (st[t_][0] + st[t_][1], -SCORE_TYPES.index(t_)))
+    _tf, _tb = st[best][0], st[best][1]; _tr = max(st[t_][2] for t_ in SCORE_TYPES)
+    _pf, _pb, _pr = _score_pre_split(conn, name)             # his career from before the split: the fourth candidate
+    if _pf + _pb > _tf + _tb:
+        _tf, _tb = _pf, _pb
+    _tr = max(_tr, _pr)
+    conn.execute(f"UPDATE pilots SET score_{mode}=?, bscore_{mode}=?, rank_{mode}=?, score=?, bomber_score=?, rank=? WHERE pilot_name=?",
+                 (f_score, b_score, new_rank, _tf, _tb, _tr, name))
     conn.commit(); conn.close()
     db_squadron_score_add(name, dscore=int(delta))   # v545f5: every point delta mirrors to the squad
     return (new_total, new_rank, old_rank)
@@ -54129,6 +54814,7 @@ threading.Thread(target=_missions_refresh_loop, daemon=True).start()  # v771f5: 
 threading.Thread(target=_chute_keepalive_loop, daemon=True).start()   # v803f5: canopies stay alive on peers through the silent descent
 threading.Thread(target=_stats_online_loop, daemon=True).start()      # v891f5: online-time sampler for the leaderboards
 threading.Thread(target=_obj_repair_loop, daemon=True).start()    # v556f5: ground-object repair clock
+score_split_finish()                                                # v968f13j: ranks of the game types, once per database (needs rank_for_score)
 _load_tank_consts()                                                 # v560f5: tank telemetry scales
 car_classes_load()                                                  # v963f5: NetCar probe class list
 ship_classes_load()                                                 # v967f5: NetShip probe class list

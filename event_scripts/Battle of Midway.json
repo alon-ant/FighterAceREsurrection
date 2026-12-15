@@ -1,0 +1,20 @@
+{
+  "name": "Battle of Midway",
+  "mode": "team",
+  "victory": "none",
+  "report_min": 30,
+  "announce": true,
+  "points": {
+    "kill_fighter": 1,
+    "kill_bomber": 2,
+    "ship": 5,
+    "capture_specific": {"0": 25, "1": 25}
+  },
+  "teams": {
+    "US": {"objective": "Take Sand Island and keep your carrier afloat. Sink theirs."},
+    "JP": {"objective": "Take Eastern Island and keep your carrier afloat. Sink theirs."}
+  },
+  "messages": {
+    "final": "TIME UP - {name}: {scores}. No side holds both islands - a DRAW."
+  }
+}

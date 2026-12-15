@@ -1,0 +1,23 @@
+{
+  "name": "KTF - Kill The Flag",
+  "mode": "team",
+  "victory": "points",
+  "report_min": 5,
+  "announce": true,
+  "rounds": 2,
+  "round_min": 25,
+  "switch_sides": true,
+  "teams": {
+    "SU": {"objective": "Protect your flag. Hunt their flag."},
+    "GB": {"objective": "Protect your flag. Hunt their flag."}
+  },
+  "flags": {
+    "points": {
+      "flag_kills_flag": 15,
+      "flag_kills_player": 5,
+      "player_kills_flag": 3,
+      "player_kills_player": 0
+    },
+    "pilots": []
+  }
+}

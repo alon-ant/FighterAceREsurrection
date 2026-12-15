@@ -1,0 +1,16 @@
+{
+  "name": "Fox hunt",
+  "mode": "personal",
+  "victory": "points",
+  "report_min": 15,
+  "points": {
+    "kill_fighter": 0.5
+  },
+  "objectives": [
+    {
+      "type": "kill_target",
+      "target": "FOX@FA",
+      "points": 1
+    }
+  ]
+}
