@@ -359,7 +359,7 @@ for _stream in (sys.stdout, sys.stderr):
 # what a session log is read against when reconstructing which code served a run - so it must never
 # drift from the docstring again. v286 shipped with the banner still hardcoded to 'v285', which made
 # a live log claim the wrong build and sent a diagnosis down the wrong path. Bump VERSION only.
-VERSION = 'v968f13k'
+VERSION = 'v968f13l'
 
 HOST = "0.0.0.0"; PORT = 38999
 FA_EPOCH = 0x7C558180; STATUS_INDEX = 0x1FF
@@ -10665,7 +10665,8 @@ def console_handler():
                 # server-driven descent, frame-after-create, delete settle) as one switch
                 _a = (parts[1].split() if len(parts) > 1 else [])
                 global CHUTE_DRIVE_ENABLED, CHUTE_NO_PARENT, CHUTE_NEAR_HZ, CHUTE_NEAR_M, \
-                    CHUTE_DESCENT_MPS, CHUTE_DRIVE_WRITE_VEL, CHUTE_VEL_UNIT_MPS, CREW_CHUTE_SKIP_HIDDEN, PARA_LANDED_ONLY, PARA_LOST_NOTE
+                    CHUTE_DESCENT_MPS, CHUTE_DRIVE_WRITE_VEL, CHUTE_VEL_UNIT_MPS, CREW_CHUTE_SKIP_HIDDEN, PARA_LANDED_ONLY, PARA_LOST_NOTE, \
+                    PARA_TROOP_KILL_HITS
                 if _a and _a[0] == 'sink' and len(_a) > 1:
                     # v921f5: chute sink <m/s> - the driven descent rate (also the velocity written
                     # into the driven frames since v920, so the client's dead reckoning matches)
@@ -10701,6 +10702,17 @@ def console_handler():
                 elif _a and _a[0] == 'drive' and len(_a) > 1:
                     CHUTE_DRIVE_ENABLED = _a[1].lower() in ('on', '1', 'true', 'yes')
                     log('CONSOLE', f'chute drive = {CHUTE_DRIVE_ENABLED}')
+                elif _a and _a[0] in ('hits', 'trooperhits'):
+                    # v968f13l: chute hits <n> - after n hit records the SERVER holds a trooper under his parachute for shot
+                    # (no soldier when he lands, the shooter credited at once); 0 / off = only the dropper's game decides
+                    try:
+                        if len(_a) > 1:
+                            PARA_TROOP_KILL_HITS = 0 if _a[1].lower() in ('off', 'no') else max(0, min(50, int(_a[1])))
+                    except ValueError:
+                        pass
+                    log('CONSOLE', 'chute hits = ' + (f'{PARA_TROOP_KILL_HITS}: a trooper under his parachute is shot after {PARA_TROOP_KILL_HITS} hit record(s) on the server'
+                                                      if PARA_TROOP_KILL_HITS else 'off: only the dropper\'s game decides when a trooper under his parachute is shot (100 health there)')
+                                   + '. `chute hits <n>|off`; the hits are in the log as PARAHIT lines')
                 elif _a and _a[0] in ('lost', 'lostnote'):
                     # v968f10a: chute lost on|off - on = a troop chute that did not LAND (exit code other than 2: the man
                     # hit the ground, was shot, or the pilot left) makes no soldier; off = every removed chute does, as
@@ -37067,6 +37079,128 @@ def _para_lost_note(s, run):
     except Exception:
         logx('PARA', 'lost-paratrooper note failed')
 
+# --- v968f13l [TROOP CHUTES UNDER FIRE] ---------------------------------------------------------------------------------------
+# Alon 12-15 23:09 (live, v968f13k; he dropped, Taurus and others shot): 'shooting paratroopers that are dropped from a troop
+# aircraft in their chutes doesn't harm them. (regular bailed out pilots do get the hits)'.
+# What his own client log (messages17) and FA.exe say:
+#   - the hits ARRIVED: 30 'in 29' frames (40 hit records) reached his game while 14 of his troop chutes were in the air -
+#     the server relays a hit on a troop chute exactly like one on a pilot's canopy (msg 29, to the owner and the flying).
+#   - who decides is the DROPPER'S game (HitToParachuterCB 0x4f39c0 -> 0x4a7c50 -> PARACHUTER hit 0x4a6c50): a trooper has
+#     100 health (ctor 0x4a8610; a pilot's canopy starts with the health he had in the cockpit), a record takes its damage
+#     off (u16 at +6, a WHOLE number: the shooter's game rounds, and what rounds to 0 is ignored; a hit in the canopy is a
+#     tenth of the bullet, 0x4a7890), a hit from the own side never counts. At 0 he is dead and leaves with exit code 5.
+#   - ONE of the 14 died of it (448: 'ExitEvent ... MissExitCode=5', and no soldier for him since v968f10a); 13 landed.
+#   - and NOTHING told the shooters: the dead man hangs on every screen until the dropper's game removes him, the exit
+#     carries no hunter, so no kill line and no score. From the gun sight a trooper cannot be harmed at all.
+# So: (a) the server now follows a troop chute's hits - PARAHIT names the dropper, the damage of every record and the running
+#         total (until now 'owner ?' and no damage: there was nothing to tell a scratch from a kill by);
+#     (b) when the dropper's game reports a trooper SHOT (exit code 5), the pilot whose hit record came last gets the
+#         paratrooper score (SOLDIER_KILL_SCORE, counter ai_ground) and one line;
+#     (c) PARA_TROOP_KILL_HITS (console: chute hits <n>, 0 = off, and OFF as delivered): after that many hit records the
+#         SERVER holds the trooper for shot whatever his owner's game thinks - the shooter is credited at once, and when the
+#         chute comes down there is no soldier. Nothing is sent to any client for it; the canopy stays on the screens until
+#         it lands (the owner's game cannot be told to drop its own object - that is the world tear-down of v526f5).
+PARA_TROOP_KILL_HITS = 0        # console: chute hits <n>. 0 = only the dropper's game decides (as in 2009)
+PARA_TROOP_CREDIT_S  = 300.0    # a hit older than this no longer earns the kill when the trooper is reported shot
+
+def in_game_direct_frame(pl):
+    """True when `pl` is, by its own header, a complete DIRECT in-game frame [bc][T][00][00][sub].. (Size = bc*16 + T>>4 =
+    everything behind the 4 header bytes). Such a frame's message number is pl[4] and nothing else: its pl[8] is payload."""
+    return len(pl) > 4 and pl[2] == 0 and pl[3] == 0 and pl[0] * 16 + (pl[1] >> 4) == len(pl) - 4
+
+def in_game_prefixed_sub(pl, isub):
+    """Is `pl` message `isub` in the 4-byte-PREFIXED form (the sub at pl[8])? Not when the frame is a complete direct frame
+    of another message - the gates of msg 28 and msg 29 asked only for pl[8] and so took (and dropped as unparseable) kill
+    reports [03][victim][53][hunter 0x..1c/1d], delete lists, crater records and paratroop requests: 103 frames in the live
+    logs of 11-15..12-15."""
+    if not (len(pl) > 8 and pl[8] == isub and pl[4] != isub):
+        return False
+    if pl[6] == 0 and pl[7] == 0 and pl[4] * 16 + (pl[5] >> 4) == len(pl) - 8:
+        return True                          # a whole inner frame [bc][T][00][00][sub].. behind the 4 prefix bytes
+    return not in_game_direct_frame(pl)      # any other shape: as before, unless it is provably another message
+
+def para_troop_owner(room_id, onum):
+    """(session, entry) of the crew / troop / cargo chute with this object number in the room, or (None, None)."""
+    for q in get_sessions_in_room(room_id):
+        ent = (q.__dict__.get('crew_para_objs') or {}).get(onum)
+        if ent is not None:
+            return q, ent
+    return None, None
+
+def para_troop_hits(s, frame):
+    """Every record of a msg 29 that names a crew / troop chute: remember it on the chute. Returns {'owners': [sessions],
+    'n': records on such chutes, 'who': text for the log}. `s` is the shooter (only the shooter's game sends the record)."""
+    out = {'owners': [], 'n': 0, 'who': None}
+    notes = []
+    now = time.time()
+    for i in range(5, len(frame) - 7, 8):
+        vic, hun, flags, wtype, dmg = struct.unpack_from('<HHBBH', frame, i)
+        q, ent = para_troop_owner(s.current_room, vic)
+        if ent is None:
+            continue
+        out['n'] += 1
+        if q not in out['owners']:
+            out['owners'].append(q)
+        ent['hits'] = int(ent.get('hits', 0)) + 1
+        ent['dmg'] = int(ent.get('dmg', 0)) + int(dmg)
+        if q is not s:
+            ent['hit_by'] = s.current_pilot; ent['hit_at'] = now
+        notes.append(f'0x{vic:04x} dmg {dmg}{" (0 = his game ignores it)" if dmg == 0 else ""} [flags 0x{flags:02x} weapon {wtype}] '
+                     f'-> {ent["hits"]} hit(s), {ent["dmg"]} in all')
+        if (PARA_TROOP_KILL_HITS > 0 and ent['hits'] >= PARA_TROOP_KILL_HITS and not ent.get('shot') and not ent.get('crew')
+                and q is not s and getattr(q, 'nation', None) != getattr(s, 'nation', None)):
+            ent['shot'] = True
+            log('PARA', f'{q.current_pilot}: paratrooper 0x{vic:04x} held for SHOT by the server - {ent["hits"]} hit record(s), the last from '
+                        f'{s.current_pilot} (chute hits {PARA_TROOP_KILL_HITS}); no soldier when the chute comes down [v968f13l]')
+            try:
+                para_troop_kill_credit(q, vic, ent, 5)
+            except Exception:
+                logx('PARA', 'paratrooper kill credit failed')
+    if notes:
+        out['who'] = 'troop/crew chute of ' + ', '.join(str(q.current_pilot) for q in out['owners'])
+        log('PARAHIT', f'{s.current_pilot} on the chute(s) of {", ".join(str(q.current_pilot) for q in out["owners"])}: '
+                       + '; '.join(notes) + '  (a trooper has 100 health in his owner\'s game) [v968f13l]')
+    return out
+
+def para_troop_kill_credit(owner, onum, ent, mec):
+    """A TROOPER (not aircrew, not cargo) is gone with exit code 5 = shot: the paratrooper score to the pilot whose hit
+    record came last. Once per chute. Returns the credited name or None."""
+    if int(mec) != 5 or not ent or ent.get('crew'):
+        return None
+    if ent.get('credited'):
+        return ent.get('hit_by')
+    kname = ent.get('hit_by')
+    room = getattr(owner, 'current_room', None)
+    if not kname:
+        log('PARA', f'{owner.current_pilot}: paratrooper 0x{onum:04x} shot with no hit record on the server - ground fire, a ship or '
+                    f'a tank gun; nobody is credited')
+        return None
+    if time.time() - float(ent.get('hit_at') or 0) > PARA_TROOP_CREDIT_S:
+        log('PARA', f'{owner.current_pilot}: paratrooper 0x{onum:04x} shot, but the last hit record ({kname}) is '
+                    f'{time.time() - float(ent.get("hit_at") or 0):.0f} s old - nobody is credited')
+        return None
+    ent['credited'] = True
+    killer = _session_by_pilot_name(room, kname)
+    try:
+        _mode = scoring_mode_for_room(room) if GROUND_KILL_SCORE else None
+        if _mode is not None:
+            _bomber = is_bomber_plane(getattr(killer, 'plane_type', None)) if killer is not None else False
+            _sc, _rk, _old = db_apply_score_delta(kname, SOLDIER_KILL_SCORE, bomber=_bomber, mode=_mode)
+            _ng = db_bump_pilot_counter(kname, 'ai_ground', 1)
+            log('SCORE', f'{kname} +{SOLDIER_KILL_SCORE} = shot a paratrooper of {owner.current_pilot} under his parachute (0x{onum:04x}, '
+                         f'{ent.get("hits", 0)} hit record(s), damage {ent.get("dmg", 0)}) -> {"BOMBER" if _bomber else "FIGHTER"} score | '
+                         f'total {_sc} rank {_old}->{_rk} ground={_ng}')
+            if killer is not None:
+                send_stat_block_25(killer, reason='(paratrooper shot)')
+        else:
+            log('SCORE', f'{kname}: shot a paratrooper of {owner.current_pilot} (0x{onum:04x}) - no ground-kill score in this arena')
+        if killer is not None:
+            tc_say(room, f'You shot a {tc_camp_tag(getattr(owner, "nation", None))} paratrooper under his parachute'
+                         + (f': +{SOLDIER_KILL_SCORE}' if _mode is not None else ''), to=killer)
+    except Exception:
+        logx('PARA', 'paratrooper kill credit failed')
+    return kname
+
 def tc_para_lost(s, onum, ent, exitc):
     """v968f10a: a chute from a TRANSPORT was removed WITHOUT landing (MissExitCode != 2). A trooper is debited
     from the plane like a landed one, but no soldier is created; aircrew and cargo chutes are only logged."""
@@ -37086,7 +37220,14 @@ def tc_para_lost(s, onum, ent, exitc):
     s._troops_aboard = int(s._troops_aboard) - 1
     pos = ent.get('pos')
     log('PARA', f'{s.current_pilot}: paratrooper 0x{onum:04x} LOST{" at " + tc_grid(pos[0], pos[1]) if pos else ""} - {why} '
-                f'(exit=0x{exitc:02x}) -> no soldier (troops still aboard: {int(s._troops_aboard)}) [v968f10a]')
+                f'(exit=0x{exitc:02x}) -> no soldier (troops still aboard: {int(s._troops_aboard)}) [v968f10a]'
+                + (f' | hit records on him: {ent.get("hits")} (damage {ent.get("dmg", 0)}, last from {ent.get("hit_by")})'
+                   + (' - held for shot by the server, his own game let him land' if ent.get('shot') and ent.get('_landed13l') else '')
+                   if ent.get('hits') else ''))
+    try:                                                              # v968f13l: the shooter's score
+        (globals().get('para_troop_kill_credit') or (lambda *_a: None))(s, onum, ent, mec)
+    except Exception:
+        logx('PARA', 'paratrooper kill credit failed')
     now = time.time()
     run = s.__dict__.get('_para_lost_run')
     if run is None:
@@ -46978,10 +47119,16 @@ def _crew_chute_removed(s, onum, exitc, more=0):
                 f'-> delete to peers{" in %.1fs" % _delay_c if _delay_c > 0 else ""}, no pilot fate involved [v555f5/v801f5]'
                 + (f' [entry {more} of one msg 3, v968f10a]' if more else ''))
     try:
-        if ((int(exitc) >> 4) & 0xf) == 2 or not PARA_LANDED_ONLY:
+        _mec13l = (int(exitc) >> 4) & 0xf
+        # v968f13l: a TROOPER the server holds for shot (chute hits <n>) and whose own game let him land
+        _shot13l = (bool((_crew_ent_l or {}).get('shot')) and _mec13l == 2 and not (_crew_ent_l or {}).get('crew')
+                    and int(s.__dict__.get('_troops_aboard', 0) or 0) > 0)
+        if not PARA_LANDED_ONLY or (_mec13l == 2 and not _shot13l):
             tc_para_landed(s, onum, _crew_ent_l)          # v588f5: paratroop?
         else:
-            tc_para_lost(s, onum, _crew_ent_l, exitc)     # v968f10a: it did not land
+            if _shot13l:
+                _crew_ent_l['_landed13l'] = True
+            tc_para_lost(s, onum, _crew_ent_l, 0x50 if _shot13l else exitc)     # v968f10a: it did not land
     except Exception:
         logx('PARA', 'paratroop landing hook failed')
 
@@ -52408,7 +52555,10 @@ def handle_post_auth(s, cmd, pl):
         # and the server logged not one damage report FROM ALL41_MAD all session, while
         # Warrior's client logged zero "You have been hit" lines. The shooter saw his hits
         # land; the victim never heard about them.
-        if s.entered_game and (sub == 0x1c or (len(pl) > 8 and pl[8] == 0x1c)):
+        # v968f13l: the prefixed form only when the frame is not a complete direct frame of ANOTHER message (see
+        # in_game_prefixed_sub: kill reports, delete lists, crater records and paratroop requests were dropped here)
+        _pfx13l = globals().get('in_game_prefixed_sub') or (lambda _pl, _i: len(_pl) > 8 and _pl[8] == _i)
+        if s.entered_game and (sub == 0x1c or _pfx13l(pl, 0x1c)):
             if guns_drop(s, 'plane damage (28)'):                  # v960f5 guns cold
                 return
             s.last_fired_at = time.time()   # stamp shooter for kill attribution on a peer's death
@@ -52589,7 +52739,7 @@ def handle_post_auth(s, cmd, pl):
         # client kills the pilot once the hits land. Wire form (from the capture): 5-byte
         # header [bc][T][00][00][1d] then N x 8-byte records [victim u16][hunter u16][..][..];
         # 37B=4 recs, 29B=3 recs. Prefixed form carries the 4-byte VNET prefix (sub at pl[8]).
-        if s.entered_game and (sub == 0x1d or (len(pl) > 8 and pl[8] == 0x1d)):
+        if s.entered_game and (sub == 0x1d or (globals().get('in_game_prefixed_sub') or (lambda _pl, _i: len(_pl) > 8 and _pl[8] == _i))(pl, 0x1d)):
             if guns_drop(s, 'canopy hit (29)'):                    # v960f5 guns cold
                 return
             s.last_fired_at = time.time()
@@ -52614,8 +52764,13 @@ def handle_post_auth(s, cmd, pl):
             # credit the shooter if the canopy dies (mirrors msg-28's PENDING_KILL latch)
             if _powner is not None and _phun and _phun > 0 and _phun != _pvic:
                 PENDING_KILL[_pvic] = {'killer': _phun, 'at': time.time(), 'why': 'parachuter-hit'}
+            _trp13l = {}                                           # v968f13l: records on crew / troop chutes
+            try:
+                _trp13l = (globals().get('para_troop_hits') or (lambda *_a: {}))(s, _p29) or {}
+            except Exception:
+                logx('PARAHIT', 'troop-chute hit bookkeeping failed')
             _peers29 = [x for x in get_sessions_in_room(s.current_room)
-                        if x is not s and (getattr(x, 'flying', False) or x is _powner)]
+                        if x is not s and (getattr(x, 'flying', False) or x is _powner or x in (_trp13l.get('owners') or ()))]
             for _q in _peers29:
                 _submit_send(send_rel, _q, _p29,
                              f'<- HITPARA 29 relay ({s.current_pilot}->{_q.current_pilot})', to=3.0)
@@ -52625,7 +52780,7 @@ def handle_post_auth(s, cmd, pl):
                 # verdict). Kept so PARAHIT still shows a running hit count for diagnostics.
                 _powner._para_hits = getattr(_powner, '_para_hits', 0) + _nrec519
             log('PARAHIT', f'{s.current_pilot} hit parachuter 0x{_pvic:04x} (owner '
-                           f'{_powner.current_pilot if _powner else "?"}) by 0x{_phun:04x} -> '
+                           f'{_powner.current_pilot if _powner else (_trp13l.get("who") or "?")}) by 0x{_phun:04x} -> '
                            f'relayed to {len(_peers29)} peer(s), recs={_nrec519} '
                            f'tally={getattr(_powner, "_para_hits", "?") if _powner else "?"}'
                            f'/{PARA_KILL_HITS} [v509f5/v522f5]')

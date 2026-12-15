@@ -21507,3 +21507,45 @@ BANKED: v968f13j-stable   (user 12-15 21:57 local: "bank", after his local run o
     the server's 26, same defaults.
   NOT SEEN IN THE GAME: all of it. No client was connected: the ##Flag / ##EventScores words through the real chat path, the lines
     on a screen (length, wrapping), a real 25-minute clock, pilots actually changing nation between the rounds.
+
+2026-12-15 23:30  v968f13l (server.py 4db5ddad4da8, from v968f13k 6188c10bc527). NOT BANKED, not deployed.
+  (1) TROOP CHUTES UNDER FIRE. Alon 12-15 23:09 (live, v968f13k - he dropped from a Dakota, Taurus and others shot): 'shooting
+    paratroopers that are dropped from a troop aircraft in their chutes doesn't harm them. (regular bailed out pilots do get the hits)'.
+    FOUND (his own client log C:\games\FA\DebugLogs\messages17.log, second drop 23:04:28-23:07:31 local, and FA.exe):
+    - the hits ARRIVE: 30 'in 29' frames = 40 hit records reached his game while 14 of his troop chutes (446..460) were in the air.
+      The server relays a hit on a troop chute like one on a pilot's canopy (msg 29 to the owner and the flying).
+    - the DROPPER'S game decides (HitToParachuterCB 0x4f39c0 -> 0x4a7c50 -> the parachuter's hit 0x4a6c50): a trooper has 100 health
+      (ctor 0x4a8610; a pilot's canopy carries the health he had in the cockpit), a record takes its damage off - a WHOLE number, the
+      shooter's game rounds it down and a 0 is ignored; a bullet in the CANOPY counts a tenth (0x4a7890), a blast by distance
+      (0x4a7a00); a hit from the own side never counts and is never sent. Bullet damage = k x (relative speed) squared (0x4feb70).
+    - ONE of the 14 died of it: 448, 'ExitEvent(448) ... MissExitCode=5' 4.7 s after a burst of 4 records (and his game's msg 115
+      3 s after it); 13 landed and became soldiers.
+    - and NOBODY WAS TOLD: the dead man hangs on every other screen until the dropper's game removes him at the ground, the exit
+      carries no hunter - no kill line, no score. The server logged such hits as 'owner ?' without the damage.
+    NOT FOUND: how much each of the 40 records took and how they were spread - the server never logged the damage field, and
+      today's live log was not read (no key in this session). Whether 100 health against these hits is 'too hard' cannot be said
+      from one drop.
+    BUILT: para_troop_hits (every record on a crew / troop chute: owner, damage, flags, weapon, running total -> PARAHIT; the frame
+      also goes to the dropper when he is not 'flying' any more); para_troop_kill_credit (a TROOPER gone with exit code 5 = shot:
+      SOLDIER_KILL_SCORE + ai_ground + one line 'You shot a GB paratrooper under his parachute: +50' to the pilot whose record
+      came last, within PARA_TROOP_CREDIT_S 300 s; none for ground fire, aircrew, cargo); PARA_TROOP_KILL_HITS / console
+      `chute hits <n>|off` - OFF as delivered: after n records the SERVER holds the trooper for shot (credit at once, no soldier
+      when he lands; nothing sent to any client, the canopy stays until it lands). Whether to turn it on, and at what number, is
+      Alon's ruling - asked.
+  (2) THE msg-28 / msg-29 GATE TOOK OTHER MESSAGES (found while reading the handler). Both accepted `sub == 0x1c/0x1d OR pl[8] ==
+    0x1c/0x1d` - the second half meant for the 4-byte-prefixed form - so ANY in-game frame whose ninth byte happened to be 0x1c or
+    0x1d was taken for a damage frame, failed to parse and was DROPPED ('UNRECOVERABLE damage frame' / 'unparseable
+    HitToParachuter'). In the live logs on disk: 103 frames - 43 crater records (msg 52), 51 delete lists (msg 3), 12 of them a
+    pilot's own exit with a kill tail = a KILL REPORT whose hunter's object number ends in 0x1c / 0x1d (284, 285, 540, 541 ...),
+    8 paratroop requests (msg 113: Yoto_Moto five times, CHARGER three times - never answered), 1 other. A dropped kill report is a
+    kill nobody got and a plane left hanging on the screens; a dropped request is troops that would not load.
+    FIX: in_game_prefixed_sub - the prefixed form only when the frame is not, by its own header, a complete direct frame of another
+    message (Size = bc*16 + T>>4). All 103 now pass the two gates by and reach their own handlers; all 15 real prefixed damage
+    frames in the logs are still taken; the 3 really malformed msg 28 stay refused. The HQ catalog's `pl[8] == 0x3a` test has the
+    same shape; nothing in the logs shows it biting (msg 3 / 52 / 113 are handled before it) - left alone.
+  FILES: _scratch/patch_13l.py, test_13l.py, para_hit/ (fadis.py, scan.py, rd.py, vt.py - read-only disassembly helpers for
+    FA.exe); MODERATION.md (`chute hits`); backups server.py.bak_v968f13k, MODERATION.md.bak_pre13l.
+  CHECKED: test_13l 45 / 0 (the gate against the 103 + 15 logged frames; the msg-29 block of the handler run as it stands; the
+    record, the credit, the server rule, cargo / aircrew / own side / `chute lost off`); test_13a..13k, 12a..12z as listed before,
+    9j..11p, ip_backfill pass. web_server.py unchanged ((g) 9ff0e9dbec1b).
+  NOT SEEN IN THE GAME: all of it - no client was connected to this build.
