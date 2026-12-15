@@ -21115,7 +21115,7 @@ BANKED: v968f12x-stable   (user 12-13 10:28 local: "good that can be banked", af
      before: fa_ip_backfill.py.
   Nothing deployed, not banked (bank: v968f12x-stable; on top, unbanked: v968f12y .. v968f13f, web b .. 2026-12-15).
 
-2026-12-15 09:35 local  web_server.py 2026-12-15 (b) - THE PLAYERS-ONLINE TICKER ON THE LOGIN PAGE
+2026-12-15 09:30 local  web_server.py 2026-12-15 (b) - THE PLAYERS-ONLINE TICKER ON THE LOGIN PAGE
   REQUEST (Alon 09:28): 'please add the simple ticker "/ticker" to the login page so pilots can see the general number of
      players on the server on the initial username and password page'.
   The login page - the built-in text in web_server.py AND web_pages\login.html - carries the server's own /ticker badge in an
@@ -21128,7 +21128,7 @@ BANKED: v968f12x-stable   (user 12-13 10:28 local: "good that can be banked", af
      login.html.bak_pre_1215b.
   Nothing deployed, not banked.
 
-2026-12-15 09:50 local  web_server.py 2026-12-15 (c) - THE TICKER ON THE LOGIN PAGE WORKS IN THE LAUNCHER
+2026-12-15 09:36 local  web_server.py 2026-12-15 (c) - THE TICKER ON THE LOGIN PAGE WORKS IN THE LAUNCHER
   REPORT (Alon 09:32, a screenshot of the launcher on the local server): the badge shows only '...' and a dialog 'Script Error -
      Line 1 - Error: Expected identifier - URL: https://localhost/ticker - Do you want to continue running scripts on this page?'
   CAUSE: the launcher shows the login page in the old Internet Explorer control (fa_launcher.cpp: IWebBrowser2). The /ticker
@@ -21149,3 +21149,171 @@ BANKED: v968f12x-stable   (user 12-13 10:28 local: "good that can be banked", af
      1214 b pass. NOT RUN in the launcher's own browser - that is Alon's screenshot to repeat.
   Patch _scratch\patch_web_1215c.py; before: web_server.py.bak_pre_1215c, login.html.bak_pre_1215c. web_pages\README.txt says
      what the launcher's browser cannot do. Nothing deployed, not banked.
+
+
+BANKED: v968f13f-stable   (user 12-15 16:05 local: "good bank", after the ticker on the login page was put right for the launcher)   previous bank: v968f12x-stable (12-13 10:28)
+  SNAPSHOT: _scratch/bank/server.py.v968f13f (3486119 B, sha1 0dddb1e5cea4...) + web_server.py.v968f13f (450724 B, sha1 435a4fb4ca93...)
+    + fa_ip_backfill.py.v968f13f (NEW, 9039 B, sha1 cfd52efb6105...) + web_pages.v968f13f\ (NEW: login, login_failed, welcome, register,
+    register_ok, register_failed .html + README.txt) + MODERATION.md.v968f13f (changed) + EVENTS.md / EVENT_SCRIPTING.md / ADDING_A_MAP.md /
+    fa_build_bld_classes.py / ai_pilot_names.txt / fa_fleets.py / fa_mapdata.py / fa_watermap.py / fa_logging.py / fa_ship_watch.py .v968f13f
+    (unchanged since the last bank; mapdata\ unchanged too - as in mapdata.v968f12x\, .v968f12a\, .v968f11j\)
+    + _scratch/bank/ai_host_files.v968f13f\ = GameDefs\AIArena.spp and AITC.spp (SCRIPT 19, the fence; sha1 a15eb3c783e2 / e394753f471d,
+    identical to C:\games\FA\GameDefs), AIPilots.spp (script 10), GameDefsAI\ (the local definitions), GameDefsAI_as_in_the_game_folder\
+    (AI_NAW = 'Nations at War II' terrain 45, AI_TC = 'TC Terra Nova' terrain 49), READ_ME.txt, ai_host_window.bat / .ps1.
+    The VERSION string v968f13f -> v968f13f-stable is the only difference to the server.py that stood here since 09:14 (sha1 10d3b6ff53a7,
+    kept as _scratch/server.py.bak_v968f13f); also _scratch/server.py.bak_v968f13f-stable. Compiled with Python 3.10.
+    server.py, web_server.py, web_pages\, fa_ip_backfill.py, mapdata\ and ai_pilot_names.txt belong together; the host files belong to the PC
+    the host runs on (scripts 19 need a server v968f13a or later).
+  IN THIS BANK (since the v968f12x bank):
+    v968f12y + web b      ship kills board for pilots and squadrons; the leaders for everybody (/leaders)
+    v968f12z + web c      the conduct log, staff only (Esc out of a moving plane, game closed / connection lost in the air, chute kills;
+                          /admin/conduct; `conduct on|off`)
+    v968f13a + scripts 19 AI aircraft that leave the map: the server's fence (`aihost fence`, `aihost where`) and the script's own
+    v968f13b + web 1214   hot guns by rank - the rookie arena (Edit Arena > General; `rankguns`)
+    v968f13c              the pilot-dialog trace for the first-pilot timeout (log only; `pilottrace`)
+    v968f13d + web 1214 b the addresses of accounts, staff only (/admin/ips, `iplog`, fa_ip_backfill.py for the old run logs)
+    v968f13e              AI pilots: the longest wait flies next (`aihost rotate`), 40 pilots an arena; an aircraft dropped for silence
+                          comes back, holes in the host's stream are waited out (`aihost revive`)
+    v968f13f              a second game client on a pilot's address no longer takes his session (`portpin`); an AI host whose game has
+                          stopped is cleared within about a minute (`aihost deadhost`)
+    web 2026-12-15 .. (c) the login pages are files (web_pages\); the players-online line on the login page, in a form the launcher's
+                          old Internet Explorer runs; /ticker shows its numbers at once
+  SEEN BY ALON, as far as he said: the leaders / ship board and the conduct page ('looks good, need to check online with real data',
+    12-14); the address page ('good!', 12-14 23:47); the login pages as files ('looks good', 12-15 09:28); this bank ('good bank',
+    16:05 - after the script error of the launcher at 09:32 was answered with (c); what he looked at he did not say). A pilot created
+    on his local v968f13b (run_20261214_221635). Scripts 19 on Taurus' host against the live v968f13a: two runs, 9.5 hours, the
+    script's fence sent four aircraft home.
+  NOT YET SEEN IN THE GAME: everything of v968f13e and v968f13f (no client has logged in to either: the rotation, an aircraft taken
+    back, the port pin, a stopped host cleared); the SERVER's fence taking an aircraft out and the host deleting it; hot guns by rank
+    with a Captain's account; the conduct log and the address page with live data, the backfill on the live logs; the pilot trace
+    catching a first-pilot timeout; the ticker inside the launcher beyond Alon's own look.
+  KNOWN AND OPEN: the host's crash in the game's ATTACKPLANEBYFIGHTERTASK (once in 9.5 h; no cure, a watchdog on the host PC is offered);
+    the first-pilot timeout (Flench) - not found; a second copy of the game that LOGS IN still takes the account's session; the port pin
+    would hurt a pilot whose router sends one client from two ports in turn (none seen; `portpin off`).
+  LIVE: the log read on 12-15 (run_20261214_083454) shows v968f13a from 12-14 08:34 UTC until 12-15 02:05 UTC, then an update
+    ('bff84f1 -> 8f13e79'). Alon deploys himself; what the live server runs now is his to say.
+  CHECKED on the banked files: test_9j, 9k, 9r, 9z, 10i, 10k, 10u, 11c, 11k, 11p, 12a..12i, 12l..12o, 12s..12w, 12y, 12z, 13a..13f,
+    test_web_1213 / b / c, 1214 b, 1215 and test_ip_backfill all pass.
+
+2026-12-15 17:10  v968f13g + web 2026-12-15 (d)  CTD WHEN THE WEATHER CHANGES: THE CLIENT CRASHES WHEN msg 137 ARRIVES OVER CUMULUS - LIVE WEATHER
+            NEVER OVER OR INTO CUMULUS  (Alon, after the bank: 'one last item on the release todo list is that sometimes some players CTD when
+            changing weather occurs. please investigate this')
+  WHAT THE LIVE LOGS SHOW (all 37 run logs 11-15 .. 12-15 fetched to _scratch\logs1215; scripts _scratch\weather_ctd\wx_scan.py, wx_spawns.py):
+    msg 137 went out 105 times to 254 clients: 33 cycle steps and 72 arena-settings SAVES (every save of any setting pushed the
+    forecast to everyone in the world; 51 of those over a Cumulus forecast; today 14:30 UTC again, room 135, 3 clients). Plus one
+    to every pilot at every spawn in an arena with a live state. Per pilot flying or spawning (225 messages), what became of him in
+    the next 5 minutes ('game thread stalled, never resumed' / session lost in the air):
+      [CORRECTED in the v968f13h entry below: 4 clients dead, not 6 - Alon's 19:52 was a clean exit and a pause, Meno's game of
+       21:43:52 stopped BEFORE the save of 21:44:38; all four followed a message at their SPAWN; none after one in flight]
+      the arena's weather (live state or forecast) was Cumulus : 106 messages, 6 clients dead
+          Alon@HQ 11-15 19:52 (cycle step Cumulus 55 -> 25 %), Meno 11-15 21:17 (spawn, 17 s) and 21:44 (settings save, 13 s),
+          Taurus@HQ 12-05 00:44 (spawn, 4 s), SpUn 12-12 21:58 and 21:59 (two spawns, 0.7 s and 1.6 s)   = 5 of the 23 at a spawn
+      Stratus or clear                                          : 119 messages, none dead
+    The dynamic weather has been off on the live arenas since 11-16 ('must stay off' in the banks) except for the tries of 12-05
+    and 12-12 in room 135 (Taurus and SpUn above); the settings saves went on all the time.
+  WHY (FA.exe in Ghidra; the players' FA42D.EXE has the same handler at 0x4ff210 and the same strings):
+    Cumulus is run by FA3_WEATHER_CONTROLLER (vtable 0xa3efc8). While the scene is drawn its update (0x5b7170 -> 0x5b4620 -> 0x5b3d20
+    -> 0x5b3a20) creates a cloud object for every cloud that comes into view and puts the POINTER on a list, 'AddAr'
+    (PARTICL/FarshObjectToScene.hpp, 0x632930). The list is emptied into the object scene by 0x632ab0 - at the START of the next
+    frame (0x56b9d0: flush at 0x56bb2f, the scene with its controllers after it at 0x56bbe1 -> 0x8c3a50 -> 0x8c3950). Between two
+    frames the game reads the network. msg 137 (0x4f4af0 -> 0x56af50 -> 0x5af570) deletes the controller there; its destructor
+    (0x5b3f30) takes the clouds that ARE in the scene out and frees all of them - a cloud still on AddAr is freed as well, and
+    nothing clears the list (its only users: the push, the flush, an 'is empty' assertion at world end). The next frame puts the
+    freed pointer into the scene. The first new object the heap then places at that address is 'already in the scene':
+    'Assertion failed (!TrnWorld->pObjectsScene->IsPresentObject(pObject))' TrnWorld.cpp:325 (0x56b460) from an effect (train smoke
+    0x692370, a plane's effects 0x4ce8c0 - the two local CTDs of 11-15), or InterObj.cpp:248 '!TRN_WORLD::IsPresentObject(Object3D)'
+    (0x42fe06, Meno 11-15) - the same test in another file. It takes a cloud inserted in the last frame before the message: likely
+    just after a spawn (the view jumps, clouds stream in), possible any time in flight, impossible without Cumulus. Stratus
+    (FA3_LAYERED_CLOUDS_CONTROLLER 0x5ad250) adds and removes its three objects directly (0x5adc90); rain and snow are scenes of
+    their own. NOT DONE: no debugger on a client, no crash produced on purpose. The path is in the code and the logs fit it; that
+    there is no second cause is not shown.
+    The v968f8u reading ('a rotating wind') was wrong: both crashes of that day were in a Cumulus 85 % arena. The rule stays (harmless).
+  WHAT IS CHANGED (server.py; the server cannot see the client's list, so a client that holds Cumulus never gets msg 137):
+    - per session and arena the server keeps what weather the client holds: the GAME_DEF it was served (weather_note_served, called
+      with event_note_gamedef; read back from the bytes that were really built) and every msg 137 sent since
+    - weather_push: no msg 137 to a session that holds Cumulus or whose weather is not known - he keeps his weather until he next
+      ENTERS the arena (logged once per pilot); no msg 137 that carries Cumulus; none to a pilot who surely holds that weather already
+    - build_lz_gamedef: an arena with live weather (dynamic weather on, or a console / ##Weather state) is served THAT weather, so a
+      pilot enters with it and gets nothing at his spawn. A dynamic arena gets its live state the first time it is served: the
+      forecast, a Cumulus one replaced by clear (up to 50 %) or high overcast
+    - the cycle's ladder with the guard on: clear -> high overcast 3500 m -> overcast 2500 m -> low overcast 1500 m -> rain 1200 m ->
+      storm 1000 m (the old one: clear, Cumulus 25 %, Cumulus 55 %, Stratus 900 / 600 / 300 m - which the client drew at 1000 m anyway)
+    - an arena-settings save changes the weather only when the forecast or the dynamic-weather switch changed; a Cumulus forecast is
+      never sent live (pilots get it when they enter); another save no longer throws a running cycle back to its start
+    - commands: scattered / broken / clouds cumulus are refused with the reason; new words high, low; the reply says how many pilots got
+      the change and how many keep their weather; `weather <room> status` shows the guard and the pilots who hold Cumulus;
+      `weather <room> guard on|off` (all arenas; off = everything as before this build)
+    - also: msg 137 with a Stratus top under its base (an assertion on the client, Fa3_Weather.cpp 0x3b) or an unknown clouds type is
+      never built; `weather <room> wind ...` / `rain ...` in an arena with no live state started from nothing - it sent 'no cloud' and
+      the log line raised KeyError - now it starts from the forecast
+    Fixed-weather arenas: nothing changes for them except that a settings save no longer sends msg 137. Their GAME_DEF (and the 212
+    packet) is byte for byte what v968f13f sends - compared for every arena of the local DB, plain and with a Cumulus forecast.
+    web_server.py (d): the Dynamic-weather help text of the arena editor says the above. Text only. MODERATION.md: the Live weather section.
+  WHAT A PILOT SEES: in a dynamic arena no cumulus clouds any more - clear sky, an overcast layer at one of four heights, rain under
+    the two lowest. A pilot who was inside when dynamic weather was switched on (his client holds the Cumulus forecast) keeps that
+    until he leaves to the lobby and enters again, and reads WEATHER: lines that are not about him.
+  TESTED OFFLINE: _scratch\test_13g.py 77 / 0 (who gets msg 137; the guard off = as before; GAME_DEF and 212 of the 5 local arenas,
+    against v968f13f; SpUn's two spawns of 12-12 replayed: no message at either, never Cumulus; 600 cycle steps; saves; commands).
+    The test fails on v968f13f. test_9j, 9k, 9r, 9z, 10i, 10k, 10u, 11c, 11k, 11p, 12a..12i, 12l..12o, 12s..12w, 12y, 12z, 13a..13f,
+    test_constwind, test_web_1213 / b / c, 1214b, 1215 pass on the new files.
+  NOT TESTED: no game client has run against it - the stratus rungs at 3500 / 2500 m have not been looked at, nor a pilot entering a
+    dynamic arena, nor that the crash is gone. The server was not started.
+  HOW TO CHECK (local): an arena with a Cumulus forecast, dynamic weather every 1 min. Enter: the sky is clear, the run log has
+    'WEATHER room N: dynamic weather starts from no cloud (forecast Cumulus ...)' and no '<- WEATHER 137' at the spawn. Fly a few
+    steps: 'by weather cycle -> 1 client(s)' each minute, the layer comes and goes. `weather N status` shows the guard. To see the
+    crash as it was: `weather N guard off`, Cumulus 85 % forecast, enter again and fire `weather N scattered` / `weather N broken`
+    in turn while flying fast towards cloud, or respawn a few times.
+  Files: server.py v968f13g sha1 1ac7f51e3578 (backup _scratch\server.py.bak_v968f13f-stable, patch _scratch\patch_13g.py);
+    web_server.py sha1 cf579142d8a8 (backup _scratch\web_server.py.bak_pre_1215d, patch _scratch\patch_web_1215d.py). NOT BANKED, not deployed.
+
+2026-12-15 17:30  v968f13h + web 2026-12-15 (e)  THE WEATHER MESSAGE AT THE SPAWN IS WHAT KILLED THE CLIENTS - CUMULUS STAYS IN THE ROTATION
+            (Alon 17:17: 'So if we have a fixed cumulus set of clouds we won't get a crash?'; 17:20: 'from reports and memory back in the day
+            cumulus clouds we find and we had a full rotation of weather. no CTDs, so there must be something we are doing wrong.')
+  HE IS RIGHT, AND TWO OF MY SIX CASES WERE WRONG. Read again in run_20261115_114230:
+    - Alon@HQ 19:52: 'clean exit' 19:51:59, frames back at 19:55 ('the stall lasted 199.5 s'). No crash. (wx_spawns.py looked for the
+      resume only 120 s ahead.)
+    - Meno 21:44: his frames stopped 21:43:52; the settings save was 21:44:38. The script had taken his re-login for the loss.
+    What is left, all of it:
+      msg 137 over a Cumulus arena 0.2 - 0.7 s after the pilot's SPAWN ('joiner: the room's live weather', ours since v962f5, 10-23):
+        23 messages, 4 clients dead within seconds - Meno 11-15 21:17, Taurus@HQ 12-05 00:44, SpUn 12-12 21:58 and 21:59.
+        Meno's 21:43 crash (InterObj.cpp:248) came 24 min after another such message at his spawn of 21:19:59 - possibly its late
+        result (the dead object stays listed until something lands on it), not shown.
+      msg 137 over a Cumulus arena to pilots already in it (15 cycle steps, 68 settings saves): 83 messages, no client dead.
+      msg 137 while the arena was Stratus or clear, spawn or flight: 119 messages, no client dead.
+    So the thing we do wrong is the message right after the spawn. It fits the client code of the v968f13g entry (a cloud put on the
+    waiting list in the last frame before the message): at a spawn the view has just jumped and the clouds around the field come in
+    frame after frame; in steady flight one comes in only now and then. By the code a hit in flight is still possible; 0 of 83 says
+    it is rare, not that it cannot happen. How long after a spawn the clouds keep streaming in was NOT measured - 30 s is a guess
+    with room.
+    The settings saves were not the crash source the v968f13g entry made them. Not sending them needlessly stays.
+  WHAT IS CHANGED (server.py, on top of v968f13g): WEATHER_CUMULUS_GUARD has three modes, console `weather <room> guard spawn|strict|off`
+    - 'spawn', the DEFAULT now: Cumulus stays - the old ladder (clear, Cumulus 25 %, Cumulus 55 %, Stratus x3), scattered / broken /
+      clouds cumulus work. A pilot whose client shows Cumulus (or whose weather is not known) gets msg 137 only when he is
+      WEATHER_SPAWN_QUIET_S = 30 s past his last spawn AND his arrival in the arena; before that it is held back and sent when the
+      time is up (weather_defer: one timer per pilot and arena; it sends the weather of that moment and waits again if he has
+      spawned again). A pilot who shows Stratus or no cloud gets it at once, at a spawn too.
+    - 'strict': v968f13g as it was (nothing over Cumulus, nothing with Cumulus, the ladder without Cumulus) - for the day a crash
+      in flight is seen after all
+    - 'off': as before v968f13g
+    Kept from v968f13g in 'spawn' and 'strict': the server knows what weather each client holds; an arena with live weather is served
+    it in the GAME_DEF, so an entrant needs no message at his spawn; no message to a pilot who has the weather already; a settings
+    save changes the weather only when the forecast or the dynamic-weather switch changed; the bad-Stratus-pair and wind/rain fixes.
+    A dynamic arena's live state now starts from the forecast as it is, Cumulus included.
+    web_server.py (e): the Dynamic-weather help text back to the old ladder, with the 30 s sentence. MODERATION.md: Live weather section.
+  FOR A FIXED CUMULUS ARENA (his first question): no msg 137 reaches it any more unless somebody changes its forecast or uses a
+    weather command - and then only 30 s past each pilot's spawn. On the live v968f13f every settings save still sends one to
+    everybody (in flight: 0 dead of 68; but a pilot who spawned a second earlier is the bad case).
+  TESTED OFFLINE: _scratch\test_13h.py 38 / 0 ('spawn': who gets it and who waits how long; nothing at a spawn under Cumulus; the
+    timer - one per pilot, the weather of that moment, waits again after a new spawn, nothing for a pilot who left; 300 cycle steps
+    with Cumulus; commands and the three modes; saves; GAME_DEF served with the Cumulus rung; SpUn's two spawns of 12-12: no message
+    in the 30 s after either, the cycle reaches him later). It fails on v968f13g. test_13g 77 / 0 (= 'strict', four lines adapted),
+    and the list of the v968f13g entry again, all pass.
+  NOT TESTED: no game client has run against v968f13g or v968f13h. The server was not started. That a message 30 s after a spawn
+    is safe is the reading of 83 in-flight messages and of the code, not a trial.
+  HOW TO CHECK (local): arena with a Cumulus forecast, dynamic weather every 1 min. Enter and spawn: no '<- WEATHER 137' in the first
+    30 s; when a step falls in them the run log says 'NAME is 10 s past his spawn and his client shows Cumulus - msg 137 ... held back
+    20 s [v968f13h]' and the clouds change when the 30 s are up. In flight each step arrives at once ('by weather cycle -> 1
+    client(s)'). Leave to the lobby, wait a step, enter again: the new clouds are there from the first frame, no message at the
+    spawn. `weather N status` shows 'cumulus guard: spawn'.
+  Files: server.py v968f13h sha1 7194765dc3be (backups _scratch\server.py.bak_v968f13g, .bak_v968f13f-stable; patch _scratch\patch_13h.py);
+    web_server.py sha1 83cde5dee0aa (backup _scratch\web_server.py.bak_pre_1215e; patch _scratch\patch_web_1215e.py). NOT BANKED, not deployed.

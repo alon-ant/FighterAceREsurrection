@@ -285,16 +285,36 @@ Help, News, Events, Weather, Hints. Two mechanisms:
   changes), `HINT:` (tips), `HELP:` (a `!!help` answer).
 - Chat All/Team/Squad follow the msg-20 channel byte (0/1/2; 3 Operator and 4 Broadcast are separate).
 
-### Live weather - `##Weather` (v962f5, field-verified 2026-10-23)
+### Live weather - `##Weather` (v962f5, field-verified 2026-10-23; Cumulus guard v968f13g / v968f13h)
 
 FA msg 137 changes the clouds, rain and wind of everyone in the arena at once (the client rebuilds its
-wind and cloud objects; no re-entry). Sysop in game: `##Weather status`, `##Weather clear|scattered|
-broken|overcast|rain|storm`, `##Weather clouds <none|cumulus|stratus> <density%> <min m> <max m> [rain]`,
-`##Weather rain on|off` (rain only draws under Stratus), `##Weather wind <m/s> <deg>`, `##Weather reset`
-(back to the arena's forecast). Console: `weather <room> ...` with the same words. Every change is
+wind and cloud objects; no re-entry).
+
+**Not over Cumulus at a pilot's spawn (v968f13h).** A client that shows Cumulus clouds can crash when
+msg 137 arrives while clouds are still being added to its scene - which is what happens in the seconds
+after a spawn (`TrnWorld.cpp:325 IsPresentObject`; four clients lost that way, all to the message the
+server used to send right after every spawn; none of 83 messages to pilots already flying). So the
+server keeps track of the weather each client holds (the GAME_DEF it was served, then every msg 137) and
+- serves an arena that has live weather with that weather in its GAME_DEF: a pilot enters with it and
+  needs no message at his spawn;
+- sends msg 137 to a pilot whose client shows Cumulus only when he is 30 s past his last spawn and his
+  arrival in the arena - until then it is held back and sent when the time is up (logged);
+- sends nothing to a pilot who has that weather already, and changes the weather at an arena-settings
+  save only when the forecast or the dynamic-weather switch changed.
+Console `weather <room> guard spawn|strict|off` (all arenas). `spawn` is the default. `strict` goes
+further: no msg 137 at all to a client that shows Cumulus and none that carries Cumulus, the dynamic
+weather walks clear -> high overcast -> overcast -> low overcast -> rain -> storm, and scattered /
+broken / clouds cumulus are refused - for the day a crash in flight is seen. `off` = as before v968f13g.
+
+Sysop in game: `##Weather status`, `##Weather clear|scattered|broken|overcast|rain|storm`, `##Weather
+clouds <none|cumulus|stratus> <density%> <min m> <max m> [rain]`, `##Weather rain on|off` (rain only draws
+under Stratus), `##Weather wind <m/s> <deg>`, `##Weather reset` (back to the arena's forecast). Console:
+`weather <room> ...` with the same words, plus `guard` and `constwind on|off` (v968f8u). The reply says
+how many pilots got the change and how many get it once they are past their spawn. Every change is
 announced as an AI line `WEATHER: ...` (the Weather box). Per-arena *Dynamic weather every N min*
 (Reality/Weather tab) walks clear -> scattered -> broken -> overcast -> rain -> storm one rung at a time.
-Joiners receive the room's live weather at spawn; an arena reset returns to the forecast.
+A Stratus layer never sits below 1000 m on the client, and its density is not drawn. An arena reset
+returns to the forecast.
 
 ### Guns cold / guns hot - the weapons hold for ordinary arenas (v960f5)
 

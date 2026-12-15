@@ -359,7 +359,7 @@ for _stream in (sys.stdout, sys.stderr):
 # what a session log is read against when reconstructing which code served a run - so it must never
 # drift from the docstring again. v286 shipped with the banner still hardcoded to 'v285', which made
 # a live log claim the wrong build and sent a diagnosis down the wrong path. Bump VERSION only.
-VERSION = 'v968f13f'
+VERSION = 'v968f13h'
 
 HOST = "0.0.0.0"; PORT = 38999
 FA_EPOCH = 0x7C558180; STATUS_INDEX = 0x1FF
@@ -1806,6 +1806,9 @@ def event_note_gamedef(s, room_id):
         s.__dict__.setdefault('_rotgd', {})[room_id] = rotation_key(room_id)                   # v968f10k
     except Exception:
         pass
+    _f13g = globals().get('weather_note_served')                                               # v968f13g: the weather he holds for it
+    if _f13g:
+        _f13g(s, room_id)
 
 def event_scheduled_fight(room_id):
     """v968f9h: the competition time of a running tournament clock in this room, if it lies ahead (and near enough
@@ -6582,13 +6585,252 @@ def weather_cycle_wind(room_id, rung, prev_param):
     if cap <= 0:
         return None
     import random as _r
-    spd = min(float(WEATHER_LADDER[rung][6]), cap) * _r.uniform(0.8, 1.0)
+    spd = min(float((globals().get('weather_ladder') or (lambda: WEATHER_LADDER))()[rung][6]), cap) * _r.uniform(0.8, 1.0)   # v968f13g
     m = re.search(r'Dir=(-?\d+)', prev_param or '')
     base_dir = int(m.group(1)) if m else _r.randint(0, 359)
     return '(Speed=%.1f,Dir=%d)' % (spd, (base_dir + _r.randint(-30, 30)) % 360)
 WEATHER_PRESETS = {              # console `weather <room> <preset>`
     'clear':     0, 'scattered': 1, 'broken': 2, 'overcast': 3, 'rain': 4, 'storm': 5,
 }
+
+# --- v968f13g / v968f13h [NO WEATHER MESSAGE OVER CUMULUS AT A PILOT'S SPAWN] (Alon 12-15: 'sometimes some players CTD when changing weather occurs') ---
+# WHAT THE CLIENT DOES (FA.exe; the players' FA42D.EXE has the same handler at 0x4ff210):
+#   Cumulus clouds are run by FA3_WEATHER_CONTROLLER (vtable 0xa3efc8). Its per-frame update (0x5b7170 -> 0x5b4620 ->
+#   0x5b3d20 -> 0x5b3a20) creates a cloud object when a cloud comes into view and puts its POINTER on a list 'AddAr'
+#   (PARTICL/FarshObjectToScene.hpp, 0x632930). That list is emptied into the object scene by 0x632ab0 - at the START of
+#   the next frame (TrnWorld render 0x56b9d0: flush at 0x56bb2f, the scene and its controllers run after it, 0x56bbe1 ->
+#   0x8c3950). Between the two frames the client reads its network messages. msg 137 (0x4f4af0 -> 0x56af50 -> 0x5af570)
+#   destroys the controller there: the destructor (0x5b3f30) takes every cloud that is IN the scene out of it and frees
+#   them all - a cloud still waiting on AddAr is freed too, and nothing clears the list. The next frame puts the freed
+#   pointer into the scene. From then on the scene lists a dead object; the first new effect object that the heap places
+#   at that address (train smoke, a plane's effects, a ship) is 'already in the scene' -> 'Assertion failed
+#   (!TrnWorld->pObjectsScene->IsPresentObject(pObject))' TrnWorld.cpp:325 - the assertion of every weather CTD so far
+#   (11-15 messages00 / 01), or another crash when the dead object is drawn (Meno 11-15, InterObj.cpp:248).
+#   It needs a cloud inserted in the very frame before the message: likely right after a spawn (the view jumps, clouds
+#   stream in) and while flying towards new cloud; not at all without Cumulus. Stratus (FA3_LAYERED_CLOUDS_CONTROLLER,
+#   0x5ad250) adds and removes its three objects directly, rain and snow are scenes of their own: no such list.
+# WHAT THE LIVE LOGS SAY (11-15 .. 12-15, 37 runs, _scratch/weather_ctd; CORRECTED in v968f13h - v968f13g counted two cases wrongly:
+#   Alon 11-15 19:52 was a clean exit and a long pause, no crash; Meno's game of 11-15 21:43:52 stopped 46 s BEFORE the settings
+#   save of 21:44:38, not after it):
+#   msg 137 over a Cumulus arena, sent 0.2 - 0.7 s after the pilot's SPAWN ('joiner: the room's live weather'): 23 messages,
+#     4 clients dead within seconds - Meno 11-15 21:17, Taurus@HQ 12-05 00:44, SpUn 12-12 21:58 and 21:59. Meno's second
+#     crash that evening (21:43, InterObj.cpp:248 '!TRN_WORLD::IsPresentObject(Object3D)' - the same test) came 24 min after
+#     another such message at his spawn of 21:19:59
+#   msg 137 over a Cumulus arena to pilots already flying (15 cycle steps, 68 settings saves): 83 messages, NO client dead
+#   msg 137 while the arena's weather was Stratus or clear, at a spawn or in flight: 119 messages, no client dead
+#   So what killed them was OUR message right after the spawn (v962f5, 10-23): the view has just jumped to the field and the
+#   clouds around it are streaming into the scene frame after frame. Away from a spawn a cloud is inserted only now and then
+#   and the message has to hit that very frame: by the code still possible, not seen in 83.
+#   The v968f8u rule (Constant wind only) stays; it was not the cause - both 11-15 crashes were in a Cumulus 85 % arena.
+# THE RULE - WEATHER_CUMULUS_GUARD, console `weather <room> guard spawn|strict|off` (all arenas):
+#   in every mode but 'off'
+#   - the server remembers per session and arena what weather the client holds: the GAME_DEF it was served
+#     (weather_note_served, with event_note_gamedef) and every msg 137 sent to it since
+#   - an arena that has live weather (dynamic weather on, or a console / ##Weather state) is SERVED that weather in its
+#     GAME_DEF: a pilot enters with the current weather and needs no message at his spawn
+#   - no msg 137 to a pilot who surely holds that weather already
+#   - an arena-settings save changes the weather only when the forecast or the dynamic-weather switch changed (before: a
+#     msg 137 to everyone in the world at EVERY save)
+#   'spawn' (the default since v968f13h): Cumulus stays in the game - the old ladder, the old commands. A pilot whose client
+#     shows Cumulus (or whose weather is not known) gets msg 137 only when he is WEATHER_SPAWN_QUIET_S past his last spawn
+#     and his arrival in the arena; before that it is held back and sent when the time is up (weather_defer)
+#   'strict' (v968f13g): no msg 137 at all to a client that shows Cumulus and none that carries Cumulus; the dynamic weather
+#     walks the ladder without Cumulus below. For the day a crash in flight is seen after all
+#   'off': everything as before v968f13g
+WEATHER_CUMULUS_GUARD = 'spawn'
+WEATHER_SPAWN_QUIET_S = 30.0      # 'spawn': this long after a pilot's spawn / arrival no msg 137 goes to him over Cumulus
+_WX_DEFER = {}                    # (sid, room_id) -> the Timer of a message held back past a spawn
+WEATHER_LADDER_SAFE = [
+    # clouds_type, density %, min m, max m, rain, announcement, wind m/s.  Stratus: the client ignores the density, lifts
+    # both heights to at least 1000 m and asserts max >= min (Fa3_Weather.cpp 0x3b)
+    (0,   0,    0,    0, 0, 'Skies clearing - no cloud', 2.0),
+    (2,  40, 3500, 4200, 0, 'High overcast forming at 3500 m', 3.5),
+    (2,  60, 2500, 3300, 0, 'Overcast thickening, cloud base 2500 m', 5.0),
+    (2,  80, 1500, 2400, 0, 'Low overcast rolling in, base 1500 m', 7.0),
+    (2,  90, 1200, 2200, 1, 'Overcast and rain, cloud base 1200 m', 9.0),
+    (2, 100, 1000, 2000, 1, 'Heavy rain, low overcast at 1000 m - visibility poor', 12.0),
+]
+WEATHER_PRESETS_SAFE = {'clear': 0, 'high': 1, 'overcast': 2, 'low': 3, 'rain': 4, 'storm': 5}
+WX_CUMULUS_TEXT = ('Cumulus clouds cannot be changed live: the game client can crash when its weather changes while it holds Cumulus '
+                   '(v968f13g). Set them as the arena forecast (web: Reality/Weather) - pilots get it when they enter the arena. '
+                   'Live: clear | high | overcast | low | rain | storm, or clouds stratus <density> <min m> <max m> [rain]')
+_WX_BUILT = threading.local()     # .last = (room_id, weather) of the GAME_DEF this thread built last
+_WX_SIG = {}                      # room_id -> (forecast key, dynamic weather on) at the last settings save / cycle start
+_WX_LAST = {}                     # room_id -> {'sent', 'held', 'same', 'why'} of the last push
+_WX_HELD_LOGGED = set()
+
+def weather_strict():
+    """True in the 'strict' mode (v968f13g: nothing over Cumulus, nothing with Cumulus)."""
+    return WEATHER_CUMULUS_GUARD is True or WEATHER_CUMULUS_GUARD == 'strict'
+
+def weather_ladder():
+    return WEATHER_LADDER_SAFE if weather_strict() else WEATHER_LADDER
+
+def weather_quiet_left(p, now=None):
+    """Seconds until this pilot is WEATHER_SPAWN_QUIET_S past his last spawn and his arrival in the arena (0 = he is)."""
+    try:
+        now = time.time() if now is None else now
+        last = max(float(p.__dict__.get('_wx_spawn_at') or 0.0), float(p.__dict__.get('_room_entered_at') or 0.0))
+        return max(0.0, float(WEATHER_SPAWN_QUIET_S) - (now - last)) if last else 0.0
+    except Exception:
+        return 0.0
+
+def weather_defer(room_id, p, wait):
+    """Send the room's weather to this one pilot in `wait` seconds (one pending send per pilot and arena). It is the weather
+    of THAT moment, and every check of weather_push runs again - a pilot who has spawned again meanwhile waits again."""
+    k = (getattr(p, 'sid', id(p)), room_id)
+    if k in _WX_DEFER:
+        return False
+    def _late():
+        _WX_DEFER.pop(k, None)
+        try:
+            if getattr(p, 'current_room', None) != room_id or not getattr(p, 'entered_game', False) or getattr(p, 'closing', False):
+                return
+            w = WEATHER.get(room_id) or weather_base_for_room(room_id)
+            if w:
+                weather_push(room_id, w, to=p, reason='(held back past his spawn)')
+        except Exception:
+            logx('WEATHER', 'held-back weather send failed')
+    tm = threading.Timer(float(wait) + 0.5, _late); tm.daemon = True
+    _WX_DEFER[k] = tm; tm.start()
+    return True
+
+def _wx_fields(w, out=False):
+    """The seven weather fields of a state; out=True: as a msg 137 / a served GAME_DEF carries them (Constant wind when that rule is on)."""
+    wt = int(w.get('wind_type', 0) or 0); wp = str(w.get('wind_param') or '(Speed=2,Dir=0)')
+    if out and WEATHER_CONSTANT_WIND_ONLY and wt != 0:
+        wt, wp = weather_constant_wind(wt, wp)
+    return {'wind_type': wt, 'wind_param': wp, 'clouds_type': int(w.get('clouds_type', 0) or 0), 'density': int(w.get('density', 0) or 0),
+            'rain': 1 if w.get('rain') else 0, 'cmin': int(w.get('cmin', 0) or 0), 'cmax': int(w.get('cmax', 0) or 0)}
+
+def weather_key(w):
+    """What two weather states must share to look the same on a client (None = not comparable)."""
+    if not w:
+        return None
+    try:
+        f = _wx_fields(w); ct = f['clouds_type']; wp = f['wind_param']
+        if f['wind_type'] == 0:
+            r = parse_wind_param('Constant', wp); wp = '%.2f/%d' % (float(r['speed']), int(r['dir']) % 360)
+        return (ct, f['density'] if ct == 1 else 0, f['cmin'] if ct else 0, f['cmax'] if ct else 0, f['rain'] if ct == 2 else 0, f['wind_type'], wp)
+    except Exception:
+        return None
+
+def weather_from_struct(d):
+    """The weather a DECOMPRESSED GAME_DEF gives a client, or None when its fields are not located."""
+    try:
+        o = _gamedef_reality_offsets(d)
+        if o is None:
+            return None
+        wn = bytes(d[o['wind_name'][0]:o['wind_name'][1]]).decode('latin1'); wp = bytes(d[o['wind_param'][0]:o['wind_param'][1]]).decode('latin1')
+        return {'wind_type': WIND_TYPE_NAMES.index(wn) if wn in WIND_TYPE_NAMES else 0, 'wind_param': wp,
+                'clouds_type': d[o['clouds_type']], 'density': d[o['clouds_density']],
+                'cmin': d[o['clouds_min']] | (d[o['clouds_min'] + 1] << 8), 'cmax': d[o['clouds_max']] | (d[o['clouds_max'] + 1] << 8),
+                'rain': (1 if (d[o['rain']] & 0x04) else 0) if o.get('rain') is not None else 0}
+    except Exception:
+        return None
+
+def weather_safe_state(w):
+    """w itself when it carries no Cumulus, else its stand-in on the ladder without Cumulus (the wind is kept)."""
+    w = dict(w)
+    if int(w.get('clouds_type', 0) or 0) != 1:
+        return w
+    st = 0 if int(w.get('density', 0) or 0) <= 50 else 1
+    ct, dn, mn, mx, rn, _t, _ws = WEATHER_LADDER_SAFE[st]
+    w.update(clouds_type=ct, density=dn, cmin=mn, cmax=mx, rain=rn, step=st)
+    return w
+
+def weather_live_state(room_id, base=None, cycle_on=None):
+    """The room's live weather under the guard. A dynamic-weather arena gets one the first time it is needed: its
+    forecast, Cumulus replaced. None = the arena has its forecast only (or the guard is off and nothing was set)."""
+    w = WEATHER.get(room_id)
+    if w is not None:
+        if weather_strict() and int(w.get('clouds_type', 0) or 0) == 1:
+            w = dict(weather_safe_state(w), by='cumulus guard', since=time.time()); WEATHER[room_id] = w
+        return w
+    if not WEATHER_CUMULUS_GUARD:
+        return None
+    if cycle_on is None:
+        cycle_on = weather_cycle_minutes(room_id) > 0
+    if not cycle_on:
+        return None
+    b = base or weather_base_for_room(room_id)
+    if not b:
+        return None
+    w = weather_safe_state(b) if weather_strict() else dict(b)
+    wt, wp = weather_constant_wind(w.get('wind_type', 0), w.get('wind_param'))
+    w.update(wind_type=wt, wind_param=wp, by='cycle start', since=time.time())
+    if w.get('step') is None:
+        w['step'] = weather_step_for(w)
+    WEATHER[room_id] = w
+    _WX_SIG.setdefault(room_id, (weather_key(b), True))
+    log('WEATHER', f'room {room_id}: dynamic weather starts from {weather_text(w)} (forecast {weather_text(b)}) [step {w["step"]}]')
+    return w
+
+def gamedef_write_weather(d, w):
+    """In place: the [Weather] fields of a decompressed GAME_DEF become state w. Returns 'old -> new', '' when it
+    already said so, None when the fields were not located."""
+    o = _gamedef_reality_offsets(d)
+    if o is None:
+        return None
+    old = weather_from_struct(d)
+    f = _wx_fields(w, out=True)
+    if f['clouds_type'] == 2 and max(1000, f['cmax']) < max(1000, f['cmin']):
+        f['cmax'] = max(1000, f['cmin'])
+    new_name = (WIND_TYPE_NAMES[f['wind_type']] if 0 <= f['wind_type'] < len(WIND_TYPE_NAMES) else 'Constant').encode('ascii')
+    new_param = f['wind_param'].encode('latin1', 'replace')[:120]
+    s1, e1 = o['wind_name']; s0, e0 = o['wind_param']
+    if bytes(d[s0:e0]) != new_param:
+        d[s0:e0] = new_param                              # the later string first: the earlier offsets stay valid
+    if bytes(d[s1:e1]) != new_name:
+        d[s1:e1] = new_name
+    o = _gamedef_reality_offsets(d)
+    if o is None:
+        return None
+    d[o['clouds_type']] = max(0, min(2, f['clouds_type'])); d[o['clouds_density']] = max(0, min(100, f['density']))
+    for k, v in (('clouds_min', f['cmin']), ('clouds_max', f['cmax'])):
+        v = max(0, min(65535, v)); d[o[k]] = v & 0xff; d[o[k] + 1] = (v >> 8) & 0xff
+    if o.get('rain') is not None:
+        d[o['rain']] = (d[o['rain']] | 0x04) if f['rain'] else (d[o['rain']] & ~0x04 & 0xff)
+    new = weather_from_struct(d)
+    if old is not None and new is not None and weather_key(old) == weather_key(new):
+        return ''
+    return f'{weather_text(old) if old else "?"} -> {weather_text(new) if new else "?"}'
+
+def weather_note_served(s, room_id):
+    """With event_note_gamedef: the weather of the GAME_DEF that just went to this session is what his client holds for
+    that arena from now on (None = not known -> no msg 137 to him there)."""
+    try:
+        b = getattr(_WX_BUILT, 'last', None)
+        new = dict(b[1]) if (b and b[0] == room_id and b[1]) else None
+        held = s.__dict__.setdefault('_wxheld', {})
+        if getattr(s, 'entered_game', False) and getattr(s, 'current_room', None) == room_id:
+            old = held.get(room_id)                        # a GAME_DEF into the arena he is in: his clouds are not rebuilt by it
+            if old is None or int(old.get('clouds_type', 0) or 0) == 1:
+                new = old
+        held[room_id] = new
+        s.__dict__.setdefault('_wxsure', {})[room_id] = True
+    except Exception:
+        pass
+
+def weather_held(p, room_id):
+    """(the weather this session's client holds in the arena or None, known for sure)"""
+    return p.__dict__.get('_wxheld', {}).get(room_id), bool(p.__dict__.get('_wxsure', {}).get(room_id))
+
+def _wx_reply(room_id, w):
+    """the console / ##Weather answer after a change"""
+    r = _WX_LAST.get(room_id) or {}
+    if w is None:
+        return 'NOT changed: ' + (r.get('why') or WX_CUMULUS_TEXT)
+    t = weather_text(w) + f' -> sent to {r.get("sent", 0)} pilot(s)'
+    if r.get('same'):
+        t += f', {r["same"]} had it already'
+    if r.get('late'):
+        t += f'; {r["late"]} get it when they are {WEATHER_SPAWN_QUIET_S:g} s past their spawn (their client shows Cumulus)'
+    if r.get('held'):
+        t += f'; {r["held"]} keep their weather until they next enter the arena (their client holds Cumulus)'
+    if r.get('why'):
+        t += f'; NOT sent: {r["why"]}'
+    return t
 
 # --- v968f8u [LIVE WEATHER ONLY OVER A CONSTANT WIND] (Alon 11-15 12:48: 'CTD on changing weather') --------
 # Two local CTDs, both 'Assertion failed (!TrnWorld->pObjectsScene->IsPresentObject(pObject))' TrnWorld.cpp:325
@@ -6649,9 +6891,13 @@ def build_weather_137(w):
         _wt, _wp = weather_constant_wind(w.get('wind_type', 0), w.get('wind_param'))
         w = dict(w, wind_type=_wt, wind_param=_wp)
     wp = str(w.get('wind_param') or '(Speed=2,Dir=0)').encode('latin1', 'replace')[:120]
-    body = (bytes([WEATHER_OPCODE, int(w.get('wind_type', 0)) & 0xff, int(w.get('clouds_type', 0)) & 0xff,
+    _ct = max(0, min(2, int(w.get('clouds_type', 0) or 0)))                      # v968f13g: 'Unknown CloudsType' is a client error
+    _mn = max(0, min(65535, int(w.get('cmin', 0)))); _mx = max(0, min(65535, int(w.get('cmax', 0))))
+    if _ct == 2 and max(1000, _mx) < max(1000, _mn):                             # v968f13g: the client lifts both to 1000 m and ASSERTS
+        _mx = max(1000, _mn)                                                     # max >= min (Fa3_Weather.cpp 0x3b) - only a bad pair is touched
+    body = (bytes([WEATHER_OPCODE, int(w.get('wind_type', 0)) & 0xff, _ct,
                    max(0, min(100, int(w.get('density', 0)))) & 0xff, 1 if w.get('rain') else 0])
-            + struct.pack('<HH', max(0, min(65535, int(w.get('cmin', 0)))), max(0, min(65535, int(w.get('cmax', 0)))))
+            + struct.pack('<HH', _mn, _mx)
             + wp + b'\x00')
     return build_ingame_pkt(body)
 
@@ -6687,44 +6933,101 @@ def weather_text(w):
         return 'no cloud' + (', rain' if w.get('rain') else '')
     return f'{ct} {w["density"]}% at {w["cmin"]}-{w["cmax"]} m' + (', rain' if w.get('rain') else '') + f', wind {w.get("wind_param", "")}'
 
-def weather_push(room_id, w, to=None, reason=''):
+def weather_push(room_id, w, to=None, reason='', sure=None):
+    _res = _WX_LAST[room_id] = {'sent': 0, 'held': 0, 'same': 0, 'late': 0, 'why': ''}
     if WEATHER_CONSTANT_WIND_ONLY and not weather_room_serves_constant(room_id):     # v968f8u
         log('WEATHER', f'room {room_id}: msg 137 NOT sent {reason} - the arena serves a rotating wind and a live weather '
                        f'change over it is the 11-15 CTD (TrnWorld.cpp:325). Set the arena wind to Constant, or turn the '
                        f'weather cycle on (it serves a Constant wind) [v968f8u]')
+        _res['why'] = 'the arena serves a rotating wind (set it to Constant)'
+        return 0
+    guard = bool(WEATHER_CUMULUS_GUARD); strict = weather_strict()
+    if strict and int(w.get('clouds_type', 0) or 0) == 1:                            # v968f13g
+        log('WEATHER', f'room {room_id}: msg 137 NOT sent {reason} - it carries Cumulus, and a client that holds Cumulus can '
+                       f'crash at its next weather change. Pilots get Cumulus from the arena forecast when they enter [v968f13g]')
+        _res['why'] = 'Cumulus is not sent live'
         return 0
     pkt = build_weather_137(w)
+    out = _wx_fields(w, out=True); key = weather_key(out)
     n = 0
     for p in ([to] if to is not None else get_sessions_in_room(room_id)):
         if not getattr(p, 'entered_game', False):      # the handler needs a loaded world
             continue
+        if guard:
+            held, known = weather_held(p, room_id)
+            risky = held is None or int(held.get('clouds_type', 0) or 0) == 1        # his client shows Cumulus, or it is not known what
+            if risky and strict:                       # v968f13g 'strict': never over Cumulus
+                _res['held'] += 1
+                _k = (getattr(p, 'sid', id(p)), room_id)
+                if _k not in _WX_HELD_LOGGED:
+                    if len(_WX_HELD_LOGGED) > 4000:
+                        _WX_HELD_LOGGED.clear()
+                    _WX_HELD_LOGGED.add(_k)
+                    log('WEATHER', f'room {room_id}: {getattr(p, "current_pilot", None) or "?"} keeps his weather - '
+                                   + ('his client holds Cumulus' if held else 'what his client holds is not known')
+                                   + ' - no msg 137 to him until he next enters the arena [v968f13g]')
+                continue
+            if known and weather_key(held) == key:     # he has it
+                _res['same'] += 1
+                continue
+            if risky:                                  # v968f13h 'spawn': over Cumulus only away from his spawn and his arrival
+                _wait = weather_quiet_left(p)
+                if _wait > 0:
+                    _res['late'] += 1
+                    if weather_defer(room_id, p, _wait):
+                        log('WEATHER', f'room {room_id}: {getattr(p, "current_pilot", None) or "?"} is {WEATHER_SPAWN_QUIET_S - _wait:.0f} s past his '
+                                       f'spawn and his client shows Cumulus - msg 137 {reason} held back {_wait:.0f} s [v968f13h]')
+                    continue
         _submit_send(send_rel, p, pkt, f'<- WEATHER 137 ({weather_text(w)}) {reason}', to=3.0)
+        try:                                           # what his client holds from now on (kept with the guard off too)
+            p.__dict__.setdefault('_wxheld', {})[room_id] = dict(out)
+            p.__dict__.setdefault('_wxsure', {})[room_id] = (bool(sure) if sure is not None else
+                (bool(getattr(p, 'obj_confirmed', False)) and bool(getattr(p, 'flying', False)) and not getattr(p, '_left_world', False)))
+        except Exception:
+            pass
         n += 1
+    _res['sent'] = n
     return n
 
 def weather_set(room_id, w, by='console', announce=None, step=None):
-    """Apply a live weather state to the room now (and remember it for joiners)."""
+    """Apply a live weather state to the room now (and remember it for joiners). Returns the state, or None when the
+    Cumulus guard refused it (nothing changed)."""
     cur = dict(WEATHER.get(room_id) or {})
+    if not cur:                                        # v968f13g: a part change (wind, rain) starts from what the arena has;
+        cur = dict(weather_base_for_room(room_id)      # it used to start from nothing: no clouds went out and the log line raised
+                   or {'wind_type': 0, 'wind_param': '(Speed=2,Dir=0)', 'clouds_type': 0, 'density': 0, 'rain': 0, 'cmin': 0, 'cmax': 0})
     cur.update(w); cur['by'] = by; cur['since'] = time.time()
     if step is not None:
         cur['step'] = step
+    if weather_strict() and int(cur.get('clouds_type', 0) or 0) == 1:                # v968f13g ('strict' only since v968f13h)
+        _WX_LAST[room_id] = {'sent': 0, 'held': 0, 'same': 0, 'late': 0, 'why': WX_CUMULUS_TEXT}
+        log('WEATHER', f'room {room_id}: {weather_text(cur)} by {by} NOT applied - Cumulus is not changed live [v968f13g]')
+        return None
     WEATHER[room_id] = cur
     n = weather_push(room_id, cur, reason=f'by {by}')
-    if announce:
+    _r = _WX_LAST.get(room_id) or {}
+    if announce and (n or not (_r.get('held') or _r.get('same') or _r.get('why'))):
         tc_say(room_id, msg_prefixed('WEATHER', announce))
-    log('WEATHER', f'room {room_id}: {weather_text(cur)} by {by} -> {n} client(s)' + (f' [step {step}]' if step is not None else ''))
+    log('WEATHER', f'room {room_id}: {weather_text(cur)} by {by} -> {n} client(s)' + (f' [step {step}]' if step is not None else '')
+                   + (f'; {_r["late"]} held back past their spawn' if _r.get('late') else '')
+                   + (f'; {_r["held"]} keep their weather (Cumulus held)' if _r.get('held') else '')
+                   + (f'; {_r["same"]} had it already' if _r.get('same') else ''))
     return cur
 
 def weather_on_spawn(s):
     rid = getattr(s, 'current_room', None)
+    try:
+        s.__dict__['_wx_spawn_at'] = time.time()       # v968f13h: no msg 137 over Cumulus for WEATHER_SPAWN_QUIET_S from here
+    except Exception:
+        pass
     w = WEATHER.get(rid)
     if w:
-        weather_push(rid, w, to=s, reason='(joiner: the room\'s live weather)')
+        weather_push(rid, w, to=s, reason='(joiner: the room\'s live weather)', sure=True)
 
 def weather_step_for(w):
     """Nearest ladder rung for a weather state (for the cycle's starting point)."""
     best, bd = 0, 1e9
-    for i, (ct, dn, mn, mx, rn, _t, _ws) in enumerate(WEATHER_LADDER):
+    for i, (ct, dn, mn, mx, rn, _t, _ws) in enumerate(weather_ladder()):
         d = abs(ct - int(w.get('clouds_type', 0))) * 100 + abs(dn - int(w.get('density', 0))) + abs(rn - int(w.get('rain', 0))) * 50
         if d < bd:
             best, bd = i, d
@@ -6744,16 +7047,19 @@ def weather_cycle_tick(room_id):
         if mins > 0:
             weather_cycle_arm(room_id, mins)          # nobody in: try again later, no change
         return
-    w = WEATHER.get(room_id) or weather_base_for_room(room_id) or {'wind_type': 0, 'wind_param': '(Speed=2,Dir=0)',
-                                                                   'clouds_type': 0, 'density': 0, 'rain': 0, 'cmin': 0, 'cmax': 0}
-    step = w.get('step', weather_step_for(w))
+    lad = weather_ladder()                            # v968f13g: without Cumulus while the guard is on
+    w = (weather_live_state(room_id) or WEATHER.get(room_id) or weather_base_for_room(room_id)
+         or {'wind_type': 0, 'wind_param': '(Speed=2,Dir=0)', 'clouds_type': 0, 'density': 0, 'rain': 0, 'cmin': 0, 'cmax': 0})
+    step = w.get('step')
+    if step is None or not (0 <= int(step) < len(lad)):
+        step = weather_step_for(w)
     import random as _r
-    delta = _r.choice([-1, -1, 0, 1, 1]) if 0 < step < len(WEATHER_LADDER) - 1 else (1 if step == 0 else -1)
-    if _r.random() < 0.15 and 0 < step < len(WEATHER_LADDER) - 1:
+    delta = _r.choice([-1, -1, 0, 1, 1]) if 0 < step < len(lad) - 1 else (1 if step == 0 else -1)
+    if _r.random() < 0.15 and 0 < step < len(lad) - 1:
         delta = 0
-    new = max(0, min(len(WEATHER_LADDER) - 1, step + delta))
+    new = max(0, min(len(lad) - 1, step + delta))
     if new != step:
-        ct, dn, mn, mx, rn, txt, _ws = WEATHER_LADDER[new]
+        ct, dn, mn, mx, rn, txt, _ws = lad[new]
         wp = weather_cycle_wind(room_id, new, w.get('wind_param'))
         wt = 0 if wp else w.get('wind_type', 0)
         wp = wp or w.get('wind_param', '(Speed=2,Dir=0)')
@@ -6772,12 +7078,50 @@ def weather_on_settings_changed(room_id):
     joiner at spawn, and nobody in the world got a msg 137 with the new forecast. Now a save pushes
     the arena's forecast (GAME_DEF + the rw_* override if ticked) to everyone in the world, resets
     the live state to it (cycle on: the ladder restarts from the new forecast; cycle off: no live
-    state, joiners take the GAME_DEF) and re-arms or cancels the timer."""
+    state, joiners take the GAME_DEF) and re-arms or cancels the timer.
+    v968f13g: with the Cumulus guard on this happens only when the forecast or the dynamic-weather switch
+    CHANGED (every save of any setting used to send msg 137 to everyone in the world); the live state of
+    a dynamic arena starts from the forecast without Cumulus; a Cumulus forecast is not sent live at all."""
     try:
         mins = weather_cycle_minutes(room_id)
         b = weather_base_for_room(room_id)
         had_live = room_id in WEATHER
-        if b:
+        if b and WEATHER_CUMULUS_GUARD:
+            sig = (weather_key(b), mins > 0)
+            if _WX_SIG.get(room_id) == sig:
+                log('WEATHER', f'room {room_id}: settings saved - forecast and dynamic-weather switch unchanged, the weather is left as it is')
+                weather_cycle_arm(room_id)
+                return
+            _WX_SIG[room_id] = sig
+            if mins > 0:
+                new = weather_safe_state(b) if weather_strict() else dict(b)
+                wt, wp = weather_constant_wind(new.get('wind_type', 0), new.get('wind_param'))
+                new.update(wind_type=wt, wind_param=wp, by='web:settings', since=time.time())
+                if new.get('step') is None:
+                    new['step'] = weather_step_for(new)
+                WEATHER[room_id] = new
+                n = weather_push(room_id, new, reason='(arena settings saved)')
+                _r = _WX_LAST.get(room_id) or {}
+                log('WEATHER', f'room {room_id}: settings saved -> forecast {weather_text(b)}; dynamic weather every {mins} min from '
+                               f'{weather_text(new)} -> {n} client(s)'
+                               + (f'; {_r["late"]} held back past their spawn' if _r.get('late') else '')
+                               + (f'; {_r["held"]} keep their weather until they next enter the arena (Cumulus held)' if _r.get('held') else ''))
+            else:
+                WEATHER.pop(room_id, None)
+                if weather_strict() and int(b.get('clouds_type', 0) or 0) == 1:
+                    n = 0
+                    _in = sum(1 for p in get_sessions_in_room(room_id) if getattr(p, 'entered_game', False))
+                    log('WEATHER', f'room {room_id}: settings saved -> forecast {weather_text(b)}; dynamic weather OFF (live state cleared). '
+                                   f'Cumulus is not sent live: the {_in} pilot(s) in the arena keep the weather they have until they next enter it')
+                else:
+                    n = weather_push(room_id, b, reason='(arena settings saved)')
+                    _r = _WX_LAST.get(room_id) or {}
+                    log('WEATHER', f'room {room_id}: settings saved -> forecast {weather_text(b)} pushed to {n} client(s); dynamic weather OFF '
+                                   f'(live state cleared)' + (f'; {_r["late"]} held back past their spawn' if _r.get('late') else '')
+                                   + (f'; {_r["held"]} keep their weather until they next enter the arena (Cumulus held)' if _r.get('held') else ''))
+            if n and had_live:
+                tc_say(room_id, msg_prefixed('WEATHER', 'Weather back to the arena forecast'))
+        elif b:
             n = weather_push(room_id, b, reason='(arena settings saved)')
             if mins > 0:
                 WEATHER[room_id] = dict(b, by='web:settings', since=time.time(), step=weather_step_for(b))
@@ -6806,7 +7150,7 @@ def weather_cycle_arm(room_id, mins=None):
     return True
 
 WEATHER_USAGE = ('status | clear|scattered|broken|overcast|rain|storm | clouds <none|cumulus|stratus> <density%> <min m> <max m> [rain] '
-                 '| rain on|off | wind <m/s> <deg> | reset | cycle')
+                 '| rain on|off | wind <m/s> <deg> | reset | cycle | guard spawn|strict|off (strict: no Cumulus live - clear|high|overcast|low|rain|storm)')
 
 def weather_command(room_id, args, by='console'):
     """One parser for the console `weather <room> ...` and the in-game `##Weather ...` (sysops).
@@ -6823,6 +7167,14 @@ def weather_command(room_id, args, by='console'):
             return (f'live weather only over a Constant wind = {"ON" if WEATHER_CONSTANT_WIND_ONLY else "off"} '
                     f'(this arena serves a {"Constant" if weather_room_serves_constant(room_id) else "ROTATING"} wind; '
                     f'weather <room> constwind on|off)')
+        if v == 'guard':                                      # v968f13h: weather <room> guard [spawn|strict|off]
+            if len(args) >= 2 and args[1].lower() in ('spawn', 'strict', 'off'):
+                globals()['WEATHER_CUMULUS_GUARD'] = {'spawn': 'spawn', 'strict': 'strict', 'off': False}[args[1].lower()]
+                log('WEATHER', f'cumulus guard switched to {args[1].lower()} by {by}')
+            _m = 'strict' if weather_strict() else ('spawn' if WEATHER_CUMULUS_GUARD else 'off')
+            return (f'cumulus guard = {_m} (all arenas). spawn: Cumulus stays, msg 137 reaches a client that shows Cumulus only '
+                    f'{WEATHER_SPAWN_QUIET_S:g} s past his spawn; strict: nothing over Cumulus and nothing with Cumulus, the dynamic weather walks '
+                    f'clear / overcast layers / rain; off: as before v968f13g. weather <room> guard spawn|strict|off')
         if v == 'status':
             return '\n'.join(weather_status_text(room_id))
         if v == 'rain' and len(args) >= 2 and args[1].lower() in ('on', 'off', '1', '0', 'yes', 'no'):
@@ -6831,31 +7183,44 @@ def weather_command(room_id, args, by='console'):
             if rn and int(cur.get('clouds_type', 0)) != 2:
                 return 'rain needs Stratus clouds - use overcast / storm or clouds stratus ... first (the client only draws rain under Stratus)'
             w = weather_set(room_id, {'rain': rn}, by=by, announce='Rain setting in' if rn else 'Rain easing off')
-            return 'rain ' + ('on' if rn else 'off') + ' - ' + weather_text(w)
-        if v in WEATHER_PRESETS:
-            st = WEATHER_PRESETS[v]; ct, dn, mn, mx, rn, txt, _ws = WEATHER_LADDER[st]
+            return 'rain ' + ('on' if rn else 'off') + ' - ' + _wx_reply(room_id, w)
+        if weather_strict() and v in ('scattered', 'broken'):                         # v968f13g ('strict')
+            return WX_CUMULUS_TEXT
+        _pre = WEATHER_PRESETS_SAFE if weather_strict() else WEATHER_PRESETS
+        if v in _pre:
+            st = _pre[v]; ct, dn, mn, mx, rn, txt, _ws = weather_ladder()[st]
             w = weather_set(room_id, {'clouds_type': ct, 'density': dn, 'cmin': mn, 'cmax': mx, 'rain': rn,
                                       'wind_type': cur['wind_type'], 'wind_param': cur['wind_param']}, by=by, announce=txt, step=st)
-            return f'{v}: ' + weather_text(w)
+            return f'{v}: ' + _wx_reply(room_id, w)
         if v == 'clouds' and len(args) >= 5:
             ct = {'none': 0, 'no': 0, 'cumulus': 1, 'stratus': 2}.get(args[1].lower(), 0)
+            if weather_strict() and ct == 1:                                          # v968f13g ('strict')
+                return WX_CUMULUS_TEXT
             rn = 1 if (len(args) > 5 and args[5].lower() == 'rain' and ct == 2) else 0
             w = weather_set(room_id, {'clouds_type': ct, 'density': int(args[2]), 'cmin': int(args[3]), 'cmax': int(args[4]), 'rain': rn,
                                       'wind_type': cur['wind_type'], 'wind_param': cur['wind_param']},
                             by=by, announce=f'{CLOUD_TYPE_NAMES[ct]} {int(args[2])}% at {int(args[3])}-{int(args[4])} m' + (' with rain' if rn else ''))
-            return weather_text(w)
+            return _wx_reply(room_id, w)
         if v == 'wind' and len(args) >= 3:
             spd = float(args[1]); deg = int(float(args[2])) % 360
             w = weather_set(room_id, {'wind_type': 0, 'wind_param': '(Speed=%g,Dir=%d)' % (spd, deg)}, by=by,
                             announce=f'Wind {spd * 2.237:.0f} mph from {deg} deg')
-            return weather_text(w)
+            return _wx_reply(room_id, w)
         if v == 'reset':
             b = weather_base_for_room(room_id)
             if not b:
                 return "no weather block in this arena's GAME_DEF"
-            weather_set(room_id, b, by=by, announce='Weather back to the arena forecast')
+            if weather_strict() and int(b.get('clouds_type', 0) or 0) == 1:            # v968f13g ('strict'): the forecast itself cannot be sent
+                WEATHER.pop(room_id, None)
+                if weather_cycle_minutes(room_id) > 0:
+                    w = weather_live_state(room_id, base=b)
+                    weather_push(room_id, w, reason=f'by {by} (reset)')
+                    return ('dynamic weather restarted from the forecast (' + weather_text(b) + '; Cumulus is not sent live): ' + _wx_reply(room_id, w))
+                return ('live state cleared. The forecast is ' + weather_text(b) + ' and Cumulus is not sent live: pilots in the arena keep '
+                        'the weather they have until they next enter it; whoever enters now gets the forecast.')
+            w = weather_set(room_id, b, by=by, announce='Weather back to the arena forecast')
             WEATHER.pop(room_id, None)
-            return 'back to the arena setting: ' + weather_text(b)
+            return 'back to the arena setting: ' + _wx_reply(room_id, w)
         if v == 'cycle':
             weather_cycle_tick(room_id)
             return 'cycle step fired - ' + weather_text(WEATHER.get(room_id) or cur)
@@ -6875,6 +7240,21 @@ def weather_status_text(room_id):
     m = weather_cycle_minutes(room_id)
     out.append((f'    cycle: every {m} min' if m else '    cycle: off (web: Reality/Weather -> Dynamic weather)')
                + f', max wind {weather_max_wind(room_id):g} m/s ({weather_max_wind(room_id) * 2.237:.0f} mph)')
+    try:                                                                              # v968f13g
+        _inw = [p for p in get_sessions_in_room(room_id) if getattr(p, 'entered_game', False)]
+        _hc = sum(1 for p in _inw if (weather_held(p, room_id)[0] is None or int(weather_held(p, room_id)[0].get('clouds_type', 0) or 0) == 1))
+        _m = 'strict' if weather_strict() else ('spawn' if WEATHER_CUMULUS_GUARD else 'off')
+        out.append(f'    cumulus guard: {_m}; pilots in the world: {len(_inw)}'
+                   + ((f', {_hc} of them show Cumulus (or unknown) - '
+                       + ('no live change reaches them until they next enter the arena' if _m == 'strict' else
+                          f'a change reaches them only {WEATHER_SPAWN_QUIET_S:g} s past their spawn' if _m == 'spawn' else 'not looked at')) if _hc else '')
+                   + (' - a pilot who enters is served the live weather in his GAME_DEF' if (w and WEATHER_CUMULUS_GUARD) else ''))
+        _l = _WX_LAST.get(room_id)
+        if _l:
+            out.append(f'    last msg 137: sent to {_l.get("sent", 0)}, had it already {_l.get("same", 0)}, held back past a spawn {_l.get("late", 0)}, '
+                       f'kept back for good (strict) {_l.get("held", 0)}' + (f', not sent: {_l["why"][:60]}' if _l.get('why') else ''))
+    except Exception:
+        pass
     return out
 
 def apply_reality_settings(d, settings):
@@ -7944,6 +8324,25 @@ def build_lz_gamedef(blob, planeset=0, force_ffa=False, plane_camp=None, arena_s
                 log('GAMEDEF212', f'weather cycle on -> wind served as {_cw} [v968f8u]')
     except Exception:
         logx('GAMEDEF212', 'constant-wind patch failed')
+    # v968f13g: an arena with live weather (dynamic weather on, or a console / ##Weather state) is served THAT weather:
+    # the pilot enters with it (no msg 137 at his spawn) and never with Cumulus there - see WEATHER_CUMULUS_GUARD
+    _wx_pre = None
+    try:
+        if globals().get('WEATHER_CUMULUS_GUARD') and room_id is not None:
+            try:
+                _wc13 = int(float((arena_settings or {}).get('weather_cycle', 0) or 0))
+            except (TypeError, ValueError):
+                _wc13 = 0
+            _lw = weather_live_state(room_id, base=weather_from_struct(d), cycle_on=(_wc13 > 0))
+            if _lw:
+                _ch = gamedef_write_weather(d, _lw)
+                if _ch:
+                    log('GAMEDEF212', f'live weather served: {_ch} [v968f13g]')
+                elif _ch is None:
+                    log('GAMEDEF212', 'live weather: fields not located in this GAME_DEF - the forecast is served')
+        _wx_pre = weather_from_struct(d)
+    except Exception:
+        logx('GAMEDEF212', 'live-weather patch failed')
     # v949f5 RADAR (web editor): [Radar] AlwaysVisibleRange / RangeMultiplier / ShowRange /
     # AboveTerrainLevel / Works / ApplyToLocalObjects - length-preserving, tail-anchored.
     try:
@@ -8136,6 +8535,15 @@ def build_lz_gamedef(blob, planeset=0, force_ffa=False, plane_camp=None, arena_s
         _o9i = _gamedef_tournament_offsets(d)
         if room_id is not None and _o9i is not None:
             _FLY_SERVED[room_id] = bool(d[_o9i['flags2']] & EV_FLAG2_FLYBUTTON)
+    except Exception:
+        pass
+    try:                                               # v968f13g: the weather THIS GAME_DEF gives the client (weather_note_served)
+        if room_id is not None:
+            _wn = weather_from_struct(d)
+            if _wn is not None and _wx_pre is not None and all(_wn[_k] == _wx_pre[_k] for _k in
+                                                               ('clouds_type', 'density', 'cmin', 'cmax', 'wind_type', 'wind_param')):
+                _wn = _wx_pre                              # the rain bit is read from the tail, which the event table moves
+            _WX_BUILT.last = (room_id, _wn)
     except Exception:
         pass
     D_orig = len(d)

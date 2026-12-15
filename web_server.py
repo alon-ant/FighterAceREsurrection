@@ -3497,13 +3497,16 @@ class WebInterfaceHandler(BaseHTTPRequestHandler):
                 + ' <span style="color:#999;">(unticked = the arena clock runs on by itself; a joiner gets the current time of day. '
                   'The clock re-starts at an arena reset or the console\'s <code>clock &lt;room&gt; reset</code>.)</span></label></div>'
                 # v962f5 DYNAMIC WEATHER: the server changes clouds / rain live (msg 137) every N minutes,
-                # walking a clear -> scattered -> broken -> overcast -> rain -> storm ladder one rung at a time
+                # walking a clear -> scattered -> broken -> overcast -> rain -> storm ladder one rung at a time. server v968f13h: a
+                # client that shows Cumulus gets the change only 30 s past his spawn (msg 137 right at a spawn crashed clients)
                 + '<div style="margin:10px 0;"><label style="font-size:0.85em; color:#333;">Dynamic weather: change the clouds and rain every '
                 + '<input type="number" name="s_weather_cycle" min="0" max="240" value="' + hesc(str(overrides.get('weather_cycle', '') or ''), quote=True) + '" '
                   'placeholder="0" style="width:70px; padding:4px;"> minutes'
                 + ' <span style="color:#999;">(0 = fixed weather as set above. The live change goes to everyone in the arena at once - no re-entry - '
                   'and is announced as an AI line <code>WEATHER: ...</code>; it walks one step at a time between clear skies and a rain storm, '
-                  'starting from the setting above. Console: <code>weather &lt;room&gt; status|clear|scattered|broken|overcast|rain|storm|reset</code>.)</span></label>'
+                  'starting from the setting above. A pilot who enters gets the current weather with the arena; a pilot who has just spawned under '
+                  'Cumulus clouds gets a change 30 seconds after his spawn (the game can crash when its clouds are replaced right at a spawn). '
+                  'Console: <code>weather &lt;room&gt; status|clear|scattered|broken|overcast|rain|storm|reset</code>.)</span></label>'
                 + '<label style="font-size:0.85em; color:#333; display:block; margin-top:6px;">Max wind for the dynamic weather: '
                 + '<input type="number" name="s_weather_max_wind" min="0" max="60" step="0.5" value="' + hesc(str(overrides.get('weather_max_wind', '') or ''), quote=True) + '" '
                   'placeholder="8" style="width:70px; padding:4px;"> m/s'
