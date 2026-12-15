@@ -1,0 +1,39 @@
+<h1>Server Login</h1>
+<!-- players online. The three numbers are written in by the server when the page is made ({{connected}}, {{in_arena}},
+     {{flying}}); the script below asks /ticker.json every 5 s and only replaces the numbers. It is written for the old
+     Internet Explorer inside the launcher as well: no fetch, no JSON, no frame. Reword or restyle the line freely - keep
+     the three ids. -->
+<div style="text-align:center; margin:0 0 16px 0;">
+    <span id="fa-ticker" style="display:inline-block; background:#1e1e1e; color:#7ec97e; font-family:Consolas,monospace; font-size:15px; padding:8px 14px; border-radius:6px; white-space:nowrap;"><span id="fa-ticker-connected">{{connected}}</span> connected &middot; <span id="fa-ticker-in_arena">{{in_arena}}</span> in arena &middot; <span id="fa-ticker-flying">{{flying}}</span> flying</span>
+</div>
+<script type="text/javascript">
+(function () {
+    var keys = ['connected', 'in_arena', 'flying'];
+    function ask() {
+        var x;
+        try { x = window.XMLHttpRequest ? new XMLHttpRequest() : new ActiveXObject('Microsoft.XMLHTTP'); } catch (e1) { return; }
+        x.onreadystatechange = function () {
+            var i, m, el;
+            if (x.readyState !== 4 || x.status !== 200) { return; }
+            for (i = 0; i < keys.length; i++) {
+                m = new RegExp('"' + keys[i] + '"\\s*:\\s*(\\d+)').exec(x.responseText);
+                el = document.getElementById('fa-ticker-' + keys[i]);
+                if (m && el) { el.innerHTML = m[1]; }
+            }
+        };
+        try { x.open('GET', '/ticker.json?t=' + (new Date()).getTime(), true); x.send(null); } catch (e2) { }
+    }
+    window.setInterval(ask, 5000);
+}());
+</script>
+
+<form method="POST" action="/login">
+    <label>Account Name:</label>
+    <input type="text" name="account_name" required>
+    <label>Password:</label>
+    <input type="password" name="password" required>
+    <button type="submit">Login</button>
+</form>
+<div style="text-align:center; margin-top:15px;">
+    <a href="/register" style="color: #007bff;">Need an account? Create New Account</a>
+</div>

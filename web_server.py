@@ -3,6 +3,28 @@
 # main server file). Login / launcher / ladder / admin panel / arena settings / live console.
 #
 # CHANGELOG
+# 2026-12-15 (c): the ticker on the login page is part of the page now, not a frame: the three numbers are written in by the
+#   server ({{connected}} {{in_arena}} {{flying}}) and refreshed every 5 s by a script the launcher's old Internet Explorer
+#   control can run (Alon's screenshot: 'Script Error .. Expected identifier .. /ticker' - fetch() / .catch() do not exist
+#   there, and a frame fires the launcher's navigation events twice). /ticker (the badge for other sites) got the same
+#   script and shows its numbers at once; /ticker.json takes a query string. ticker_counts(), TICKER_JS.
+# 2026-12-15 (b): the players-online ticker on the login page (Alon: 'add the simple ticker "/ticker" to the login page so
+#   pilots can see the general number of players on the server on the initial username and password page'): the built-in
+#   login page and web_pages/login.html carry the /ticker badge in an iframe under the heading. /ticker itself is unchanged.
+# 2026-12-15: THE LOGIN PAGES ARE FILES (Alon: 'move the login response html code ... out to an external html file so that
+#   it can be manipulated with ease'). web_pages/login.html, login_failed.html, welcome.html (the page after login),
+#   register.html, register_ok.html, register_failed.html - read again whenever they change, {{user}} / {{admin_link}} /
+#   {{account}} / {{error}} filled in, the built-in text used when a file is missing. See web_page(). The pages look as
+#   before; the account name on the welcome page and in the registration answers is now escaped.
+# 2026-12-14 (b): ADDRESSES OF ACCOUNTS, STAFF ONLY (Alon: 'a new tool that will allow us to associate an ip address with
+#   accounts/players. we have had multiple instances of players creating accounts and posing as new pilots').
+#   * /admin/ips (admins only, linked from the administration page): new accounts and which known accounts were seen on
+#     their addresses, every address used by more than one account, and a lookup by account, pilot or address. Reads the
+#     table account_ips - the game server (v968f13d) writes the game logins into it.
+#   * This file adds what only the website sees: the address an account is REGISTERED from (/register) and its website
+#     logins (/login, and /auth when the browser itself calls it - not when the game website's server does).
+#   * 'Read the old run logs now' starts fa_ip_backfill.py as its own process (never inside the game server).
+#   * A renamed account keeps its rows (ACCOUNT_REFS); a deleted account's rows stay, marked '(deleted <day>)'.
 # 2026-12-14: HOT GUNS BY RANK - the rookie arena (Taurus via Alon: 'an arena where we can limit hot guns to 1LT and under
 #   ... Any account that has a pilot ranked Capt. or higher gets cold guns ... a webserver switch per arena on the
 #   settings page'). Edit Arena > General > 'Hot guns by rank': a tick box and the highest rank that keeps hot guns
@@ -944,7 +966,8 @@ def _name_taken(conn, table, column, name):
 # Every place a name is stored. The DB has NO foreign keys, so a rename must touch all of these
 # in one transaction or the pilot's stats / arenas silently orphan.
 ACCOUNT_REFS = [('accounts', 'account_name'), ('pilots', 'account_name'),
-                ('room_players', 'account_name'), ('rooms', 'account_name')]
+                ('room_players', 'account_name'), ('rooms', 'account_name'),
+                ('account_ips', 'account')]                                  # 2026-12-14 (b): the address history follows the name
 PILOT_REFS   = [('pilots', 'pilot_name'), ('room_players', 'pilot_name'),
                 ('rooms', 'creator_pilot'),
                 ('pilot_conduct', 'pilot'), ('pilot_conduct', 'other')]      # 2026-12-13 (c): the staff conduct log follows the name
@@ -1205,6 +1228,400 @@ def conduct_page(q):
         <div class="cdw">{stable}</div>
         <h2>Events</h2>
         <div class="cdw">{etable}</div>"""
+
+# 2026-12-14 (b): ADDRESSES OF ACCOUNTS - staff only (Alon: 'a new tool that will allow us to associate an ip address with
+# accounts/players. we have had multiple instances of players creating accounts and posing as new pilots').
+# Table account_ips, one row per (account, address): first_seen, last_seen, game_n (game logins, written by the game server
+# v968f13d), log_n (game logins found in the old run logs by fa_ip_backfill.py), web_n (logins to this website) and reg_at
+# (the account was registered on this website from there). This file writes web_n / reg_at and draws /admin/ips.
+# An address is not a person - the page says who was seen where, the staff judge.
+IPS_DDL = ("CREATE TABLE IF NOT EXISTS account_ips (account TEXT NOT NULL, ip TEXT NOT NULL, first_seen REAL NOT NULL, "
+           "last_seen REAL NOT NULL, game_n INTEGER DEFAULT 0, web_n INTEGER DEFAULT 0, reg_at REAL, log_n INTEGER DEFAULT 0, "
+           "PRIMARY KEY (account, ip))",
+           "CREATE INDEX IF NOT EXISTS idx_account_ips_ip ON account_ips(ip)",
+           "CREATE TABLE IF NOT EXISTS account_ips_meta (k TEXT PRIMARY KEY, v TEXT)")     # the same three in server.py and the tool
+IPS_PERIODS = (('7', 'the last 7 days'), ('14', 'the last 14 days'), ('30', 'the last 30 days'), ('90', 'the last 90 days'))
+IPS_BUSY = 5                 # an address with this many accounts is most likely a shared exit (carrier, VPN, cafe)
+IPS_LIST_MAX = 200
+_IPS_JOB = {'p': None, 'at': 0.0, 'msg': ''}
+_IPS_INFO = {}
+
+def ip_web_note(handler, account, kind):
+    """Write down the address of a website registration (kind 'reg') or login (kind 'web'). Never raises."""
+    try:
+        ip = _auth_client_ip(handler)
+        if not account or not ip:
+            return False
+        now = time.time()
+        conn = sqlite3.connect(SRV['db_path'], timeout=3)
+        try:
+            for d in IPS_DDL:
+                conn.execute(d)
+            conn.execute(
+                "INSERT INTO account_ips (account, ip, first_seen, last_seen, web_n, reg_at) VALUES (?,?,?,?,?,?) "
+                "ON CONFLICT(account, ip) DO UPDATE SET web_n = COALESCE(web_n, 0) + excluded.web_n, "
+                "last_seen = MAX(last_seen, excluded.last_seen), reg_at = COALESCE(reg_at, excluded.reg_at)",
+                (str(account), ip, now, now, 0 if kind == 'reg' else 1, now if kind == 'reg' else None))
+            conn.commit()
+        finally:
+            conn.close()
+        return True
+    except Exception as e:
+        try:
+            SRV['log']('WEB', f'the address of {account!r} was not recorded: {e}')
+        except Exception:
+            pass
+        return False
+
+def _ip_info(ip):
+    """(local, network): local = loopback / private / link-local; network = the address without its last number
+    ('84.110.20.*'; for IPv6 the /64) or None."""
+    hit = _IPS_INFO.get(ip)
+    if hit is not None:
+        return hit
+    import ipaddress
+    try:
+        a = ipaddress.ip_address(ip)
+        if a.is_loopback or a.is_private or a.is_link_local:
+            out = (True, None)
+        elif a.version == 4:
+            out = (False, ip.rsplit('.', 1)[0] + '.*')
+        else:
+            out = (False, str(ipaddress.ip_network(f'{ip}/64', strict=False).network_address) + '/64')
+    except Exception:
+        out = (False, None)
+    if len(_IPS_INFO) > 20000:
+        _IPS_INFO.clear()
+    _IPS_INFO[ip] = out
+    return out
+
+def ips_backfill_start():
+    """Start fa_ip_backfill.py as its own process (never inside the game server). Returns (started, text)."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    tool = os.path.join(here, 'fa_ip_backfill.py')
+    p = _IPS_JOB.get('p')
+    if p is not None and p.poll() is None:
+        _IPS_JOB['msg'] = 'It is already running.'
+        return False, _IPS_JOB['msg']
+    if not os.path.isfile(tool):
+        _IPS_JOB['msg'] = 'fa_ip_backfill.py is not in the server folder - copy it beside server.py.'
+        return False, _IPS_JOB['msg']
+    kw = {}
+    if os.name == 'nt':
+        kw['creationflags'] = 0x00004000 | 0x08000000       # below normal priority, no console window
+    try:
+        _IPS_JOB['p'] = subprocess.Popen(
+            [sys.executable, tool, '--db', SRV['db_path'], '--logs', SRV.get('log_dir') or os.path.join(here, 'logs')],
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd=here, **kw)
+    except Exception as e:
+        _IPS_JOB['msg'] = f'It could not be started: {e}'
+        return False, _IPS_JOB['msg']
+    _IPS_JOB['at'] = time.time(); _IPS_JOB['msg'] = ''
+    return True, 'started'
+
+def ips_page(q):
+    """The page /admin/ips as HTML. q = the parsed query string: q (free text), acct, ip, days, local."""
+    text = (q.get('q', [''])[0] or '').strip()[:80]
+    acct = (q.get('acct', [''])[0] or '').strip()[:80]
+    ipq = (q.get('ip', [''])[0] or '').strip()[:60]
+    days = (q.get('days', ['14'])[0] or '14')
+    if days not in [k for k, _ in IPS_PERIODS]:
+        days = '14'
+    local = q.get('local', ['0'])[0] == '1'
+    now = time.time()
+    rows = []; pilots = {}; exists = set(); meta = {}; has = False
+    conn = sqlite3.connect(SRV['db_path'])
+    try:
+        has = bool(_table_cols(conn, 'account_ips'))
+        if has:
+            rows = conn.execute("SELECT account, ip, first_seen, last_seen, COALESCE(game_n, 0) + COALESCE(log_n, 0), "
+                                "COALESCE(web_n, 0), reg_at FROM account_ips").fetchall()
+            try:
+                meta = {str(k): str(v) for k, v in conn.execute("SELECT k, v FROM account_ips_meta").fetchall()}
+            except Exception:
+                meta = {}
+        try:
+            for pn, an in conn.execute("SELECT pilot_name, account_name FROM pilots ORDER BY score DESC, pilot_name").fetchall():
+                pilots.setdefault(str(an), []).append(str(pn))
+        except Exception:
+            pilots = {}
+        try:
+            exists = {str(r[0]) for r in conn.execute("SELECT account_name FROM accounts").fetchall()}
+        except Exception:
+            exists = set()
+    finally:
+        conn.close()
+    by_acct = {}; by_ip = {}; by_net = {}
+    for r in rows:
+        a = str(r[0]); ip = str(r[1])
+        by_acct.setdefault(a, []).append(r)
+        by_ip.setdefault(ip, []).append(r)
+        loc, net = _ip_info(ip)
+        if net:
+            by_net.setdefault(net, {}).setdefault(a, set()).add(ip)
+    n_local = sum(1 for ip in by_ip if _ip_info(ip)[0])
+    lq = '&local=1' if local else ''
+    def usable(ip):
+        return local or not _ip_info(ip)[0]
+    def when(ts, short=False):
+        if not ts:
+            return '-'
+        return time.strftime('%Y-%m-%d' if short else '%Y-%m-%d %H:%M', time.gmtime(float(ts)))
+    def aurl(a):
+        return hesc(f"/admin/ips?acct={urllib.parse.quote(a, safe='')}{lq}", quote=True)
+    def iurl(ip):
+        return hesc(f"/admin/ips?ip={urllib.parse.quote(ip, safe='')}{lq}", quote=True)
+    def pil(a):
+        ps = pilots.get(a) or []
+        if not ps:
+            return ("<small style='color:#999;'> (no pilot)</small>" if a in exists
+                    else "<small style='color:#999;'> (not in the database now)</small>")
+        more = f' +{len(ps) - 4}' if len(ps) > 4 else ''
+        return "<small style='color:#666;'> (" + hesc(', '.join(ps[:4])) + more + ")</small>"
+    def alink(a, with_pilots=True):
+        return f"<a href='{aurl(a)}'>{hesc(a)}</a>" + (pil(a) if with_pilots else '')
+    def itag(ip):
+        loc, _ = _ip_info(ip)
+        n = len(by_ip.get(ip, ()))
+        t = ''
+        if loc:
+            t += " <small style='color:#999;'>local network</small>"
+        if n >= IPS_BUSY:
+            t += f" <small style='color:#b8860b;'>{n} accounts - likely a shared exit</small>"
+        return t
+    def ilink(ip):
+        return f"<a href='{iurl(ip)}' style='font-family:monospace;'>{hesc(ip)}</a>" + itag(ip)
+    def linked(a):
+        """(same address {other: [ips]}, same network only {other: [nets]}) for account a."""
+        strong = {}; weak = {}
+        mine = {str(r[1]) for r in by_acct.get(a, ())}
+        for ip in mine:
+            if not usable(ip):
+                continue
+            for r in by_ip.get(ip, ()):
+                o = str(r[0])
+                if o != a:
+                    strong.setdefault(o, []).append(ip)
+        for ip in mine:
+            net = _ip_info(ip)[1]
+            if not net:
+                continue
+            for o in by_net.get(net, {}):
+                if o != a and o not in strong:
+                    weak.setdefault(o, set()).add(net)
+        return strong, {o: sorted(v) for o, v in weak.items()}
+    def num(v):
+        v = int(v or 0)
+        return f"<td style='text-align:right;'>{v}</td>" if v else "<td style='text-align:right; color:#bbb;'>&middot;</td>"
+
+    # --- what is asked for ---
+    note = ''
+    mode = 'home'
+    if text and not acct and not ipq:
+        import ipaddress
+        try:
+            ipaddress.ip_address(text[7:] if text.lower().startswith('::ffff:') else text)
+            ipq = text[7:] if text.lower().startswith('::ffff:') else text
+        except ValueError:
+            low = text.lower()
+            a_hit = [a for a in set(by_acct) | exists if a.lower() == low]
+            p_hit = [(pn, an) for an, ps in pilots.items() for pn in ps if pn.lower() == low]
+            if a_hit:
+                acct = a_hit[0]
+            elif len(p_hit) == 1:
+                acct = p_hit[0][1]
+                note = f"<p>Pilot <strong>{hesc(p_hit[0][0])}</strong> belongs to the account <strong>{hesc(acct)}</strong>.</p>"
+            else:
+                mode = 'find'
+    if acct:
+        mode = 'acct'
+    elif ipq:
+        mode = 'ip'
+
+    body = ''
+    if not has:
+        body = ("<div class='card'><p style='margin:0; color:#888;'>Nothing recorded yet. The table is made by the first game login "
+                "on a game server v968f13d or newer, by the first website login, or by reading the old logs (below).</p></div>")
+    elif mode == 'find':
+        low = text.lower()
+        if re.fullmatch(r'[0-9a-fA-F.:*]+', text) and any(ch in text for ch in '.:'):
+            pre = text.rstrip('*')
+            hits = sorted((ip for ip in by_ip if ip.startswith(pre)), key=lambda ip: -max(float(r[3] or 0) for r in by_ip[ip]))
+            trs = ''.join(f"<tr><td>{ilink(ip)}</td><td>{', '.join(alink(str(r[0])) for r in sorted(by_ip[ip], key=lambda r: -float(r[3] or 0)))}</td>"
+                          f"<td style='white-space:nowrap;'>{when(max(float(r[3] or 0) for r in by_ip[ip]))}</td></tr>" for ip in hits[:IPS_LIST_MAX])
+            body = (f"<h2>Addresses that begin with {hesc(pre)}</h2>"
+                    + ("<table><tr><th>Address</th><th>Accounts</th><th>Last seen (UTC)</th></tr>" + trs + "</table>" if hits
+                       else "<p style='color:#888;'>None on record.</p>"))
+        else:
+            accs = sorted({a for a in set(by_acct) | exists if low in a.lower()}
+                          | {an for an, ps in pilots.items() for pn in ps if low in pn.lower()}, key=str.lower)
+            trs = ''.join(f"<tr><td>{alink(a)}</td><td style='text-align:right;'>{len(by_acct.get(a, ()))}</td></tr>" for a in accs[:IPS_LIST_MAX])
+            body = (f"<h2>Accounts and pilots with &quot;{hesc(text)}&quot; in the name</h2>"
+                    + ("<table style='max-width:760px;'><tr><th>Account (pilots)</th><th style='text-align:right;'>Addresses on record</th></tr>" + trs + "</table>" if accs
+                       else "<p style='color:#888;'>No account and no pilot of that name.</p>"))
+    elif mode == 'acct':
+        mine = sorted(by_acct.get(acct, ()), key=lambda r: -float(r[3] or 0))
+        strong, weak = linked(acct)
+        reg = [r for r in mine if r[6]]
+        head = (f"<h2>Account {hesc(acct)}{pil(acct)}</h2>" + note)
+        if not mine:
+            body = head + ("<p style='color:#888;'>No address on record for this account"
+                           + ('' if acct in exists else ', and no account of that name in the database') + ".</p>")
+        else:
+            if strong:
+                s_html = ("<p style='margin:0 0 6px 0;'><strong style='color:#b02a37;'>Seen on the same address as:</strong> "
+                          + ', '.join(f"{alink(o)} <small>({len(set(ips))} address{'es' if len(set(ips)) != 1 else ''} in common)</small>"
+                                      for o, ips in sorted(strong.items(), key=lambda kv: (-len(set(kv[1])), kv[0].lower()))) + "</p>")
+            else:
+                s_html = "<p style='margin:0 0 6px 0;'>No other account has been seen on any of its addresses.</p>"
+            w_html = ''
+            if weak:
+                w_html = ("<p style='margin:0; color:#666;'>Same network only (the address differs in its last number - a weak hint, "
+                          "the same provider in the same town gives this): "
+                          + ', '.join(alink(o) for o in sorted(weak, key=str.lower)[:40]) + "</p>")
+            first = min(float(r[2] or 0) for r in mine)
+            r_html = (f" Registered on the website {when(reg[0][6])} UTC from {ilink(str(reg[0][1]))}." if reg else '')
+            trs = ''
+            for r in mine:
+                ip = str(r[1])
+                others = [o for o in sorted(by_ip.get(ip, ()), key=lambda x: -float(x[3] or 0)) if str(o[0]) != acct]
+                if not usable(ip) and others:
+                    ocell = f"<small style='color:#999;'>{len(others)} other(s) - local addresses are left out, tick the box above</small>"
+                else:
+                    ocell = ', '.join(f"{alink(str(o[0]))} <small style='color:#666;'>last {when(o[3], True)}</small>" for o in others[:30]) \
+                            or "<span style='color:#bbb;'>&middot;</span>"
+                style = " style='background:#fdecea;'" if (others and usable(ip)) else ''
+                trs += (f"<tr{style}><td style='white-space:nowrap;'>{ilink(ip)}</td><td style='white-space:nowrap;'>{when(r[2])}</td>"
+                        f"<td style='white-space:nowrap;'>{when(r[3])}</td>" + num(r[4]) + num(r[5])
+                        + f"<td>{'yes' if r[6] else ''}</td><td>{ocell}</td></tr>")
+            body = (head + f"<div class='card'>{s_html}{w_html}</div>"
+                    f"<p style='color:#555;'>First seen {when(first)} UTC, {len(mine)} address(es) on record.{r_html}</p>"
+                    "<div class='cdw'><table><tr><th>Address</th><th>First seen (UTC)</th><th>Last seen (UTC)</th>"
+                    "<th style='text-align:right;'>Game logins</th><th style='text-align:right;'>Website logins</th>"
+                    "<th>Registered from here</th><th>Other accounts on this address</th></tr>" + trs + "</table></div>")
+    elif mode == 'ip':
+        there = sorted(by_ip.get(ipq, ()), key=lambda r: -float(r[3] or 0))
+        loc, net = _ip_info(ipq)
+        head = f"<h2>Address <span style='font-family:monospace;'>{hesc(ipq)}</span>{itag(ipq)}</h2>"
+        if not there:
+            body = head + "<p style='color:#888;'>No account has been seen on this address.</p>"
+        else:
+            trs = ''.join(f"<tr><td>{alink(str(r[0]))}</td><td style='white-space:nowrap;'>{when(r[2])}</td>"
+                          f"<td style='white-space:nowrap;'>{when(r[3])}</td>" + num(r[4]) + num(r[5]) + f"<td>{'yes' if r[6] else ''}</td></tr>"
+                          for r in there)
+            body = (head + f"<p style='color:#555;'>{len(there)} account(s) seen here.</p>"
+                    "<div class='cdw'><table><tr><th>Account (pilots)</th><th>First seen (UTC)</th><th>Last seen (UTC)</th>"
+                    "<th style='text-align:right;'>Game logins</th><th style='text-align:right;'>Website logins</th>"
+                    "<th>Registered from here</th></tr>" + trs + "</table></div>")
+        if net:
+            near = {}
+            for a, ips in by_net.get(net, {}).items():
+                for ip in ips:
+                    if ip != ipq:
+                        near.setdefault(ip, []).append(a)
+            if near:
+                trs = ''.join(f"<tr><td>{ilink(ip)}</td><td>{', '.join(alink(a) for a in sorted(near[ip], key=str.lower))}</td></tr>"
+                              for ip in sorted(near)[:IPS_LIST_MAX])
+                body += (f"<h3>Same network ({hesc(net)}) - a weak hint</h3>"
+                         "<table style='max-width:900px;'><tr><th>Address</th><th>Accounts</th></tr>" + trs + "</table>")
+    else:
+        # the front view: new accounts and what they share, then every shared address
+        since = now - int(days) * 86400
+        firsts = {a: min(float(r[2] or 0) for r in rs) for a, rs in by_acct.items()}
+        begin = min(firsts.values()) if firsts else 0
+        new = sorted((a for a, t in firsts.items() if t >= since), key=lambda a: -firsts[a])
+        trs = ''
+        n_match = 0
+        for a in new[:IPS_LIST_MAX]:
+            strong, weak = linked(a)
+            reg = [r for r in by_acct[a] if r[6]]
+            n_match += 1 if strong else 0
+            scell = ', '.join(alink(o) for o in sorted(strong, key=lambda o: (-len(set(strong[o])), o.lower()))[:12]) \
+                    or "<span style='color:#bbb;'>&middot;</span>"
+            wcell = ', '.join(alink(o, False) for o in sorted(weak, key=str.lower)[:12]) or "<span style='color:#bbb;'>&middot;</span>"
+            rstyle = " style='background:#fdecea;'" if strong else ''
+            trs += (f"<tr{rstyle}><td>{alink(a)}</td>"
+                    f"<td style='white-space:nowrap;'>{when(firsts[a])}</td>"
+                    f"<td style='white-space:nowrap;'>{(when(reg[0][6], True) + ' from ' + ilink(str(reg[0][1]))) if reg else ''}</td>"
+                    f"<td style='text-align:right;'>{len(by_acct[a])}</td><td>{scell}</td><td style='color:#666;'>{wcell}</td></tr>")
+        popts = ''.join(f"<option value='{k}'{' selected' if k == days else ''}>{v}</option>" for k, v in IPS_PERIODS)
+        new_html = (f"<h2 id='new'>New accounts <span style='font-size:0.6em; font-weight:normal; color:#666;'>first seen in "
+                    f"<form method='GET' action='/admin/ips' style='display:inline;'><select name='days' style='padding:3px;' "
+                    f"onchange='this.form.submit()'>{popts}</select>{'<input type=hidden name=local value=1>' if local else ''}</form></span></h2>")
+        if not new:
+            new_html += "<p style='color:#888;'>No account was first seen in this period.</p>"
+        else:
+            new_html += (f"<p style='color:#555;'>{len(new)} account(s), {n_match} of them on an address another account has used "
+                         f"(the red rows). The records begin {when(begin)} UTC - an account first seen right then may be older than it looks.</p>"
+                         "<div class='cdw'><table><tr><th>Account (pilots)</th><th>First seen (UTC)</th><th>Registered on the website</th>"
+                         "<th style='text-align:right;'>Addresses</th><th>Same address as</th><th>Same network only (weak)</th></tr>"
+                         + trs + "</table></div>")
+        shared = sorted((ip for ip, rs in by_ip.items() if len(rs) >= 2 and usable(ip)),
+                        key=lambda ip: -max(float(r[3] or 0) for r in by_ip[ip]))
+        trs = ''
+        for ip in shared[:IPS_LIST_MAX]:
+            rs = sorted(by_ip[ip], key=lambda r: -float(r[3] or 0))
+            trs += (f"<tr><td style='white-space:nowrap;'>{ilink(ip)}</td><td style='text-align:right;'>{len(rs)}</td><td>"
+                    + ', '.join(f"{alink(str(r[0]))} <small style='color:#666;'>last {when(r[3], True)}</small>" for r in rs[:30])
+                    + f"</td><td style='white-space:nowrap;'>{when(rs[0][3])}</td></tr>")
+        sh_html = "<h2 id='shared'>Addresses used by more than one account</h2>"
+        sh_html += ("<div class='cdw'><table><tr><th>Address</th><th style='text-align:right;'>Accounts</th><th>Who</th>"
+                    "<th>Last seen (UTC)</th></tr>" + trs + "</table></div>"
+                    + (f"<p style='color:#888;'>The {IPS_LIST_MAX} most recent are shown.</p>" if len(shared) > IPS_LIST_MAX else '')
+                    if shared else "<p style='color:#888;'>None - every address on record has one account.</p>")
+        body = new_html + sh_html
+
+    # --- the old logs ---
+    job = _IPS_JOB.get('p')
+    running = (job is not None and job.poll() is None) or ('backfill_running' in meta and now - float(meta.get('backfill_running') or 0) < 1800)
+    rep_html = ''
+    try:
+        rep = json.loads(meta.get('backfill_report') or 'null')
+    except Exception:
+        rep = None
+    if rep:
+        rep_html = (f"<p style='margin:6px 0;'>Last read {when(rep.get('at'))} UTC: {int(rep.get('files') or 0)} run log(s) in {rep.get('secs')} s, "
+                    f"{int(rep.get('kept') or 0)} game login(s) of {int(rep.get('accounts') or 0)} account(s) from {int(rep.get('ips') or 0)} "
+                    f"address(es), {when(rep.get('from'))} to {when(rep.get('to'))}."
+                    + (f" {int(rep.get('no_addr') or 0)} older login line(s) carry no address (before v968f6l)." if rep.get('no_addr') else '')
+                    + (f" <strong style='color:#b02a37;'>Error: {hesc(str(rep.get('error')))}</strong>" if rep.get('error') else '') + "</p>")
+    if running:
+        btn = "<p style='margin:6px 0;'><strong>Reading the logs now</strong> - load this page again in a minute.</p>"
+    else:
+        btn = ("<form method='POST' action='/admin/ips_backfill' style='margin:6px 0;'>"
+               "<button type='submit' style='width:auto; padding:6px 14px;'>Read the old run logs now</button></form>"
+               + (f"<p style='margin:6px 0; color:#b02a37;'>{hesc(_IPS_JOB.get('msg') or '')}</p>" if (_IPS_JOB.get('msg') and q.get('bf', [''])[0] == '0') else ''))
+    hist = (f"<div class='card' id='history' style='margin-top:22px;'><h3 style='margin-top:0;'>History from the old logs</h3>"
+            "<p style='margin:6px 0; color:#555;'>The game server has written the address of every game login into its run logs since "
+            "v968f6l (the end of October). This reads those lines into the table, as its own process beside the server "
+            "(<code>fa_ip_backfill.py</code>) - it can be run again at any time, nothing is counted twice.</p>"
+            + rep_html + btn + "</div>")
+    lbox = (f"<label style='display:inline-block; margin:0 10px;'><input type='checkbox' name='local' value='1'{' checked' if local else ''} "
+            "style='width:auto;'> match on local-network addresses too (127.x, 10.x, 192.168.x)</label>")
+    lnote = (f"<p style='color:#b8860b;'>{n_local} of the {len(by_ip)} addresses on record are local-network ones and are left out of "
+             "the matching - tick the box to use them.</p>" if (n_local and not local) else '')
+    back = ("<p><a href='/admin/ips" + ('?local=1' if local else '') + "'>&larr; all new accounts and shared addresses</a></p>" if mode != 'home' else '')
+    css = ("<style>.container { max-width: 1320px; } .cdw { overflow-x:auto; } .cdw th, .cdw td { padding:6px 9px; font-size:0.92em; } "
+           ".cdw th { cursor:default; vertical-align:bottom; }</style>")
+    return f"""
+        {css}
+        <div class="nav"><a href="/admin">&larr; Back to Administration</a></div>
+        <h1>Addresses of accounts <span style="font-size:0.5em; color:#b02a37; vertical-align:middle;">staff only</span></h1>
+        <form method="GET" action="/admin/ips" style="margin-bottom:12px;">
+          <input type="text" name="q" value="{hesc(text, quote=True)}" placeholder="account, pilot or address (or its beginning: 84.110.)" style="width:340px; padding:6px; display:inline-block;">
+          {lbox}
+          <button type="submit" style="width:auto; padding:6px 14px;">Look up</button>
+        </form>
+        <div class="card">
+          <p style="margin:0;">Every address an account has logged in from - to the game and to this website - and the address
+          it was registered from. <strong>Pilots never see this page.</strong> {len(by_acct)} account(s) and {len(by_ip)} address(es) on record.
+          An address is a hint, not proof: one household, one mobile carrier or one VPN puts several people behind the same
+          address, and one player's home address changes over the weeks. Look for the pattern - a new account on the address
+          a known account used days before - not for one row.</p>
+        </div>
+        {lnote}{back}
+        {body}
+        {hist}"""
 
 # 2026-12-14: the ranks by index, as the game server numbers them (RANK_NAMES_2004) - for the 'Hot guns by rank' box
 RANK_GUNS_NAMES = ('Cadet', 'Sergeant', 'Second Lieutenant', 'First Lieutenant', 'Captain', 'Major', 'Lieutenant Colonel', 'Colonel',
@@ -1730,12 +2147,188 @@ def _auth_handle_post(handler):
             _AUTH_TOKENS.pop(t, None)
         _AUTH_TOKENS[token] = (view[0], now + AUTH_TOKEN_TTL_S)
     SRV['log']('WEBAUTH', f'OK {view[0]!r} from {ip} via {via} ({len(view[2])} pilot(s))')
+    if via == 'origin':                      # 2026-12-14 (b): the player's own browser called - that address is his
+        ip_web_note(handler, view[0], 'web')
     _auth_send(handler, 200, {
         'ok': True, 'account': view[0], 'is_admin': view[1],
         'authorization': {'type': 'Bearer', 'token': token,
                           'expires_in': AUTH_TOKEN_TTL_S,
                           'expires_at': int(now + AUTH_TOKEN_TTL_S)},
         'pilots': view[2]}, origin)
+
+# 2026-12-15 [THE LOGIN PAGES ARE FILES]. Alon 09:11: 'I want to move the login response html code from the webserver.py out
+# to an external html file so that it can be manipulated with ease.'
+# web_pages/<name>.html beside this file holds the inside of a page (what stands between the page frame of send_html):
+#   login.html            the login form (GET /login)                                  {{connected}} {{in_arena}} {{flying}}
+#   login_failed.html     the answer to a wrong name or password (POST /login)
+#   welcome.html          the page a pilot lands on after logging in (GET /)      {{user}}  {{admin_link}}
+#   register.html         the 'create account' form (GET /register)
+#   register_ok.html      the answer to a registration                           {{account}}
+#   register_failed.html  ... and to one that was refused                        {{error}}
+# A file is read again when it has changed on disk - edit it, reload the page in the browser, no restart. {{name}} is
+# replaced by the value (escaped for HTML; admin_link is a link the server builds and goes in as it is); a {{name}} the
+# server does not know stays as typed. No file, an empty one, or one that cannot be read: the text below is used, so the
+# server never depends on the folder. `python web_server.py --write-pages` writes the files that are missing.
+WEB_PAGES_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'web_pages')
+WEB_PAGE_MAX_B = 512 * 1024
+WEB_PAGE_DEFAULTS = {
+    'welcome': """<div class="nav">
+    Logged in as <strong>{{user}}</strong> | 
+    <a href="/ladder" style="color:#17a2b8;">Ladder Board</a> |
+    <a href="/leaders" style="color:#198754;">Leaders</a> |
+    <a href="/scoring" style="color:#fd7e14;">Scoring</a> |
+    <a href="/squadrons" style="color:#20c997;">Squadrons</a> |
+    <a href="/my_arenas" style="color:#6f42c1;">My Arenas</a> |
+    {{admin_link}} 
+    <a href="/logout" style="color:#dc3545;">Logout</a>
+</div>
+<h1>Welcome Pilot</h1>
+
+<div class="card">
+    <h2 style="margin-top:0;">Play Fighter Ace</h2>
+    <!-- 2026-11-03: the client-path box and its 'Save Path Settings' are gone - the launcher
+         (v5.5, L-FIX-13) chooses the exe from the LOCAL launcher.ini game folder, and the
+         Debug mode checkbox in the launcher picks FA42D.EXE. -->
+    <form method="GET" action="/download">
+        <button type="submit" class="btn-green">Launch Game</button>
+    </form>
+</div>
+""",
+    'login': """<h1>Server Login</h1>
+<!-- players online. The three numbers are written in by the server when the page is made ({{connected}}, {{in_arena}},
+     {{flying}}); the script below asks /ticker.json every 5 s and only replaces the numbers. It is written for the old
+     Internet Explorer inside the launcher as well: no fetch, no JSON, no frame. Reword or restyle the line freely - keep
+     the three ids. -->
+<div style="text-align:center; margin:0 0 16px 0;">
+    <span id="fa-ticker" style="display:inline-block; background:#1e1e1e; color:#7ec97e; font-family:Consolas,monospace; font-size:15px; padding:8px 14px; border-radius:6px; white-space:nowrap;"><span id="fa-ticker-connected">{{connected}}</span> connected &middot; <span id="fa-ticker-in_arena">{{in_arena}}</span> in arena &middot; <span id="fa-ticker-flying">{{flying}}</span> flying</span>
+</div>
+<script type="text/javascript">
+(function () {
+    var keys = ['connected', 'in_arena', 'flying'];
+    function ask() {
+        var x;
+        try { x = window.XMLHttpRequest ? new XMLHttpRequest() : new ActiveXObject('Microsoft.XMLHTTP'); } catch (e1) { return; }
+        x.onreadystatechange = function () {
+            var i, m, el;
+            if (x.readyState !== 4 || x.status !== 200) { return; }
+            for (i = 0; i < keys.length; i++) {
+                m = new RegExp('"' + keys[i] + '"\\\\s*:\\\\s*(\\\\d+)').exec(x.responseText);
+                el = document.getElementById('fa-ticker-' + keys[i]);
+                if (m && el) { el.innerHTML = m[1]; }
+            }
+        };
+        try { x.open('GET', '/ticker.json?t=' + (new Date()).getTime(), true); x.send(null); } catch (e2) { }
+    }
+    window.setInterval(ask, 5000);
+}());
+</script>
+<form method="POST" action="/login">
+    <label>Account Name:</label>
+    <input type="text" name="account_name" required>
+    <label>Password:</label>
+    <input type="password" name="password" required>
+    <button type="submit">Login</button>
+</form>
+<div style="text-align:center; margin-top:15px;">
+    <a href="/register" style="color: #007bff;">Need an account? Create New Account</a>
+</div>
+""",
+    'login_failed': """<h2 style='color:red;'>Login Failed</h2>
+<p>Invalid credentials or account does not exist.</p>
+<a href='/login'>Back</a>
+""",
+    'register': """<h1>Create New Account</h1>
+<form method="POST" action="/register">
+    <label>Account Name (max 31 chars):</label>
+    <input type="text" name="account_name" required>
+    <label>Password:</label>
+    <input type="password" name="password" required>
+    <button type="submit" class="btn-green">Create Account & Generate Ticket</button>
+</form>
+<div style="text-align:center; margin-top:15px;">
+    <a href="/login" style="color: #007bff;">Back to Login</a>
+</div>
+""",
+    'register_ok': """<h2>Success</h2>
+<p>Account '{{account}}' registered!</p>
+<a href='/login'>Go to Login</a>
+""",
+    'register_failed': """<h2 style='color:red;'>Registration Failed</h2>
+<p>{{error}}</p>
+<a href='/register'>Try Again</a>
+""",
+}
+_WEB_PAGE_CACHE = {}
+
+def ticker_counts():
+    """{'connected', 'in_arena', 'flying'} - the three public numbers (the game server's player_counts; zeros when it gives none)."""
+    c = None
+    pc = SRV.get('player_counts')
+    if pc:
+        try:
+            c = pc()
+        except Exception:
+            c = None
+    if not isinstance(c, dict):
+        c = {}
+    out = {}
+    for k in ('connected', 'in_arena', 'flying'):
+        try:
+            out[k] = max(0, int(c.get(k, 0) or 0))
+        except Exception:
+            out[k] = 0
+    return out
+
+# 2026-12-15 (c): what the badge page and the login page run to refresh the numbers. Plain 1999 JavaScript on purpose - the
+# launcher shows the pages in the old Internet Explorer control (no fetch, no JSON, no .catch, a script error is a dialog).
+TICKER_JS = ("(function(){var k=['connected','in_arena','flying'];function ask(){var x;"
+             "try{x=window.XMLHttpRequest?new XMLHttpRequest():new ActiveXObject('Microsoft.XMLHTTP');}catch(e1){return;}"
+             "x.onreadystatechange=function(){var i,m,el,n=0;if(x.readyState!==4||x.status!==200){return;}"
+             "for(i=0;i<k.length;i++){m=new RegExp('\"'+k[i]+'\"\\\\s*:\\\\s*(\\\\d+)').exec(x.responseText);"
+             "el=document.getElementById('fa-ticker-'+k[i]);if(m&&el){el.innerHTML=m[1];if(i===0){n=parseInt(m[1],10);}}}"
+             "el=document.getElementById('t');if(el){el.className=n>0?'':'zero';}};"
+             "try{x.open('GET','/ticker.json?t='+(new Date()).getTime(),true);x.send(null);}catch(e2){}}"
+             "window.setInterval(ask,5000);}());")
+
+def web_page(name, text=None, html=None):
+    """The inside of the page `name`: web_pages/<name>.html when it is there and readable, else the built-in text."""
+    body = None
+    try:
+        p = os.path.join(WEB_PAGES_DIR, name + '.html')
+        st = os.stat(p)
+        key = (st.st_mtime_ns, st.st_size)
+        hit = _WEB_PAGE_CACHE.get(name)
+        if hit is not None and hit[0] == key:
+            body = hit[1]
+        elif 0 < st.st_size <= WEB_PAGE_MAX_B:
+            with open(p, encoding='utf-8-sig', errors='replace') as f:
+                body = f.read()
+            _WEB_PAGE_CACHE[name] = (key, body)
+            try:
+                SRV['log']('WEB', f'page {name}.html read from web_pages ({st.st_size} B)')
+            except Exception:
+                pass
+    except OSError:
+        body = None
+    if body is None or not body.strip():
+        body = WEB_PAGE_DEFAULTS.get(name, '')
+    for k, v in (text or {}).items():
+        body = body.replace('{{' + k + '}}', hesc(str(v if v is not None else '')))
+    for k, v in (html or {}).items():
+        body = body.replace('{{' + k + '}}', str(v if v is not None else ''))
+    return body
+
+def web_pages_write(overwrite=False):
+    """Write the built-in pages into web_pages/ (the missing ones; all with overwrite). Returns the names written."""
+    os.makedirs(WEB_PAGES_DIR, exist_ok=True)
+    done = []
+    for name, body in WEB_PAGE_DEFAULTS.items():
+        p = os.path.join(WEB_PAGES_DIR, name + '.html')
+        if overwrite or not os.path.exists(p):
+            with open(p, 'w', encoding='utf-8', newline='\n') as f:
+                f.write(body)
+            done.append(name)
+    return done
 
 class WebInterfaceHandler(BaseHTTPRequestHandler):
     def get_current_user(self):
@@ -1834,29 +2427,7 @@ class WebInterfaceHandler(BaseHTTPRequestHandler):
 
             admin_link = '<a href="/admin" style="color:#28a745;">Admin Panel</a> |' if is_user_admin(user) else ''
 
-            content = f"""
-                <div class="nav">
-                    Logged in as <strong>{user}</strong> | 
-                    <a href="/ladder" style="color:#17a2b8;">Ladder Board</a> |
-                    <a href="/leaders" style="color:#198754;">Leaders</a> |
-                    <a href="/scoring" style="color:#fd7e14;">Scoring</a> |
-                    <a href="/squadrons" style="color:#20c997;">Squadrons</a> |
-                    <a href="/my_arenas" style="color:#6f42c1;">My Arenas</a> |
-                    {admin_link} 
-                    <a href="/logout" style="color:#dc3545;">Logout</a>
-                </div>
-                <h1>Welcome Pilot</h1>
-                
-                <div class="card">
-                    <h2 style="margin-top:0;">Play Fighter Ace</h2>
-                    <!-- 2026-11-03: the client-path box and its 'Save Path Settings' are gone - the launcher
-                         (v5.5, L-FIX-13) chooses the exe from the LOCAL launcher.ini game folder, and the
-                         Debug mode checkbox in the launcher picks FA42D.EXE. -->
-                    <form method="GET" action="/download">
-                        <button type="submit" class="btn-green">Launch Game</button>
-                    </form>
-                </div>
-            """
+            content = web_page('welcome', text={'user': user}, html={'admin_link': admin_link})
             self.send_html(content)
             
         elif self.path == '/ladder':
@@ -2335,6 +2906,7 @@ class WebInterfaceHandler(BaseHTTPRequestHandler):
                     <a href="/admin/motd" style="color:#b8860b;">Message of the Day</a> |
                     <a href="/admin/leaders" style="color:#198754;">Leaderboards</a> |
                     <a href="/admin/conduct" style="color:#b02a37;">Conduct log</a> |
+                    <a href="/admin/ips" style="color:#b02a37;">Addresses</a> |
                     <a href="/admin/badwords" style="color:#dc3545;">Chat Filter</a> |
                     Logged in as <strong>{hesc(str(user))}</strong></div>
                 <h1>Server Administration</h1>
@@ -3913,16 +4485,8 @@ class WebInterfaceHandler(BaseHTTPRequestHandler):
         # /ticker      - a tiny self-refreshing dark badge page made for
         #                embedding in an <iframe> on the community website.
         # Exposes ONLY the three aggregate counts (nothing about who they are).
-        elif self.path == '/ticker.json':
-            counts = None
-            pc = SRV.get('player_counts')
-            if pc:
-                try:
-                    counts = pc()
-                except Exception:
-                    counts = None
-            if not isinstance(counts, dict):
-                counts = {'connected': 0, 'in_arena': 0, 'flying': 0}
+        elif self.path.split('?')[0] == '/ticker.json':
+            counts = ticker_counts()
             body = json.dumps(counts).encode('utf-8')
             self.send_response(200)
             self.send_header('Content-Type', 'application/json; charset=utf-8')
@@ -4011,7 +4575,8 @@ tick();setInterval(tick,5000);
             self.end_headers()
             self.wfile.write(body)
 
-        elif self.path == '/ticker':
+        elif self.path.split('?')[0] == '/ticker':
+            _tc = ticker_counts()
             page = ("<!DOCTYPE html><html><head><meta charset=\"utf-8\">"
                     "<title>Fighter Ace - players online</title>"
                     "<style>"
@@ -4020,19 +4585,11 @@ tick();setInterval(tick,5000);
                     "padding:8px 14px;white-space:nowrap;}"
                     "#t.zero{color:#888;}"
                     "</style></head><body>"
-                    "<div id=\"t\">&hellip;</div>"
-                    "<script>"
-                    "function tick(){"
-                    "fetch('/ticker.json').then(function(r){return r.json();})"
-                    ".then(function(p){"
-                    "var el=document.getElementById('t');"
-                    "el.textContent=p.connected+' connected \\u00b7 '+p.in_arena+"
-                    "' in arena \\u00b7 '+p.flying+' flying';"
-                    "el.className=p.connected>0?'':'zero';"
-                    "}).catch(function(){});"
-                    "}"
-                    "tick();setInterval(tick,5000);"
-                    "</script></body></html>")
+                    f"<div id=\"t\"{'' if _tc['connected'] > 0 else ' class=' + chr(34) + 'zero' + chr(34)}>"
+                    f"<span id=\"fa-ticker-connected\">{_tc['connected']}</span> connected &middot; "
+                    f"<span id=\"fa-ticker-in_arena\">{_tc['in_arena']}</span> in arena &middot; "
+                    f"<span id=\"fa-ticker-flying\">{_tc['flying']}</span> flying</div>"
+                    "<script type=\"text/javascript\">" + TICKER_JS + "</script></body></html>")
             body = page.encode('utf-8')
             self.send_response(200)
             self.send_header('Content-Type', 'text/html; charset=utf-8')
@@ -4201,6 +4758,12 @@ tick();setInterval(tick,5000);
                 {_html}"""
             self.send_html(content)
 
+        elif self.path.split('?')[0] == '/admin/ips':
+            # 2026-12-14 (b): the addresses accounts log in from (table account_ips) - admins only
+            if not is_user_admin(user):
+                self.send_html("<h2>Access Denied</h2><a href='/'>&larr; Back</a>"); return
+            self.send_html(ips_page(urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)))
+
         elif self.path.split('?')[0] == '/admin/conduct':
             # 2026-12-13 (c): the staff conduct log (table pilot_conduct, game server v968f12z) - admins only
             if not is_user_admin(user):
@@ -4240,35 +4803,11 @@ tick();setInterval(tick,5000);
             self.send_html(content)
 
         elif self.path == '/login':
-            content = """
-                <h1>Server Login</h1>
-                <form method="POST" action="/login">
-                    <label>Account Name:</label>
-                    <input type="text" name="account_name" required>
-                    <label>Password:</label>
-                    <input type="password" name="password" required>
-                    <button type="submit">Login</button>
-                </form>
-                <div style="text-align:center; margin-top:15px;">
-                    <a href="/register" style="color: #007bff;">Need an account? Create New Account</a>
-                </div>
-            """
+            content = web_page('login', text=ticker_counts())
             self.send_html(content)
 
         elif self.path == '/register':
-            content = """
-                <h1>Create New Account</h1>
-                <form method="POST" action="/register">
-                    <label>Account Name (max 31 chars):</label>
-                    <input type="text" name="account_name" required>
-                    <label>Password:</label>
-                    <input type="password" name="password" required>
-                    <button type="submit" class="btn-green">Create Account & Generate Ticket</button>
-                </form>
-                <div style="text-align:center; margin-top:15px;">
-                    <a href="/login" style="color: #007bff;">Back to Login</a>
-                </div>
-            """
+            content = web_page('register')
             self.send_html(content)
             
         elif self.path == '/logout':
@@ -4603,9 +5142,10 @@ tick();setInterval(tick,5000);
                     conn.commit()
                     conn.close()
                     
-                    self.send_html(f"<h2>Success</h2><p>Account '{acct}' registered!</p><a href='/login'>Go to Login</a>")
+                    ip_web_note(self, acct, 'reg')                       # 2026-12-14 (b): the address it was registered from (staff only)
+                    self.send_html(web_page('register_ok', text={'account': acct}))
                 except Exception as e:
-                    self.send_html(f"<h2 style='color:red;'>Registration Failed</h2><p>{str(e)}</p><a href='/register'>Try Again</a>")
+                    self.send_html(web_page('register_failed', text={'error': str(e)}))
 
         elif self.path == '/login':
             acct = qs.get('account_name', [''])[0].strip()
@@ -4618,12 +5158,13 @@ tick();setInterval(tick,5000);
             if record and record[0] == hash_password(pwd):
                 token = secrets.token_hex(16)
                 WEB_SESSIONS[token] = acct
+                ip_web_note(self, acct, 'web')                           # 2026-12-14 (b): the address of a website login (staff only)
                 self.send_response(302)
                 self.send_header('Set-Cookie', f'session={token}; Path=/; HttpOnly')
                 self.send_header('Location', '/')
                 self.end_headers()
             else:
-                self.send_html("<h2 style='color:red;'>Login Failed</h2><p>Invalid credentials or account does not exist.</p><a href='/login'>Back</a>")
+                self.send_html(web_page('login_failed'))
 
         elif self.path == '/update_path':
             # 2026-11-03: retired - the client path is the launcher's local launcher.ini business now
@@ -4756,6 +5297,15 @@ tick();setInterval(tick,5000);
                     SRV['log']('WEB', f'{user} create squadron failed: {e}')
             self.send_response(302); self.send_header('Location', '/squadrons'); self.end_headers()
 
+        elif self.path == '/admin/ips_backfill':
+            # 2026-12-14 (b): read the old run logs into account_ips - its own process (fa_ip_backfill.py), admins only
+            if not is_user_admin(user): return self.send_error(403)
+            _ok, _why = ips_backfill_start()
+            SRV['log']('WEB', f'Admin {user} asked for the address history from the run logs: {_why}')
+            self.send_response(302)
+            self.send_header('Location', '/admin/ips?bf=' + ('1' if _ok else '0') + '#history')
+            self.end_headers()
+
         elif self.path == '/admin/delete_user':
             if not is_user_admin(user): return self.send_error(403)
             target_user = qs.get('account_name', [''])[0].strip()
@@ -4764,6 +5314,11 @@ tick();setInterval(tick,5000);
                 # Delete from accounts and cascade to pilots
                 conn.execute("DELETE FROM accounts WHERE account_name=?", (target_user,))
                 conn.execute("DELETE FROM pilots WHERE account_name=?", (target_user,))
+                try:    # 2026-12-14 (b): its address history stays for the staff, under a name that says so
+                    conn.execute("UPDATE OR REPLACE account_ips SET account=? WHERE account=?",
+                                 (f'{target_user} (deleted {time.strftime("%Y-%m-%d", time.gmtime())})', target_user))
+                except Exception:
+                    pass
                 conn.commit()
                 conn.close()
                 SRV['log']('WEB', f'Admin {user} deleted account: {target_user}')
@@ -5856,3 +6411,7 @@ def start_web_server(db_path, get_ticket_fn, gen_ticket_fn, log_fn, settings_rea
     # preserve the original contract that start_web_server does not return while the server lives.
     while True:
         time.sleep(3600)
+
+if __name__ == '__main__':
+    if '--write-pages' in sys.argv:
+        print('web_pages:', ', '.join(web_pages_write('--overwrite' in sys.argv)) or 'nothing to write (all there)')

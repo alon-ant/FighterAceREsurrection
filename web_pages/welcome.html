@@ -1,0 +1,21 @@
+<div class="nav">
+    Logged in as <strong>{{user}}</strong> | 
+    <a href="/ladder" style="color:#17a2b8;">Ladder Board</a> |
+    <a href="/leaders" style="color:#198754;">Leaders</a> |
+    <a href="/scoring" style="color:#fd7e14;">Scoring</a> |
+    <a href="/squadrons" style="color:#20c997;">Squadrons</a> |
+    <a href="/my_arenas" style="color:#6f42c1;">My Arenas</a> |
+    {{admin_link}} 
+    <a href="/logout" style="color:#dc3545;">Logout</a>
+</div>
+<h1>Welcome Pilot</h1>
+
+<div class="card">
+    <h2 style="margin-top:0;">Play Fighter Ace</h2>
+    <!-- 2026-11-03: the client-path box and its 'Save Path Settings' are gone - the launcher
+         (v5.5, L-FIX-13) chooses the exe from the LOCAL launcher.ini game folder, and the
+         Debug mode checkbox in the launcher picks FA42D.EXE. -->
+    <form method="GET" action="/download">
+        <button type="submit" class="btn-green">Launch Game</button>
+    </form>
+</div>

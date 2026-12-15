@@ -359,7 +359,7 @@ for _stream in (sys.stdout, sys.stderr):
 # what a session log is read against when reconstructing which code served a run - so it must never
 # drift from the docstring again. v286 shipped with the banner still hardcoded to 'v285', which made
 # a live log claim the wrong build and sent a diagnosis down the wrong path. Bump VERSION only.
-VERSION = 'v968f13b'
+VERSION = 'v968f13f'
 
 HOST = "0.0.0.0"; PORT = 38999
 FA_EPOCH = 0x7C558180; STATUS_INDEX = 0x1FF
@@ -4108,6 +4108,63 @@ def lobby_reply_with_result(s, stored, code, label, name=None):
         threading.Thread(target=lambda: send_rel(s, resp, f'<- {label} (0x42 result {code})', to=5.0), daemon=True).start()
     except Exception:
         logx('PILOT', 'lobby error reply failed')
+
+# --- v968f13c: THE PILOT DIALOG TRACE (log only) --------------------------------------------------------------------
+# Alon 12-14 22:22: 'when a new account creates their first pilot they are sometimes faced with a timeout. Account: Flench
+# Pilot: Flench ... both me and Taurus tested now and didn't get any timeout'. v968f11p (12-06) answered the one cause the
+# live logs showed then - the select the client sends straight after the create, wrapped behind [00][ctr][02][22] - and the
+# six creates in the live logs from 12-07 to 12-10 all reached the lobby within 5 s. What still goes wrong now and then
+# cannot be read from an INFO log: it says 'created "X"' and, when all is well, the select and 'lobby opened'.
+# So: while a session has NO PILOT SELECTED (the Choose Pilot dialog - pilot list, create, delete, rename, select), every
+# reliable message it sends is written down at INFO: how long after the first, the wrapper value (cmd), the length, the
+# inner type and sub with its name, and the first bytes. At most PILOT_TRACE_MAX lines a session, only in its first
+# PILOT_TRACE_S seconds. A returning pilot costs three or four lines per login. With these and the RELKEEP lines (a reply
+# the client did not acknowledge) the next 'timeout' can be replayed message by message.
+# The wrapper: [00][counter][two bytes] + the real frame. The two bytes are whatever header was last in the client's send
+# buffer (0x0222 after a create, 0x0442 after a rename, 0x0112 ..), and the dispatcher reads them as `cmd` - a select behind
+# an unusual pair goes down whatever branch owns that number. The trace shows the pair.
+# Nothing is answered differently. Kill switch PILOT_TRACE; console `pilottrace [on|off]`.
+PILOT_TRACE = True
+PILOT_TRACE_MAX = 60
+PILOT_TRACE_S = 900.0
+PILOT_TRACE_SUBS = {0xe1: 'pilot list', 0xe2: 'CREATE pilot', 0xe3: 'delete pilot', 0xe4: 'SELECT pilot', 0xe7: 'rename pilot', 0xca: 'news',
+                    0xce: 'squadron list', 0xd2: 'arena list', 0xcb: 'game list', 0xcd: 'chat'}
+
+def pilot_trace_rx(s, cmd, pl):
+    """One INFO line for a reliable message of a session without a pilot. Never raises; changes nothing but its own counters."""
+    try:
+        if not PILOT_TRACE or getattr(s, 'current_pilot', None) or getattr(s, 'is_ai_host', False):
+            return False
+        d = s.__dict__
+        n = d.get('_ptrace_n', 0)
+        if n >= PILOT_TRACE_MAX:
+            return False
+        now = time.time()
+        t0 = d.setdefault('_ptrace_t0', now)
+        if now - t0 > PILOT_TRACE_S:
+            return False
+        d['_ptrace_n'] = n + 1
+        b = bytes(pl)
+        wrapped = bool(cmd) and len(b) >= 9
+        inner = b[4:] if wrapped else b
+        ity = inner[1] if len(inner) > 1 else 0
+        isub = inner[4] if len(inner) > 4 else None
+        fits = len(inner) >= 4 and 4 + inner[0] * 16 + (inner[1] >> 4) == len(inner)
+        nm = PILOT_TRACE_SUBS.get(isub, '')
+        txt = ''
+        if isub in (0xe2, 0xe4, 0xe3, 0xe7):
+            try:
+                txt = ' text=' + repr(bytes(x if 32 <= x < 127 else 46 for x in inner[5:5 + 40]).decode('ascii').strip('.'))
+            except Exception:
+                txt = ''
+        log('PTRACE', f'account {getattr(s, "account", None)} (no pilot yet, +{now - t0:.1f} s): rx #{n + 1} cmd=0x{int(cmd) & 0xffff:04x} {len(b)} B '
+                      + (f'WRAPPED behind [{b[:4].hex()}], inner ' if wrapped else '')
+                      + f'type=0x{ity:02x} sub=' + ('-' if isub is None else f'0x{isub:02x}') + (f' {nm}' if nm else '')
+                      + ('' if fits else ' (length does not fit its header)') + txt + f' hex={b[:56].hex()}'
+                      + (' [last line for this session]' if n + 1 >= PILOT_TRACE_MAX else ''), level='INFO')
+        return True
+    except Exception:
+        return False
 
 MAX_PILOTS_PER_ACCOUNT = 5   # v634f5: the retail limit, enforced server-side (was client-only)
 SELECT_AFTER_CREATE_FIX = True   # v968f11p: see the cmd 546 branch of handle_post_auth
@@ -9909,6 +9966,21 @@ def console_handler():
                         log('CONSOLE', f'guns room {_gr}: ' + guns_set(_gr, _gv in ('cold', 'hold'), by='console'))
                 else:
                     log('CONSOLE', 'usage: guns <room> cold|hot|status   |   guns status')
+            elif cmd == 'portpin':                                  # v968f13f: portpin [on|off] - a second client on a pilot's address
+                portmove_console(parts[1].split() if len(parts) > 1 else [])
+            elif cmd == 'iplog':                                    # v968f13d: iplog [on|off] - the addresses accounts log in from
+                _ia = (parts[1].split() if len(parts) > 1 else [])
+                if _ia and _ia[0].lower() in ('on', 'off'):
+                    globals()['IP_LOG'] = (_ia[0].lower() == 'on')
+                log('CONSOLE', f'iplog = {"ON" if IP_LOG else "off"} ({len(_IP_Q)} login(s) waiting to be written): every game login is kept as (account, address, '
+                               f'first seen, last seen, count) in the table account_ips; the website adds registrations and web logins. The lookup is the '
+                               f'web admin page /admin/ips (admins only). Old run logs: the tool fa_ip_backfill.py. `iplog on|off`.')
+            elif cmd == 'pilottrace':                               # v968f13c: pilottrace [on|off] - the Choose Pilot dialog trace (log only)
+                _pa = (parts[1].split() if len(parts) > 1 else [])
+                if _pa and _pa[0].lower() in ('on', 'off'):
+                    globals()['PILOT_TRACE'] = (_pa[0].lower() == 'on')
+                log('CONSOLE', f'pilottrace = {"ON" if PILOT_TRACE else "off"}: while a session has no pilot selected, every reliable message it sends is one '
+                               f'[PTRACE] line at INFO (at most {PILOT_TRACE_MAX} a session, first {PILOT_TRACE_S:.0f} s). Log only. `pilottrace on|off`.')
             elif cmd == 'rankguns':                                 # v968f13b: rankguns [on|off] - hot guns by rank (the rookie arena)
                 _ra = (parts[1].split() if len(parts) > 1 else [])
                 if _ra and _ra[0].lower() in ('on', 'off'):
@@ -12039,7 +12111,7 @@ AIPL_NAMES        = True         # `aihost names on|off`
 AIPL_WEB          = True         # v968f12o `aihost web on|off`: the AI pilots are listed in the website's who's-online feed
 AIPL_NAME_FMT     = 'AI_Pilot_%d'
 AIPL_PILOT_ST0    = 0x180        # station number = PlayerIndex of AI pilot k is this + k
-AIPL_PILOT_MAX    = 32           # pilots per arena; an aircraft beyond them flies as a drone (the 12m form)
+AIPL_PILOT_MAX    = 40           # pilots per arena; an aircraft beyond them flies as a drone (the 12m form). v968f13e: 40 (was 32) - see AIPL_PILOT_ROTATE
 AIPL_PILOT_RANK   = 0            # msg 88 rank of an AI pilot (0 = the lowest)
 # v968f12t (Alon 12-11 20:25: 'I would like to add a list of "real looking" names to the AI Pilots so they can blend in on
 # the real server'): ai_pilot_names.txt beside server.py, one name per line ('#' starts a comment), read each time a host is
@@ -12145,7 +12217,11 @@ def aipilot_take(s, camp, onum):
     """The pilot for a new aircraft of the host: one of this side who is in the hangar, else a new one. None = no name left."""
     room = s.current_room
     pool = AIPILOTS.setdefault(room, {})
-    pl = next((x for x in aipilots_of(room) if x['host'] is s and x['camp'] == camp and x['onum'] is None), None)
+    _free = [x for x in aipilots_of(room) if x['host'] is s and x['camp'] == camp and x['onum'] is None]
+    if _free and globals().get('AIPL_PILOT_ROTATE', False):  # v968f13e: the one who has waited longest (before: the lowest number, so the later ones never flew again)
+        pl = min(_free, key=lambda x: (x.get('idle_at') or 0.0, x['k']))
+    else:
+        pl = _free[0] if _free else None
     if pl is None:
         k = next((i for i in range(AIPL_PILOT_MAX) if i not in pool), None)
         if k is None:
@@ -12646,6 +12722,47 @@ AIPL_FENCE              = True       # v968f13a `aihost fence on|off`: an AI air
 AIPL_FENCE_M            = 13000.0    # `aihost fence <km>`: the area = the box around all scenes of the arena's map + this much
 AIPL_FENCE_S            = 20.0       # outside for this long -> out
 AIPL_FENCE_GAP_S        = 3.0        # at most one aircraft of a host is taken out in this many seconds
+# v968f13e [EVERY AI PILOT FLIES AGAIN; AN AIRCRAFT DROPPED FOR SILENCE COMES BACK].
+# Alon 12-14 23:47: 'some ai planes didn't respawn and stayed despawned' - with the AI host's own log of that run (Taurus'
+# machine, live, Nations at War II, script 19, 13:26..18:59 UTC). That log: 543 aircraft made, about 20 in the air the whole
+# time, a lost one replaced 2 s after its loss, no fence line, no creation miss, six drain requests obeyed. The host is fine.
+# 1. THE PILOT WHO NEVER FLIES AGAIN. A shot-down aircraft keeps its pilot until its wreck is down (26 s in the middle, up
+#    to 120 s), and the host makes the replacement 2 s after the loss - so the replacement cannot take that pilot and a NEW
+#    one is made. The list of a country grows to its busiest moment (in that run 6 objects a country = about 30 pilots
+#    for 20 aircraft), and aipilot_take gave a new aircraft to the LOWEST-NUMBERED pilot in the hangar: the same few flew
+#    all the time, the later ones stayed in the list without an aircraft for the rest of the session.
+#    Now (AIPL_PILOT_ROTATE): the pilot of that country who has waited longest takes the aircraft. Everybody flies in turn;
+#    a shot-down pilot is back after the others in the hangar had theirs. AIPL_PILOT_MAX 32 -> 40 so the busiest moment
+#    of five countries does not end in aircraft without a pilot (stations 0x180..0x1a7, below the AI station 0x1f0).
+# 2. THE AIRCRAFT THE SERVER STOPPED SHOWING. An aircraft without a frame for AIPL_STALE_S (20 s) is taken out by the
+#    janitor - right when the host has dropped it. But the janitor runs on the arrival of a datagram: after a hole in the
+#    host's stream (its link, or this server standing still - the host's log has four time checks arriving 3..8 s late)
+#    the first datagram brought the frames of its own aircraft and every OTHER aircraft was judged stale on the spot. A
+#    number taken out that way was 'not one of its confirmed aircraft' from then on: the host flew it, held its slot with
+#    it, and no pilot saw it again until another AI aircraft shot it down.
+#    Now: (a) after a hole of more than AIPL_REVIVE_GAP_S in the host's stream no aircraft is judged for silence for
+#    AIPL_REVIVE_HOLD_S - each gets the chance of its next frame; (b) an aircraft that WAS taken out for silence and
+#    is sent again is taken back under its number (AIPL_REVIVE): registered again, a pilot of its side, and the pilots
+#    near it get it by the ordinary create. Only while the number is still in the released-number quarantine (not handed
+#    to anything else), only for silence - never for a kill, the drain or the fence.
+# Whether (2) is what Alon saw is NOT known - no server log of that run is here. The server now says so when it happens.
+# Console: `aihost rotate on|off`, `aihost revive on|off`; `aihost pilots` shows how long a pilot has waited.
+AIPL_PILOT_ROTATE       = True       # a new aircraft goes to the pilot of its side who has waited longest (off: the lowest number, as before)
+AIPL_REVIVE             = True       # an aircraft taken out for silence that the host sends again is taken back; holes in the stream are waited out
+AIPL_REVIVE_GAP_S       = 2.0        # the host sends twice a second: a gap this long between two datagrams is a hole
+AIPL_REVIVE_HOLD_S      = 5.0        # after a hole nothing is judged for silence this long
+# v968f13f [AN AI HOST WHOSE GAME HAS STOPPED]. The host's client crashed 12-14 23:27:46 UTC (Taurus' messages52: access
+# violation in the game's ATTACKPLANEBYFIGHTERTASK - a fighter still attacking a wreck in the frame the wreck was removed).
+# The crashed process stood on its error box and went on answering the transport, so its session lived: the live log has
+# 'AI_Host: his frames stopped .. GAME THREAD STALLED' at 23:27:51 and 'host gone' only at 23:42:07, when the host was
+# started again. For 14.5 minutes 20 aircraft and 21 AI pilots stayed on the server - Snoman, entering at 23:29:47, was
+# given 21 pilots without an aircraft in the sky. (The silence janitor of aihost_coords runs when a datagram ARRIVES -
+# from a dead host none does.) Now the stats thread looks once a round: a host with aircraft or pilots whose last
+# coordinate datagram is older than AIPL_HOST_SILENT_S loses them the way a host that left does (aipilots_gone: aircraft,
+# stations, list entries, in order). Its aircraft are remembered (aipl_stale_note), so a host that was only stuck gets
+# them back with its next frames (aipl_revive, v968f13e). `aihost deadhost on|off`.
+AIPL_DEAD_HOST          = True
+AIPL_HOST_SILENT_S      = 45.0
 AIPL_FENCE_FORGET_SCRIPT = 19        # a host script of this number or later gives a slot up itself when its aircraft stays outside
 
 def aipl_wreck_start(s, victim, o, typ, entry, hunter, killer, raw33, now):
@@ -12913,6 +13030,114 @@ def aipl_serve_peer(p, objs, now):
         aipl_create_batch(p, todo, now, '(in range)')
     return n
 
+def aipl_stale_note(s, onum, o, now):
+    """v968f13e: an aircraft is about to be taken out for silence - keep what is needed to take it back."""
+    if o.get('wreck') is not None:
+        return False
+    st = s.__dict__.setdefault('_aih_stale', {})
+    if len(st) >= 4 * AIPL_MAX:
+        for _k in sorted(st, key=lambda k: st[k]['at'])[:AIPL_MAX]:
+            st.pop(_k, None)
+    st[onum] = {'at': now, 'silent': now - o['seen'], 'room': o['room'], 'ident': o['ident'], 'hdr28': o['hdr28'], 'tail2': o['tail2'],
+                'plane': o['plane'], 'camp': o['camp'], 'born': o['born']}
+    return True
+
+def aipl_revive(s, onum, now):
+    """v968f13e: the host sends an aircraft that was taken out for silence. Back under its number, or None (and why, once)."""
+    st = s.__dict__.get('_aih_stale') or {}
+    rec = st.get(onum)
+    if rec is None or onum in AIPL:
+        return None
+    why = rec.get('final')                                  # a refusal for the number or the room stands (the refusal itself sets the number aside again)
+    if why is None:
+        if not AIPL_REVIVE:
+            why = '`aihost revive` is off'
+        elif rec['room'] != s.current_room:
+            why = rec['final'] = 'the host is in another room now'
+        else:
+            _q = _AI_ONUM_QUARANTINE.get(int(onum))
+            if _q is None or time.monotonic() - _q > OBJ_HISTORY_GRACE_SEC:
+                why = rec['final'] = 'its number is no longer set aside (it may belong to something else by now)'
+            elif sum(1 for x in AIPL.values() if x['host'] is s) >= AIPL_MAX:
+                why = f'the host has {AIPL_MAX} aircraft already'
+    if why is not None:
+        try:
+            ai_onum_released(onum)                          # still flown by the host: its number is not handed out again
+        except Exception:
+            pass
+        if not rec.get('refused'):
+            rec['refused'] = why
+            log('AIHOST', f'{s.current_pilot}: aircraft 0x{onum:04x} was taken out for silence {now - rec["at"]:.0f} s ago and the host sends it again - NOT taken back: {why}. '
+                          f'The pilots do not see it until the host loses it.', level='INFO')
+        return None
+    o = {'room': rec['room'], 'host': s, 'ident': rec['ident'], 'hdr28': rec['hdr28'], 'tail2': rec['tail2'], 'plane': rec['plane'], 'camp': rec['camp'],
+         'peers': set(), 'hold_until': {}, 'last_to': {}, 'body': None, 'pos': None, 'b3': None, 'born': rec['born'], 'seen': now, 'frames': 0, 'revived': now}
+    AIPL[onum] = o
+    st.pop(onum, None)
+    (s.__dict__.get('_aih_gone') or {}).pop(onum, None)
+    (s.__dict__.get('_aih_gone_size') or {}).pop(onum, None)
+    if s.__dict__.get('_aih_names'):
+        try:
+            o['pilot'] = aipilot_take(s, rec['camp'], onum)
+        except Exception:
+            logx('AIHOST', 'a pilot for the aircraft taken back failed - it flies as a drone')
+    s.__dict__['_aih_revived'] = s.__dict__.get('_aih_revived', 0) + 1
+    log('AIHOST', f'{s.current_pilot}: aircraft 0x{onum:04x} (ident {rec["ident"]}, camp {rec["camp"]}) was taken out {now - rec["at"]:.1f} s ago after {rec["silent"]:.0f} s '
+                  f'without a frame, and the host SENDS IT AGAIN -> taken back' + (f', pilot {o["pilot"]["name"]}' if o.get('pilot') else '')
+                  + f'; the pilots near it get it again ({s.__dict__["_aih_revived"]} taken back on this host so far)', level='INFO')
+    return o
+
+def aipl_dead_host_tick(now=None):
+    """v968f13f: hosts that hold aircraft or pilots and have sent no coordinate datagram for AIPL_HOST_SILENT_S. Returns how many were cleared."""
+    if not AIPL_DEAD_HOST:
+        return 0
+    now = time.time() if now is None else now
+    n = 0
+    for s in list(sids.values()):
+        if not getattr(s, 'is_ai_host', False) or getattr(s, 'closing', False):
+            continue
+        rx = s.__dict__.get('_aih_rx_at')
+        if rx is None or now - rx < AIPL_HOST_SILENT_S:
+            continue
+        mine = [(on, o) for on, o in list(AIPL.items()) if o['host'] is s]
+        pilots = sum(1 for pool in list(AIPILOTS.values()) for pl in pool.values() if pl['host'] is s)
+        if not mine and not pilots:
+            continue
+        for on, o in mine:
+            try:
+                aipl_stale_note(s, on, o, now)
+            except Exception:
+                pass
+        log('AIHOST', f'{s.current_pilot}: no aircraft frame from the host for {now - rx:.0f} s while its transport still answers - ITS GAME HAS STOPPED '
+                      f'(a crash standing on its error box, or a long stall). {len(mine)} aircraft and {pilots} AI pilot(s) are taken off the pilots now; '
+                      f'they come back if the host sends again.', level='INFO')
+        try:
+            if s.__dict__.get('_aih_names'):
+                aipilots_gone(s, f'(no frame for {now - rx:.0f} s)')
+            else:
+                for on, o in mine:
+                    aipl_remove(on, f'(no frame for {now - rx:.0f} s)')
+        except Exception:
+            logx('AIHOST', 'clearing a stopped host failed')
+        s.__dict__['_aih_dead'] = s.__dict__.get('_aih_dead', 0) + 1
+        n += 1
+    return n
+
+def aipl_13e_console(a, src='console'):
+    """`aihost rotate on|off` | `aihost revive on|off`."""
+    g = globals(); w = a[0].lower()
+    if len(a) >= 2 and a[1].lower() in ('on', 'off'):
+        g[{'rotate': 'AIPL_PILOT_ROTATE', 'revive': 'AIPL_REVIVE', 'deadhost': 'AIPL_DEAD_HOST'}[w]] = (a[1].lower() == 'on')
+    hosts = [p for p in list(sids.values()) if getattr(p, 'is_ai_host', False)]
+    log('CONSOLE', f'aihost rotate = {"ON" if AIPL_PILOT_ROTATE else "off"} (a new aircraft goes to the pilot of its side who has waited longest; off: the lowest number). '
+                   f'aihost revive = {"ON" if AIPL_REVIVE else "off"} (after a hole of more than {AIPL_REVIVE_GAP_S:g} s in a host\'s stream nothing is judged for silence for '
+                   f'{AIPL_REVIVE_HOLD_S:g} s; an aircraft taken out for silence that the host sends again is taken back). '
+                   f'aihost deadhost = {"ON" if AIPL_DEAD_HOST else "off"} (a host without an aircraft frame for {AIPL_HOST_SILENT_S:g} s loses its aircraft and pilots). '
+                   + ('; '.join(f'{p.current_pilot}: cleared as stopped {p.__dict__.get("_aih_dead", 0)} time(s), {p.__dict__.get("_aih_holes", 0)} hole(s), the longest {p.__dict__.get("_aih_hole_max", 0.0):.1f} s, '
+                                f'{p.__dict__.get("_aih_revived", 0)} aircraft taken back, {len(p.__dict__.get("_aih_stale") or {})} out for silence and remembered'
+                                for p in hosts) or 'No AI host is connected.'))
+    return True
+
 def aihost_coords(s, pl):
     """An unreliable datagram of an AI host: [0f] + n x ( [len u16][0b][tick u16][group u8] + m x ([ONumber u16][body]) ).
     v968f12j: ONE ENTRY IS ONE GROUP. With a single confirmed aircraft per group (12-10 21:15) an entry was 85 B and read as
@@ -12933,6 +13158,15 @@ def aihost_coords(s, pl):
     L = pl[0] * 16 + (pl[1] >> 4)
     d = bytes(pl[4:4 + L]) if 0 < L <= len(pl) - 4 else bytes(pl[4:])
     now = time.time(); p = 1; tick = None; objs = []
+    _rxp = s.__dict__.get('_aih_rx_at'); s.__dict__['_aih_rx_at'] = now        # v968f13e: a hole in the host's stream
+    _g13e = globals(); _rv13e = _g13e.get('AIPL_REVIVE', False)                # (through globals: the older test harnesses load this function alone)
+    if _rv13e and _rxp is not None and now - _rxp > _g13e.get('AIPL_REVIVE_GAP_S', 2.0):
+        _hold = _g13e.get('AIPL_REVIVE_HOLD_S', 5.0)
+        s.__dict__['_aih_hole_until'] = now + _hold
+        s.__dict__['_aih_holes'] = s.__dict__.get('_aih_holes', 0) + 1
+        s.__dict__['_aih_hole_max'] = max(s.__dict__.get('_aih_hole_max', 0.0), now - _rxp)
+        log('AIHOST', f'{s.current_pilot}: nothing from the host for {now - _rxp:.1f} s (its link, or this server stood still) - no aircraft is judged for silence for '
+                      f'{_hold:g} s ({s.__dict__["_aih_holes"]} hole(s) so far)', level='INFO')
     while p + 2 <= len(d):
         ln = int.from_bytes(d[p:p + 2], 'little'); rec = d[p + 2:p + 2 + ln]; p += 2 + ln
         if ln < 4 or len(rec) != ln:
@@ -12955,6 +13189,11 @@ def aihost_coords(s, pl):
             if o is None and onum in (s.__dict__.get('_aih_retired') or ()):      # v968f13a
                 s.__dict__.setdefault('_aih_retired_seen', {})[onum] = now
                 ai_onum_released(onum)                      # still flown by the host: its number is not handed out again
+            if o is None and onum in (s.__dict__.get('_aih_stale') or ()):       # v968f13e: taken out for silence, and here it is again
+                try:
+                    o = _g13e['aipl_revive'](s, onum, now)
+                except Exception:
+                    logx('AIHOST', 'taking an aircraft back failed'); o = None
             if o is None:
                 # v968f12m: an aircraft we have just taken out (its pilot bailed - msg 33) is sent on by the host until
                 # the wreck is down (run of 12-10 23:44:37: '0x0107, which is not one of its confirmed aircraft - the rest
@@ -13021,6 +13260,16 @@ def aihost_coords(s, pl):
         s.__dict__['_aih_janitor'] = now
         for onum, o in list(AIPL.items()):
             if o['host'] is s and now - o['seen'] > AIPL_STALE_S:
+                if now < s.__dict__.get('_aih_hole_until', 0.0):          # v968f13e: the stream had a hole - its next frame may be on the way
+                    continue
+                _sn13e = _g13e.get('aipl_stale_note')
+                if _sn13e is not None:
+                    try:
+                        _sn13e(s, onum, o, now)
+                    except Exception:
+                        pass
+                    log('AIHOST', f'{s.current_pilot}: aircraft 0x{onum:04x} (camp {o["camp"]}) has had no frame for {now - o["seen"]:.0f} s - taken out for silence '
+                                  f'(taken back if the host sends it again)', level='INFO')
                 aipl_remove(onum, '(the host stopped sending it)')
         try:
             aipl_fence_tick(s, now)                         # v968f13a
@@ -13036,6 +13285,7 @@ def aipl_remove(onum, why='', entry_pkt=None, tell=True):
     _pl = o.get('pilot')                                   # v968f12n: its pilot waits for the next aircraft of his side
     if _pl is not None and _pl.get('onum') == onum:
         _pl['onum'] = None
+        _pl['idle_at'] = time.time()                       # v968f13e: in the hangar since - the longest wait flies next
     try:                                                   # v968f12k: a late message of the host about it is not news
         _g = o['host'].__dict__.setdefault('_aih_gone', {})
         _g[onum] = time.time()
@@ -13655,6 +13905,8 @@ def ai_host_console(args, src='console'):
     a = [x for x in (args or '').split() if x]
     if a and a[0].lower() in ('fence', 'where'):                                        # v968f13a
         return aipl_fence_console(a, src)
+    if a and a[0].lower() in ('rotate', 'revive', 'deadhost'):                          # v968f13e / v968f13f
+        return aipl_13e_console(a, src)
     if len(a) >= 2 and a[0].lower() == 'watch' and a[1].lower() in ('on', 'off'):       # v968f12l
         AIPL_WATCH = (a[1].lower() == 'on')
         for _o in AIPL.values():
@@ -13711,7 +13963,9 @@ def ai_host_console(args, src='console'):
         for _rid, _pool in sorted(AIPILOTS.items()):
             for _k, _pl in sorted(_pool.items()):
                 log('CONSOLE', f'  AI pilot {_pl["name"]}: room {_rid}, station / PlayerIndex 0x{_pl["st"]:03x}, camp {_pl["camp"]}, '
-                               + (f'flying 0x{_pl["onum"]:04x}' if _pl['onum'] is not None else 'in the hangar') + f', {_pl["flights"]} flight(s)')
+                               + (f'flying 0x{_pl["onum"]:04x}' if _pl['onum'] is not None else
+                                  ('in the hangar' + (f' for {time.time() - _pl["idle_at"]:.0f} s' if _pl.get('idle_at') else '')))
+                               + f', {_pl["flights"]} flight(s)')
     if a and a[0].lower() in ('on', 'off'):
         AI_HOST_ENABLED = (a[0].lower() == 'on')
     elif len(a) >= 2 and a[0].lower() == 'account':
@@ -14057,6 +14311,72 @@ _STATS_Q = []
 _STATS_Q_LOCK = threading.Lock()
 STATS_FLUSH_S = 5.0
 
+# --- v968f13d: ADDRESSES OF ACCOUNTS (staff only) --------------------------------------------------------------------
+# Alon 12-14 23:22: 'we need a new tool that will allow us to associate an ip address with accounts/players. we have had
+# multiple instances of players creating accounts and posing as new pilots.'
+# Table account_ips, one row per (account, address): first_seen, last_seen, game_n = logins to the game from there (this
+# file, at the SYN that names the account), web_n = logins to the website from there and reg_at = when the account was
+# REGISTERED from there (both written by web_server.py), log_n = game logins found in the OLD run logs by the tool
+# fa_ip_backfill.py (the 'Ready: account=".." .. from <address>' lines, written since v968f6l; its own process - it does
+# not run inside the server). account_ips_meta.live_since = the first login this code wrote: the tool counts only log
+# lines from before it, so nothing is counted twice. Read by the admin page /admin/ips, admins only.
+# A login is queued here and written by the stats thread; nothing on the packet path touches the database.
+# An address is not a person: a household, a mobile carrier, a VPN or a cafe put several people behind one, and one person
+# at home changes his over the weeks. The table says who was seen where and when; the judgement is the staff's.
+# Kill switch IP_LOG; console `iplog [on|off]`.
+IP_LOG = True
+IP_Q_MAX = 5000
+_IP_Q = []
+_IP_Q_LOCK = threading.Lock()
+IP_DDL = ("CREATE TABLE IF NOT EXISTS account_ips (account TEXT NOT NULL, ip TEXT NOT NULL, first_seen REAL NOT NULL, "
+          "last_seen REAL NOT NULL, game_n INTEGER DEFAULT 0, web_n INTEGER DEFAULT 0, reg_at REAL, log_n INTEGER DEFAULT 0, "
+          "PRIMARY KEY (account, ip))",
+          "CREATE INDEX IF NOT EXISTS idx_account_ips_ip ON account_ips(ip)",
+          "CREATE TABLE IF NOT EXISTS account_ips_meta (k TEXT PRIMARY KEY, v TEXT)")     # the same three in web_server.py and the tool
+
+def ip_norm(ip):
+    s = str(ip or '').strip()
+    return s[7:] if s.lower().startswith('::ffff:') else s
+
+def ip_note(account, ip, when=None):
+    """Queue 'this account logged in to the game from this address'. True when taken."""
+    if not IP_LOG or not account:
+        return False
+    ip = ip_norm(ip)
+    if not ip:
+        return False
+    with _IP_Q_LOCK:
+        if len(_IP_Q) >= IP_Q_MAX:
+            return False
+        _IP_Q.append((str(account), ip, float(when if when is not None else time.time())))
+    return True
+
+def ip_flush():
+    """Write the queued logins (stats thread). Returns how many."""
+    with _IP_Q_LOCK:
+        rows = list(_IP_Q); _IP_Q.clear()
+    if not rows:
+        return 0
+    try:
+        conn = sqlite3.connect(DB_PATH, timeout=5)
+        try:
+            for _ddl in IP_DDL:
+                conn.execute(_ddl)
+            conn.execute("INSERT OR IGNORE INTO account_ips_meta (k, v) VALUES ('live_since', ?)", (repr(min(r[2] for r in rows)),))
+            conn.executemany("INSERT INTO account_ips (account, ip, first_seen, last_seen, game_n) VALUES (?,?,?,?,1) "
+                             "ON CONFLICT(account, ip) DO UPDATE SET game_n = COALESCE(game_n, 0) + 1, "
+                             "last_seen = MAX(last_seen, excluded.last_seen), first_seen = MIN(first_seen, excluded.first_seen)",
+                             [(a, i, t, t) for a, i, t in rows])
+            conn.commit()
+        finally:
+            conn.close()
+    except Exception:
+        with _IP_Q_LOCK:                                # a busy database: keep them for the next round
+            if len(_IP_Q) + len(rows) <= IP_Q_MAX:
+                _IP_Q[0:0] = rows
+        raise
+    return len(rows)
+
 # --- v968f12z: THE CONDUCT LOG (staff only) --------------------------------------------------------------------------
 # Taurus via Alon 12-13: 'a section for tracking for escaping out or crashing out? Same for chute shooters?' - Alon: yes,
 # 'private to admins only'. Nothing here changes what a pilot is booked: it WRITES DOWN what the server already sees.
@@ -14254,6 +14574,14 @@ def _stats_online_loop():
             conduct_flush()                              # v968f12z: the staff conduct log
         except Exception:
             logx('CONDUCT', 'conduct log writer failed')
+        try:
+            ip_flush()                                   # v968f13d: the addresses accounts log in from
+        except Exception:
+            logx('IPLOG', 'address writer failed')
+        try:
+            aipl_dead_host_tick()                        # v968f13f: an AI host whose game has stopped
+        except Exception:
+            logx('AIHOST', 'dead-host look failed')
 
 # --- v891f5: MESSAGE OF THE DAY -------------------------------------------------------------------
 # motd.txt next to server.py (edited on the admin web page /admin/motd): every non-blank line is sent
@@ -42065,6 +42393,12 @@ def handle_syn(data, addr):
         pilots=db_get_pilots(acct)
         with sl: active = len([x for x in sids.values() if x.auth_done and not x.closing])
         log('SYN',f'Ready: account="{acct}" {len(pilots)} pilot(s) from {addr[0]}:{addr[1]} [sid={s.sid}, active_sessions={active}]')
+        try:                                             # v968f13d: the address this account logs in from (queued, staff only)
+            _ipn = globals().get('ip_note')
+            if _ipn:
+                _ipn(acct, addr[0])
+        except Exception:
+            pass
     else: log('SYN','WARNING: unknown account')
     try:
         ai_peers_forget_addr(addr, '(new SYN)')          # v904f5: a fresh connection holds nothing
@@ -49959,6 +50293,10 @@ def _length_rule_note(s, tb, sub, n):
 def handle_post_auth(s, cmd, pl):
     bc=pl[0] if pl else 0; tb=pl[1] if len(pl)>1 else 0
     sub=pl[4] if len(pl)>4 else 0
+    if not getattr(s, 'current_pilot', None):                    # v968f13c: the Choose Pilot dialog is written down (log only)
+        _pt = globals().get('pilot_trace_rx')
+        if _pt:
+            _pt(s, cmd, pl)
     # *** v246: PREFIXED (cmd != 0) MESSAGES ARE FRAMED 4 BYTES LATER. ***
     # The reliable framing is [bc][T][00][00][sub][...]. But when the packet's `cmd` field is
     # NON-ZERO, the payload carries a 4-byte prefix - [counter u16][cmd u16 BE] - in FRONT of it.
@@ -52455,6 +52793,111 @@ def _match_session_by_ip(addr, connid=None):
         return _unknown[0] if len(_unknown) == 1 and len(cands) == 1 else None
     return cands[0] if len(cands) == 1 else None
 
+# --- v968f13f [A SECOND CLIENT ON THE SAME ADDRESS DOES NOT TAKE A PILOT'S SESSION] -------------------------------------
+# Bama 12-14 (his client logs messages67 / 68, the live log of that evening): 'I was have trouble getting in the game. When I
+# got waiting on server response, couldn't select a plane.' The live log: logins of his account from port 60060 (21:37,
+# 21:59) AND from port 33035 (21:55, 21:56, 22:00, 22:01:58) of one IP, and 275 PORTMOVE lines - 129 of them in the four
+# minutes of messages67: 'time-ping from :60060 adopted into session (was 33035)', two seconds later the other way round.
+# TWO game clients were alive on his address (a copy of the game that never closed, or a second PC), and every packet of
+# the one he was not looking at moved his session to ITS port: answers, creates, the plane list went to the other
+# process, its pings and ACKs were read as his, his clock read 21..29 s off. When the other copy was gone (22:05) the
+# next login (messages68) was clean. Yoto_Moto / Forever_Sgt (two accounts, one IP, ports 50000 / 50001): 447 + 83 more.
+# The v840 guard ('the match must agree on the connection id') never held: every client stamps the SAME id (0x001e in
+# all 76 captures of that day), so an unknown port on a pilot's IP always matched him.
+# Now: the port a session logged in from is its HOME. A packet from another port of that IP is still taken over at
+# once (a NAT that changed his port - BoogDog 09-22, Alon 09-28 - must not cost a second). But when a packet then comes
+# from HOME again, there are two senders: the session goes back to home and is PINNED - packets from other ports of
+# that IP are dropped while home keeps answering. Home silent for PORTMOVE_RELEASE_S: the pin is lifted (his port really
+# moved). A move that holds PORTMOVE_SETTLE_S without home coming back makes the new port home. With several sessions on
+# one IP an unknown port goes to the one whose own port has been silent longest, never to a pinned one.
+# What it costs: one wrong move (until the owner's next packet), where before there was one per packet.
+# Console `portpin [on|off]`; off = _match_session_by_ip exactly as before.
+PORTMOVE_PIN       = True
+PORTMOVE_RELEASE_S = 20.0     # a pinned session whose own port has been silent this long may move again
+PORTMOVE_SETTLE_S  = 30.0     # a moved session that stayed this long without its old port coming back: the new port is home
+PORTMOVE_LOG_S     = 30.0     # the 'ignored' line per session at most this often
+_PM_REFUSED = {'addr': None, 't': 0.0}
+
+def _pm_home(c, now):
+    d = c.__dict__
+    home = d.get('_pm_home')
+    if home is None:
+        home = d['_pm_home'] = c.addr                      # nothing has moved it yet: the port of its login
+    elif c.addr != home and not d.get('_pm_pinned') and now - d.get('_pm_moved_at', now) >= PORTMOVE_SETTLE_S:
+        home = d['_pm_home'] = c.addr                      # the move held
+    return home
+
+def portmove_pick(addr, connid=None, now=None):
+    """The session a packet from an unknown port of a known IP belongs to, or None (dropped). See the block above."""
+    if not PORTMOVE_PIN:
+        return _match_session_by_ip(addr, connid=connid)
+    now = time.time() if now is None else now
+    if _PM_REFUSED['addr'] == addr and now - _PM_REFUSED['t'] < 0.002:
+        return None                                        # the second look at one packet (the two adoption blocks of on_pkt)
+    with sl:
+        cands = [sess for a, sess in sadrs.items() if a[0] == addr[0]]
+    if not cands:
+        return None
+    if connid is not None:
+        byid = [c for c in cands if getattr(c, '_status_connid', None) == connid]
+        if not byid:
+            _unknown = [c for c in cands if getattr(c, '_status_connid', None) is None]
+            byid = _unknown if (len(_unknown) == 1 and len(cands) == 1) else []
+    else:
+        byid = cands if len(cands) == 1 else []
+    if not byid:
+        return None
+    for c in byid:                                         # 1. the owner is back on the port he logged in from
+        home = _pm_home(c, now)
+        if addr == home and c.addr != home:
+            d = c.__dict__
+            d['_pm_flaps'] = d.get('_pm_flaps', 0) + 1
+            if not d.get('_pm_pinned'):
+                d['_pm_pinned'] = True
+                log('PORTMOVE', f'{getattr(c, "current_pilot", None) or getattr(c, "account", "?")}: packets come from TWO ports of {addr[0]} - '
+                                f'{home[1]} (the port of his login) and {c.addr[1]}: a second game client on that address (a copy of the game still '
+                                f'running, or another PC). His session stays on {home[1]}; the other port is ignored while his own answers.', level='INFO')
+            return c
+    free = []
+    for c in byid:                                         # 2. who may be moved
+        d = c.__dict__
+        if d.get('_pm_pinned'):
+            quiet = now - getattr(c, 'last_rx', now)
+            if quiet < PORTMOVE_RELEASE_S:
+                continue
+            d['_pm_pinned'] = False
+            log('PORTMOVE', f'{getattr(c, "current_pilot", None) or getattr(c, "account", "?")}: his own port {c.addr[1]} has been silent for {quiet:.0f} s - '
+                            f'the pin is lifted, another port of {addr[0]} may take the session', level='INFO')
+        free.append(c)
+    if not free:
+        _PM_REFUSED['addr'] = addr; _PM_REFUSED['t'] = now
+        c = byid[0]; d = c.__dict__
+        d['_pm_dropped'] = d.get('_pm_dropped', 0) + 1
+        if now - d.get('_pm_log_at', 0.0) >= PORTMOVE_LOG_S:
+            d['_pm_log_at'] = now
+            log('PORTMOVE', f'{getattr(c, "current_pilot", None) or getattr(c, "account", "?")}: {d["_pm_dropped"]} packet(s) from other ports of {addr[0]} '
+                            f'ignored so far (now {addr[1]}; his own port {c.addr[1]} answers) - a second game client on his address', level='INFO')
+        return None
+    c = max(free, key=lambda x: now - getattr(x, 'last_rx', now))      # whose own port has been silent longest
+    c.__dict__['_pm_moved_at'] = now; c.__dict__['_pm_prev'] = c.addr
+    return c
+
+def portmove_console(a):
+    """`portpin [on|off]`"""
+    global PORTMOVE_PIN
+    if a and a[0].lower() in ('on', 'off'):
+        PORTMOVE_PIN = (a[0].lower() == 'on')
+    rows = []
+    for p in list(sids.values()):
+        d = p.__dict__
+        if d.get('_pm_flaps') or d.get('_pm_dropped') or d.get('_pm_pinned'):
+            rows.append(f'{getattr(p, "current_pilot", None) or getattr(p, "account", "?")}: {"PINNED to" if d.get("_pm_pinned") else "on"} port {p.addr[1]}, '
+                        f'{d.get("_pm_flaps", 0)} return(s) to his own port, {d.get("_pm_dropped", 0)} packet(s) of another client ignored')
+    log('CONSOLE', f'portpin = {"ON" if PORTMOVE_PIN else "off"} (a session moved to another port of its IP goes back and is pinned when its own port speaks again; '
+                   f'pin lifted after {PORTMOVE_RELEASE_S:g} s of silence; a move that holds {PORTMOVE_SETTLE_S:g} s becomes the home port). '
+                   + ('; '.join(rows) if rows else 'No session has had a second client on its address.'))
+    return True
+
 def on_pkt(data, addr):
     sz=len(data)
     if _RX_TRACE and time.time() < _RX_TRACE.get(addr[0], 0.0):
@@ -52479,7 +52922,7 @@ def on_pkt(data, addr):
     # within a second instead of being reaped after 74 s of 'silence'.
     if s is None and sz >= 12 and (data[2]&0x80):
         _cid = struct.unpack_from('>H', data, 0)[0]
-        s = _match_session_by_ip(addr, connid=_cid)
+        s = (globals().get('portmove_pick') or _match_session_by_ip)(addr, connid=_cid)      # v968f13f
         if s is not None:
             _old = s.addr
             with sl:
@@ -52499,7 +52942,7 @@ def on_pkt(data, addr):
         # non-SYN packet from an unknown port whose id matches a session on the same IP (or the
         # only session on that IP) re-attaches at once. SYNs (flag 0x10) are new connections.
         _cid = struct.unpack_from('>H', data, 0)[0]
-        s = _match_session_by_ip(addr, connid=_cid)
+        s = (globals().get('portmove_pick') or _match_session_by_ip)(addr, connid=_cid)      # v968f13f
         if s is not None:
             _old = s.addr
             with sl:

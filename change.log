@@ -20919,3 +20919,233 @@ BANKED: v968f12x-stable   (user 12-13 10:28 local: "good that can be banked", af
   NOT TRIED: in the game - no client has spawned in an arena with the rule on.
   Nothing deployed, not banked (bank: v968f12x-stable; on top, unbanked: v968f12y + web b, v968f12z + web c, v968f13a + scripts 19,
      v968f13b + web 1214).
+
+
+2026-12-14 22:32 local  v968f13c - THE PILOT DIALOG TRACE (log only), for the 'timeout' a new account sometimes meets when it creates its first pilot
+  REPORT (Alon 22:22): 'we have a bug that sometimes occurs, when a new account creates their first pilot they are sometimes faced with
+     a timeout. Account: Flench  Pilot: Flench  he was the last one to experience this. both me and Taurus tested now and didn't get
+     any timeout'.
+  NOT FOUND. No log of the live server from the days of Flench's attempt is here, and nothing here reproduces it.
+  WHAT WAS LOOKED AT
+     - v968f11p (12-06) answered the cause the live logs showed then: the select the client sends straight after the create comes
+       wrapped behind [00][ctr][02][22] ('cmd 546') and was echoed whole; the client waited 12 .. 60 s. Since then it is handed to the
+       select handler.
+     - the live logs kept here from after that (12-07 .. 12-10, v968f11p .. v968f12f): six creates. Five reached the lobby 1.7 .. 6.1 s
+       after the create (AFG_Weapon_X twice, Flycow, Croc - both with pilot name = account name, like Flench -, AA_KILAR); the sixth
+       (_CATA) was renamed by its owner 16 s later and entered the lobby after that. No 'database is locked' in any of them.
+     - Alon's local test of tonight (run_20261214_221635, v968f13b): account temp1, pilot temp2 - created 22:17:34.065, select answered
+       22:17:37.257, lobby 22:17:37.330.
+     - the code of the create (pilot_create_validate / pilot_create_commit, three framings: direct, re-framed, compound): every refusal
+       answers; a create behind any wrapper value is re-framed (0xe2 is on the re-frame list). The SELECT is not on that list: behind
+       the pair 0x0222 it is caught by the v968f11p branch, behind 0x0212 / 0x0242 / 0x1202 and any unlisted pair it reaches
+       handle_compound - but behind 0x0002, 0x0003, 0x0005 or 0x0200 the dispatcher would take the pair for the command of that number
+       (disconnect, 3, leave the application space, pilot list) and the select would go unanswered. The pair is whatever header was
+       last in the client's send buffer (seen across all logs: 0x0312, 0x0012, 0x0082, 0x0112 .. and 0x1200, 0x1201, 0x0040 - never
+       one of the four so far). A GUESS, not a finding - nothing is changed for it.
+     - the 3 s 'retry' absorb in pilot_create_commit cannot be reached by a retry that arrives after the first copy was committed
+       (pilot_create_validate refuses it as 'name taken' first). No such pair of lines in any live log - noted, not changed.
+  CHANGE (server.py, sha1 d0dde8b6205f, v968f13c; before: _scratch\server.py.bak_v968f13b 178b97b18854; patch _scratch\patch_13c.py):
+     pilot_trace_rx(session, cmd, payload), called first thing in handle_post_auth for a session without a pilot: one [PTRACE] line
+     at INFO - seconds since the session's first message, cmd, length, wrapped or not and behind which four bytes, inner type and
+     sub with its name, the name carried, whether the length fits the header, the first 56 bytes. At most PILOT_TRACE_MAX (60) lines
+     a session, in its first PILOT_TRACE_S (900) seconds; never for an AI host; cannot raise. Console `pilottrace [on|off]`
+     (PILOT_TRACE, ON). No answer of the server changes.
+  ALSO: MODERATION.md - row `pilottrace [on|off]`. _scratch\test_13b.py: its 'arena without the rule' is now a room number that does not
+     exist (arena 48 has the rank rule ticked in the local database since tonight).
+  CHECKED: _scratch\test_13c.py 18 / 0 (the three messages of a first login with their real byte forms; a select behind another pair; a
+     frame cut short, empty, None; the cap; the time window; a session with a pilot; an AI host; the switch; a failing log; the hook
+     sits before any re-framing). test_9j, 9k, 9r, 9z, 10i, 10k, 10u, 11c, 11k, 11p, 12a..12z, 13a, 13b pass. Compiled with Python 3.10.
+  NEEDED FROM ALON: the live server's log around Flench's login (the lines of that hour, or the whole run), and what the live server
+     runs. With v968f13c on the live server the next case writes itself down.
+  Nothing deployed, not banked (bank: v968f12x-stable; on top, unbanked: v968f12y + web b, v968f12z + web c, v968f13a + scripts 19,
+     v968f13b + web 1214, v968f13c).
+
+2026-12-14 23:37 local  v968f13d + web_server.py 2026-12-14 (b) + fa_ip_backfill.py - ADDRESSES OF ACCOUNTS (staff only)
+  REQUEST (Alon 23:22): 'we need a new tool that will allow us to associate an ip address with accounts/players. we have had multiple
+     instances of players creating accounts and posing as new pilots.'
+  WHAT IS KEPT. Table account_ips, one row per (account, address): first_seen, last_seen, game_n (game logins), web_n (website
+     logins), reg_at (the account was registered on the website from there), log_n (game logins found in the old run logs). Table
+     account_ips_meta: live_since (the first login the server wrote), the last log reading's report. No password, no port, no
+     hardware mark - the address only.
+  server.py (v968f13d)
+     - ip_note(account, address) at the SYN that names the account (the 'Ready: account=..' line): the login is put on a queue -
+       the packet path does not open the database. ip_flush() in the stats thread (after the conduct log) writes the queue; a
+       database that is busy keeps the logins for the next round. An IPv4 address in IPv6 dress (::ffff:) is kept as IPv4.
+     - Queue cap IP_Q_MAX 5000. Kill switch IP_LOG (ON); console `iplog [on|off]`.
+     - The hook is called through globals().get, so the older test harnesses run unchanged. No message to any client changes.
+  web_server.py (2026-12-14 b)
+     - /admin/ips, admins only, linked from the administration page ('Addresses'):
+         New accounts (first seen in the last 7 / 14 / 30 / 90 days): first seen, the registration address, and which other
+           accounts were seen on the SAME address (red row) or only in the same network (the address without its last number -
+           shown as weak).
+         Addresses used by more than one account, the most recently used first; five or more accounts on one address is marked
+           'likely a shared exit'.
+         Lookup by account, pilot name or address (or the beginning of one): an account's addresses with logins and who else was
+           on each; an address's accounts and its network neighbours.
+       Local-network addresses (127.x, 10.x, 192.168.x) are listed but match nobody unless the box is ticked.
+     - Writes what only the website sees: the address of a registration (/register), of a website login (/login), and of /auth
+       when the player's own browser calls it (via origin) - not when the game website's server calls.
+     - A renamed account keeps its rows (ACCOUNT_REFS). A deleted account's rows stay as '<name> (deleted <day>)'.
+     - POST /admin/ips_backfill (admins): starts fa_ip_backfill.py as its own process, below normal priority.
+  fa_ip_backfill.py (NEW, beside server.py) - reads the 'Ready: account=".." N pilot(s) from <address>:<port>' lines of
+     logs/run_*.log into log_n. Those lines carry an address since v968f6l (2026-10-29); older logs give nothing. Time of a line:
+     the run banner's UTC start + the time of day, days counted on. Only lines from before live_since are taken, and a re-run
+     sets the same numbers - nothing is counted twice. `--dry` reports without writing. Never runs inside the server.
+  LIMITS, AS THEY ARE: an address is a hint. A household, a mobile carrier, a VPN or a cafe share one; a home address changes over
+     the weeks; somebody who wants to hide uses a VPN and shows up alone. The page shows who was seen where and when.
+  ALSO: MODERATION.md - row `iplog [on|off]`.
+  CHECKED: _scratch\test_13d.py 25 / 0 (queue, writer, first/last/count, live_since once, the website's columns untouched, the
+     switch, the cap, a database that cannot be written, 4 threads x 500, about 1 microsecond a login, where it is wired in).
+     _scratch\test_ip_backfill.py 17 / 0 (banner time, midnight twice, a late line across the hour, IPv6, a quote in a name, a log
+     without banner, lines without address, the cutoff, a re-run, the server's own columns kept, as a program, 38 MB in 0.2 s).
+     _scratch\test_web_1214b.py 61 / 0 (the door for nobody / a user / an admin, new accounts, shared addresses, local addresses,
+     periods, account view, address view, lookup, escaping, what /register and /login write, a failed login and a refused
+     registration write nothing, rename, delete, the button, the three files make the same table).
+     On the local run logs, --dry: 804 logs in 3.2 s, 166 logins with an address (all 127.0.0.1), 1257 older lines without.
+     The page drawn headless and looked at (_scratch\preview_ips.py, made-up accounts).
+     test_9j, 9k, 9r, 9z, 10i, 10k, 10u, 11c, 11k, 11p, 12a..12z, 13a, 13b, 13c, web 1213 / 1213b / 1213c pass.
+     Compiled with Python 3.10.
+  NOT RUN: no game client has logged in to this build - the hook at the login point is checked as text and its function by test,
+     not by a login.
+  TO DEPLOY (three files): server.py, web_server.py, fa_ip_backfill.py. Then /admin/ips > 'Read the old run logs now'.
+  Nothing deployed, not banked (bank: v968f12x-stable; on top, unbanked: v968f12y + web b, v968f12z + web c, v968f13a + scripts 19,
+     v968f13b + web 1214, v968f13c, v968f13d + web 1214 b).
+
+2026-12-15 00:03 local  v968f13e - AI PILOTS: EVERY NAME FLIES AGAIN; AN AIRCRAFT DROPPED FOR SILENCE COMES BACK
+  REPORT (Alon 12-14 23:47, with the AI host's own client logs messages49 / messages50 from Taurus' machine, live, Nations at War
+     II): 'some ai planes didn't respawn and stayed despawned'.
+  WHAT THE HOST'S LOG SAYS (messages50, 13:26..18:59 UTC, the first run of script 19 - it compiles and runs):
+     - 543 aircraft made, 537 deleted by the host itself, 6 on the server's request (the six drain requests 5000x, all obeyed).
+     - about 20 aircraft in the world the whole time; a lost aircraft is replaced about 2 s after the loss.
+     - no fence line (9SSSTD / 40000+slot) and no creation miss (800000 every time) in 5.5 hours.
+     - a shot-down aircraft stays in the host as a falling wreck for 26 s in the middle, up to 120 s.
+     - four spells of time checks (msg 89) reaching the host 3..8 s late: 18:25:28 and 18:57:04 / 18:57:28, each seconds after
+       a real pilot crashed or left; after them the server sends the check once a second instead of every 10 s.
+     - messages49 (13:24): the first start was refused by the server ('Can't create game by AI Client' on the server's answer to its create, msg 214); the
+       second start two minutes later went through. The reason is in the server's log of that minute, not here.
+     So the host did its part. What a pilot sees is decided on the server; NO SERVER LOG OF THAT RUN IS HERE.
+  FOUND ON THE SERVER, 1 - THE PILOT WHO NEVER FLIES AGAIN (aipilot_take). A shot-down aircraft keeps its pilot until its wreck
+     is down, the host's replacement comes 2 s after the loss, so it gets ANOTHER pilot - a new one when nobody of that country
+     is in the hangar. The list grows to a country's busiest moment, and a new aircraft went to the LOWEST-NUMBERED pilot in
+     the hangar. The host's timeline replayed with that rule: 30 pilots for 20 aircraft, 2..30 flights a pilot, and pilots
+     without an aircraft for 140, 98, 94, 65 .. minutes (13 of 30 for 20 minutes or more at some time).
+     Now AIPL_PILOT_ROTATE (ON): the pilot of that country who has waited longest takes the next aircraft (aipl_remove stamps
+     'idle_at'). The same replay: 14..25 flights a pilot (one late-comer 4), the longest wait 31 minutes, most under 20.
+     AIPL_PILOT_MAX 32 -> 40 (stations 0x180..0x1a7) so a busy moment in five countries does not end in aircraft without a pilot.
+  FOUND ON THE SERVER, 2 - THE AIRCRAFT THE SERVER STOPS SHOWING (aihost_coords, the janitor). 20 s without a frame -> taken out.
+     The janitor runs when a datagram arrives: after a hole in the host's stream the first datagram carried the frames of its
+     own aircraft and all OTHERS were judged stale at once; a number taken out that way was 'not one of its confirmed aircraft'
+     for good - the host flew it and kept its slot, no pilot saw it. NOT SEEN IN A LOG - found by reading; whether it happened
+     in that run is not known.
+     Now AIPL_REVIVE (ON): a gap of more than AIPL_REVIVE_GAP_S (2 s) between two datagrams of a host is logged as a hole and
+     nothing is judged for silence for AIPL_REVIVE_HOLD_S (5 s); an aircraft that IS taken out for silence is remembered
+     (aipl_stale_note) and taken back under its number when the host sends it again (aipl_revive: registered again, a pilot
+     of its side, the pilots near it get it by the ordinary create) - only while its number is still in the released-number
+     quarantine, never after a kill, the drain or the fence. Log lines: 'nothing from the host for N s', 'taken out for
+     silence', 'SENDS IT AGAIN -> taken back', 'NOT taken back: <why>'.
+  CONSOLE: `aihost rotate on|off`, `aihost revive on|off` (the second also reports holes and aircraft taken back per host);
+     `aihost pilots` shows how long a pilot has been in the hangar.
+  The new code in aihost_coords is reached through globals(), so the older harnesses (12i, 12m, 12n, 12o) run unchanged.
+  ALSO: MODERATION.md (the aihost row); _scratch\ai_pilots\NOTES.md section 20; _scratch\ai_host_logs\host_log_report.py (what
+     a host's own log says: counts, the script's lines, late time checks, the pilot list replayed under both rules).
+  CHECKED: _scratch\test_13e.py 41 / 0 (the order of the hangar; `rotate off` = as before; own country only; 400 losses in one
+     country: before 4..69 flights a pilot and a wait of 109 minutes, now 35..56; a 25 s hole with the aircraft in two
+     datagrams: all stay - with `revive off` three are lost for good, the fault as it was; silence past 20 s -> out,
+     remembered, back on its next frame with a pilot; not back when the number is free again, with the switch off, after a
+     loss in a fight; a wreck is not remembered; the memory is bounded; a really dropped aircraft still goes after the wait;
+     console). test_9j (second run; the first could not open the database file), 9k, 9r, 9z, 10i, 10k, 10u, 11c, 11k, 11p,
+     12a..12z, 13a..13d, web 1214 b, ip_backfill pass. Compiled with Python 3.10.
+  NOT RUN in the game. WANTED FROM ALON: what exactly was seen (a name in the list without an aircraft, or aircraft missing
+     from the sky), and the live server's log of 12-14 13:20..19:00 UTC - its [AIHOST] lines decide between 1, 2 and anything else.
+  Nothing deployed, not banked (bank: v968f12x-stable; on top, unbanked: v968f12y + web b, v968f12z + web c, v968f13a + scripts 19,
+     v968f13b + web 1214, v968f13c, v968f13d + web 1214 b + fa_ip_backfill.py, v968f13e).
+
+2026-12-15 09:17 local  v968f13f + web_server.py 2026-12-15 - A SECOND CLIENT ON A PILOT'S ADDRESS; A STOPPED AI HOST; THE LOGIN PAGES AS FILES
+  REPORTS (Alon 08:39): Bama - 'I was have trouble getting in the game. When I got waiting on server response, couldn't select a
+     plane' (his messages67 / 68); Taurus - the AI host's CTD (messages52). 09:11: 'I want to move the login response html code
+     from the webserver.py out to an external html file so that it can be manipulated with ease.'
+  SOURCES: the three client logs; FA42D.EXE (the players' client, 'Dec 8 2009 Developer version' - Alon put it into C:\games\FA);
+     the live log run_20261214_083454.log (v968f13a, 08:34 UTC 12-14 .. 02:05 UTC 12-15), fetched with the log key Alon gave in
+     the chat, kept in _scratch\logs1215\.
+  BAMA - FOUND. Two game clients were alive on his address: logins of his account from port 60060 (21:37, 21:59 UTC) and from
+     port 33035 (21:55, 21:56, 22:00, 22:01:58 = messages67), 275 PORTMOVE lines, 129 of them inside messages67: every packet of
+     the copy he was not looking at moved his session to that copy's port ('time-ping from :60060 adopted into session (was
+     33035)', two seconds later back). His answers went to the other process; his clock read 21..29 s off; the server logged
+     'GAME THREAD STALLED' 12.3 s and 'conductor running at 39.42/s - his clock is SLOW'. The other copy stopped sending at
+     22:05; the login of 22:06:54 (messages68) had no port move and was clean. The same between Yoto_Moto and Forever_Sgt (two
+     accounts on one IP, ports 50000 / 50001): 447 + 83 moves. The v840 guard by connection id never held - all 76 captures of
+     that day are 0x001e.
+  server.py 1 - portmove_pick (in place of _match_session_by_ip in the two adoption blocks of on_pkt, reached through globals):
+     the port a session logged in from is its home; another port of that IP is still taken over at once; a packet from home
+     after that = two senders -> back to home and PINNED, other ports dropped while home answers; home silent PORTMOVE_RELEASE_S
+     (20 s) -> pin lifted; a move that holds PORTMOVE_SETTLE_S (30 s) -> the new port is home; with several sessions on one IP an
+     unknown port goes to the one whose own port has been silent longest. Console `portpin [on|off]` (PORTMOVE_PIN, ON).
+     The live log's logins and its 871 port moves replayed: 18 moves, 429 packets of a second client dropped.
+     NOT COVERED: a router that sends ONE client's packets from two ports in turn would lose the packets of the second port
+     (none seen; `portpin off` is the old behaviour). A second copy that LOGS IN takes the account's session as before.
+  TAURUS' HOST - FOUND WHERE, NOT WHY. 0x647500 in FA42D.EXE = ATTACKPLANEBYFIGHTERTASK slot 6 (our FA.exe 0x639a50): the
+     fighter's attack task asks its target for the object behind it and uses the answer unchecked; the answer was 0 - the base
+     class's slot, i.e. the target aircraft (wreck 0x04cf of that frame) was already destroyed and the task still pointed at
+     it. A fault of the game; one crash in about 9.5 hours of script 19. No script cure known.
+     What the server did with it: 'AI_Host: his frames stopped .. GAME THREAD STALLED' at 23:27:51, 'host gone' at 23:42:07 -
+     20 aircraft and 21 AI pilots stayed up for 14.5 minutes (a pilot entering at 23:29:47 was given 21 names).
+  server.py 2 - aipl_dead_host_tick (stats thread, once a round): an AI host with aircraft or pilots and no coordinate datagram
+     for AIPL_HOST_SILENT_S (45 s) is cleared the way a host that left is (aipilots_gone); its aircraft are remembered, so a
+     host that was only stuck gets them back with its next frames (aipl_revive). `aihost deadhost on|off` (ON).
+  ALSO READ IN THAT LIVE LOG (questions of 12-14):
+     - the host's first start 13:24:08: 'REFUSED (aihost is off)'.
+     - 'some ai planes didn't respawn': run 13:26..18:59, flights per AI pilot 35, 32, 30 .. and Dusty51 6, _Dakota_ 4,
+       DuckHunter 2, _Vandal_ 1, P51Jock 1, Bush_Pilot 1 - cause 1 of v968f13e (the lowest number flies) confirmed. Cause 2
+       ('the host stopped sending it') did not occur: 0 lines.
+  web_server.py (2026-12-15) - web_pages\login.html, login_failed.html, welcome.html (the page after login), register.html,
+     register_ok.html, register_failed.html hold the inside of those pages; read again when they change (no restart);
+     {{user}} {{admin_link}} {{account}} {{error}} filled in (escaped); the built-in text when a file is missing, empty, too
+     big or unreadable. `python web_server.py --write-pages` writes missing files. The pages are the same text as before; the
+     account name / error text is escaped now. The page frame (the CSS of send_html) is still in the code.
+  ALSO: MODERATION.md (rows `portpin`, the aihost row); _scratch\ai_pilots\NOTES.md section 21 (the crash) / 22;
+     _scratch\ai_pilots\re\pe.py reads another exe with FA_EXE=.
+  CHECKED: _scratch\test_13f.py 39 / 0 (a real port change; a second client beside a flying and beside a quiet one; pin lifted
+     after 20 s; two pilots on one IP; `portpin off` = the old choice; the live log replayed; a stopped host cleared at 46 s,
+     taken back when it sends again, a pilot never touched; wiring; console). _scratch\test_web_1215.py 25 / 0 (the built-in
+     pages equal the build before; files served, edited twice without restart, placeholders escaped, fallbacks, Notepad's byte
+     order mark, the command line). test_9j, 9k, 9r, 9z, 10i, 10k, 10u, 11c, 11k, 11p, 12a..12z, 13a..13e, web 1213 / b / c,
+     web 1214 b pass. Compiled with Python 3.10.
+  NOT RUN in the game; on_pkt itself was not driven by a test (the picker was, and the two call sites are checked as text).
+  TO DEPLOY: server.py, web_server.py, the folder web_pages (optional - without it the pages are the built-in ones), and from
+     before: fa_ip_backfill.py.
+  Nothing deployed, not banked (bank: v968f12x-stable; on top, unbanked: v968f12y .. v968f13f, web b .. 2026-12-15).
+
+2026-12-15 09:35 local  web_server.py 2026-12-15 (b) - THE PLAYERS-ONLINE TICKER ON THE LOGIN PAGE
+  REQUEST (Alon 09:28): 'please add the simple ticker "/ticker" to the login page so pilots can see the general number of
+     players on the server on the initial username and password page'.
+  The login page - the built-in text in web_server.py AND web_pages\login.html - carries the server's own /ticker badge in an
+     iframe under the heading (400 x 36 px, no border): 'N connected . N in arena . N flying', refreshed by the badge itself
+     every 5 s. /ticker and /ticker.json are unchanged (public, three counts, the AI pilots counted as since v968f12p).
+     To move or restyle it: the block is in web_pages\login.html.
+  CHECKED: _scratch\test_web_1215.py 30 / 0 (the badge between heading and form, only on the login page, /ticker and
+     /ticker.json answer without a login; the rest as before). web 1213 / b / c, 1214 b pass. Drawn headless and looked at
+     (_scratch\login_preview.html, example numbers). Patch _scratch\patch_web_1215b.py; before: web_server.py.bak_pre_1215b,
+     login.html.bak_pre_1215b.
+  Nothing deployed, not banked.
+
+2026-12-15 09:50 local  web_server.py 2026-12-15 (c) - THE TICKER ON THE LOGIN PAGE WORKS IN THE LAUNCHER
+  REPORT (Alon 09:32, a screenshot of the launcher on the local server): the badge shows only '...' and a dialog 'Script Error -
+     Line 1 - Error: Expected identifier - URL: https://localhost/ticker - Do you want to continue running scripts on this page?'
+  CAUSE: the launcher shows the login page in the old Internet Explorer control (fa_launcher.cpp: IWebBrowser2). The /ticker
+     badge of 2026 used fetch().then().catch(): 'catch' as a property name is a syntax error there ('Expected identifier') and
+     fetch does not exist. And the badge came in an iframe (b): every frame fires that control's BeforeNavigate2 /
+     DocumentComplete again, which the launcher acts on (CaptureLastUser / CaptureLoginAttempt / Prefill).
+     My fault in (b): the page was only looked at in a modern browser.
+  NOW: no frame. The login page (built-in text and web_pages\login.html) has the line itself -
+     '<n> connected . <n> in arena . <n> flying' - with the three numbers written in by the server ({{connected}} {{in_arena}}
+     {{flying}}, ticker_counts()), so they are there without any script; a script in plain 1999 JavaScript (XMLHttpRequest, a
+     regular expression per number, no JSON, no fetch, try/catch round the request) replaces them every 5 s from
+     /ticker.json?t=<time>. /ticker (the badge other sites embed): the same script (TICKER_JS), its numbers written in by the
+     server too, grey from the start when nobody is on. /ticker and /ticker.json take a query string now.
+  CHECKED: _scratch\test_web_1215.py 38 / 0 - the numbers in the page as served, no frame, zeros when the game server gives
+     none, nothing but numbers from player_counts; both scripts: none of fetch / .catch / .then / => / JSON / let / const /
+     template strings / textContent, and RUN under node with a stand-in page (one 5 s timer, numbers replaced in any key order,
+     an error or non-JSON answer changes nothing, a missing element or no XMLHttpRequest does not throw). web 1213 / b / c,
+     1214 b pass. NOT RUN in the launcher's own browser - that is Alon's screenshot to repeat.
+  Patch _scratch\patch_web_1215c.py; before: web_server.py.bak_pre_1215c, login.html.bak_pre_1215c. web_pages\README.txt says
+     what the launcher's browser cannot do. Nothing deployed, not banked.
