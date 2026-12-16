@@ -3787,6 +3787,41 @@ class WebInterfaceHandler(BaseHTTPRequestHandler):
                 '<input type="checkbox" name="s_show_ground_objects" value="1"'
                 + (' checked' if _sgo_on else '') + '> Show tanks / trains / soldiers on the map'
                 + _sgo_edited + '</label>')
+            # MAP ICONS, EACH KIND BY ITSELF (v968f13o): the server leaves a kind out of what it sends a pilot's maps.
+            # settings mapicon_<kind> = 'own' | 'off' (absent = everybody), mapicon_all = every kind at once.
+            _mi_opt = {'': 'Shown to everybody', 'own': 'Own team only', 'off': 'Hidden'}
+            _mi_rows = (('tanks', 'Tank columns', ('', 'own', 'off'), ''),
+                        ('troops', 'Paratroops', ('', 'own', 'off'), ''),
+                        ('vehicles', 'Road convoys and vehicles', ('', 'own', 'off'), 'lorries, AA and Flak cars'),
+                        ('trains', 'Supply trains', ('', 'off'), 'the big map shows a team its own trains only'),
+                        ('ships', 'Ships and ship groups', ('', 'own', 'off'), 'task groups, sea convoys, single ships; also the ships on the HQ map'),
+                        ('subs', 'U-boats', ('', 'own', 'off'), 'a submerged boat is on her own side&#39;s map only, whatever is set here'),
+                        ('carriers', 'Carriers (floating airfields)', ('', 'own'), 'never hidden from their own team: it spawns on them'),
+                        ('planes', 'Friendly planes on the big map', ('', 'off'), 'the big map never shows enemy planes'))
+            def _mi_sel(_k, _opts):
+                _v = str(overrides.get('mapicon_' + _k, '') or '')
+                return ('<select name="s_mapicon_' + _k + '" style="padding:4px; min-width:170px;">'
+                        + ''.join('<option value="%s"%s>%s</option>' % (_o, ' selected' if _o == _v else '', _mi_opt[_o]) for _o in _opts)
+                        + '</select>' + (' &bull; <span style="color:#c60;">edited</span>' if ('mapicon_' + _k) in overrides else ''))
+            showground_html += (
+                '<div style="margin:6px 0 14px; max-width:640px;">'
+                '<div style="font-weight:bold; margin-bottom:4px;">Each kind of icon by itself</div>'
+                '<p style="color:#888; font-size:0.85em; margin:0 0 8px;">The tick above is the game&#39;s own all-or-nothing switch for '
+                'tanks, trains and soldiers. Here every kind is set by itself, and for one team only if you like: '
+                '<b>Own team only</b> shows a pilot the icons of his own side and leaves the enemy&#39;s to be found (carrier battles). '
+                'The server simply does not send the hidden icons, so it works for every client. The in-flight map follows within one '
+                'map refresh (about half a minute, nobody has to re-enter); the ships on the HQ map follow the next time the arena is entered. '
+                'A ship a pilot gets close enough to see is on his game from then on, hidden or not. Console: <code>mapicons &lt;room&gt;</code>.</p>'
+                '<table style="border-collapse:collapse; font-size:0.95em;">'
+                + ''.join('<tr><td style="padding:3px 14px 3px 0;">' + _lbl + '</td><td style="padding:3px 10px 3px 0;">' + _mi_sel(_k, _opts)
+                          + '</td><td style="color:#888; font-size:0.85em;">' + _note + '</td></tr>' for _k, _lbl, _opts, _note in _mi_rows)
+                + '<tr><td style="padding:9px 14px 3px 0; font-weight:bold;">All of the above at once</td><td style="padding:9px 10px 3px 0;">'
+                + '<select name="s_mapicon_all" style="padding:4px; min-width:170px;">'
+                + ''.join('<option value="%s"%s>%s</option>' % (_o, ' selected' if _o == str(overrides.get('mapicon_all', '') or '') else '', _l)
+                          for _o, _l in (('', 'As set in each row'), ('own', 'Own team only'), ('off', 'Hidden')))
+                + '</select>' + (' &bull; <span style="color:#c60;">edited</span>' if 'mapicon_all' in overrides else '')
+                + '</td><td style="color:#888; font-size:0.85em; padding-top:9px;">overrides every row while it is set (carriers stay with their own team)</td></tr>'
+                '</table></div>')
             # SCORING (v404f5): per-arena override of the category-decided scoring mode.
             # '' / absent = decided by the Title/category; 'ffa'/'tc' force that value column;
             # 'none' turns global scoring off for this arena. The game server checks this key
@@ -4036,7 +4071,7 @@ class WebInterfaceHandler(BaseHTTPRequestHandler):
                 '<label style="display:block; margin:14px 0 4px;">Naval task groups (fleet script, JSON - leave empty to use the terrain\'s mapdata/fleets_trnNN.json; <code>{"groups": []}</code> = no task groups in this arena)<br>'
                 '<textarea name="s_fleet_script" rows="8" style="width:100%; max-width:640px; font-family:monospace; font-size:12px; padding:6px; margin-top:3px;" '
                 'placeholder=\'{"groups": [{"name": "TF-58", "camp": 0, "flagship": "carrier", "escorts": ["cruiser", "cruiser", "battle"], '
-                '"formation": "ring", "spacing": 700, "spawn": [x, y], "heading": 270, "speed": 12, "patrol": [[x, y], [x, y], [x, y]], '
+                '"formation": "ring", "spacing": 700, "spawn": "61,BM", "heading": 270, "speed": 12, "patrol": ["61,BM", "61,BQ", "65,BQ", "65,BM"], '
                 '"loop": true, "respawn_min": 30, "enabled": true}]}\'>' + hesc(_fs) + '</textarea></label>'
                 '<p class="muted" style="margin:0 0 12px; max-width:640px;">Each group is a flagship (carrier = a floating airfield pilots can '
                 'spawn on, with its take-off queue) steaming a patrol - a closed loop of open-sea points (loop true) or there and back - at '
@@ -4045,8 +4080,13 @@ class WebInterfaceHandler(BaseHTTPRequestHandler):
                 'flagship is destroyed; a new one is raised after the repair time of an airfield hangar (36 min with the present repair '
                 'settings) and its team gets an AI line; an arena reset brings every group back at once. Console <code>navy respawn</code> '
                 'changes the wait (<i>respawn_min</i> counts only with <code>navy respawn script</code>). A group with <code>"respawn": false</code> '
-                'is not raised again once lost, whatever the wait is - until the arena is reset (v968f12g; for carrier battles). Coordinates are world metres (x east, y north) - check them with the console: '
-                '<code>ship ports &lt;room&gt;</code>, <code>navy script &lt;room&gt;</code>, <code>navy spawn &lt;room&gt; &lt;name&gt;</code>.</p>'
+                'is not raised again once lost, whatever the wait is - until the arena is reset (v968f12g; for carrier battles). <b>A point may be written as a map square, the way the game\'s map names it</b> '
+                '(v968f13n): <code>"61,BM"</code> = row 61, column BM. It stands for the middle of that 2 km square; when the middle is land or '
+                'hard against it, the spot of the square with the most sea room is taken, and a square that is all land or not on this map '
+                'is refused here at the save, with the reason. A patrol can be one line: <code>"patrol": "61,BM 61,BQ 65,BQ 65,BM"</code>. '
+                'World metres <code>[x, y]</code> (x east, y north) and <code>##mark</code> labels work as before and can be mixed with squares. '
+                'Console: <code>navy script &lt;room&gt;</code> (what the server made of it), <code>navy grid &lt;room&gt;</code> (any script shown in map squares), '
+                '<code>ship grid &lt;room&gt; 61,BM</code> (one square), <code>ship ports &lt;room&gt;</code>, <code>navy spawn &lt;room&gt; &lt;name&gt;</code>.</p>'
                 # v968f11x (Alon 12-06 16:28: 'add a comment for that in the web server')
                 '<p class="muted" style="margin:0 0 12px; max-width:640px;"><b>On by default.</b> Every map with a sea has a fleet script '
                 '(mapdata/fleets_trnNN.json: one carrier group per team, stationed at the front), and its groups are raised by themselves '
@@ -6019,6 +6059,13 @@ tick();setInterval(tick,5000);
             # SHOW GROUND OBJECTS (v719f5): default ON. Checkbox absence = off; a first save with it
             # ticked stores 1. Stored explicitly so the default-on can be turned off per arena.
             settings['show_ground_objects'] = 1 if qs.get('s_show_ground_objects', [''])[0].strip() else 0
+            # MAP ICONS, EACH KIND (v968f13o): stored only when it is not 'everybody'
+            for _mk in ('all', 'tanks', 'troops', 'vehicles', 'trains', 'ships', 'subs', 'carriers', 'planes'):
+                _mv = qs.get('s_mapicon_' + _mk, [''])[0].strip().lower()
+                if _mv in ('own', 'off') and not (_mk == 'carriers' and _mv == 'off') and not (_mk in ('planes', 'trains') and _mv == 'own'):
+                    settings['mapicon_' + _mk] = _mv
+                else:
+                    settings.pop('mapicon_' + _mk, None)
             # SCORING MODE (v404f5): only stored when forced; '' (Default) leaves no key so the
             # category keeps deciding.
             _sm = qs.get('s_scoring_mode', [''])[0].strip().lower()
@@ -6059,6 +6106,11 @@ tick();setInterval(tick,5000);
                             raise ValueError('every group needs a "name"')
                         if not (_g.get('spawn') or _g.get('patrol')):
                             raise ValueError('group %r needs "spawn" or "patrol"' % _g.get('name'))
+                    _fck = SRV.get('fleet_check')                            # v968f13n: map squares / marks on THIS arena's map
+                    if _fck:
+                        _ferr, _fnote = _fck(rid, _fsd)
+                        if _ferr:
+                            raise ValueError('; '.join(_ferr))
                     settings['fleet_script'] = json.dumps(_fsd)
                 except Exception as _fe:
                     self.send_html(f"<h2 style='color:red;'>Fleet script not saved</h2><p>{hesc(str(_fe))}</p>"
@@ -6482,7 +6534,8 @@ def start_web_server(db_path, get_ticket_fn, gen_ticket_fn, log_fn, settings_rea
                      server_py=None, version=None, push_lobby_news_fn=None, plane_roster_fn=None,
                      reality_read_fn=None, radar_read_fn=None, tournament_read_fn=None,
                      evs_parse_fn=None, online_players_fn=None, physics_read_fn=None, rotation_read_fn=None,
-                     buildings_read_fn=None):
+                     buildings_read_fn=None, fleet_check_fn=None):
+    SRV['fleet_check'] = fleet_check_fn              # v968f13n: (room id, script dict) -> (errors, notes)
     SRV['buildings_read'] = buildings_read_fn        # v968f12e: buildings dial
     SRV['physics_read'] = physics_read_fn            # v968f10i: realism-factor sliders
     SRV['rotation_read'] = rotation_read_fn          # v968f10k: team rotation status

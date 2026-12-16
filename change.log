@@ -21614,3 +21614,88 @@ BANKED: v968f13j-stable   (user 12-15 21:57 local: "bank", after his local run o
     - same log, v968f13l's new PARAHIT lines (Alon's own drop 21:43, Taurus shooting): 40 hit records on 14 troopers, 13-25 damage
       for a hit on the man, 5-6 for one in the canopy; the two troopers that reached 100 (5 records / 101, 12 records / 271) died
       (exit 0x50). So the game's own rule works - a trooper takes about five hits on the body.
+
+2026-12-16 14:25  v968f13n (server.py bb3743b38b2c, from v968f13m bb3ed76a4e01) + web_server.py (h) 278e4241c7b4 (from (g) 9ff0e9dbec1b).
+  NOT BANKED, not deployed.
+  MAP SQUARES IN NAVAL SCRIPTS. Alon 12-16 13:54: 'I would like to simplify the scripting for naval forces, right now we use
+    coordinates that are no readable from the game itself, the game map uses XX,YY coordinates where X is a number and Y is a
+    letter. We need to be able to use the map grids to script and retain existing scripting capabilities.'
+  (1) A POSITION CAN BE A MAP SQUARE. "61,BM" (also 61BM, 61-BM, BM61, [61, "BM"]) wherever a naval script or a ship console
+    command takes a position: "spawn", every point of "patrol" (a patrol may also be ONE line: "61,BM 61,BQ 65,BQ"), the front
+    "stations" (["61,BM", half side] or "61,BM"), `ship spawn / goto / route / move / marks set`, and every command that took
+    'a mark or x y' (sea uboat, sea battle, ship beach, ship port anchor / approach, ship lane, sea water). [x, y] in metres and
+    ##mark labels work as they did and can be mixed with squares in one script.
+    - a square stands for its middle; when the middle is land or has less than 600 m of sea room, for the spot of the SAME square
+      with the most sea room (grid_sea_xy, on the water map). A square that is all land or not on the map is refused and SAID.
+    - fleet scripts are turned into metres once, when read (fleet_script_resolve, behind fleet_script_for_room; kept per script
+      text and terrain). Everything behind works on numbers as before. A group with an unreadable point is switched off with
+      the reason ('_error'); the other groups of the script are raised. A point written [x, y] is handed on untouched - all 22
+      fleet files of mapdata come out exactly as they are written (test).
+    - console: `navy script <room>` now shows each group's points as squares, what is not raised and why; NEW `navy grid <room>`
+      (any script rewritten in squares, to copy); `ship grid <room> <square>` is now on the arena's own map and says water / land
+      and where a ship would go.
+    - web (h): the arena page asks the server (fleet_check) at the save - a script with a square that cannot be used on THAT
+      arena's map is not saved, with the reason; the text under the box explains the squares.
+  (2) FOUND ON THE WAY - THE GRID LABELS WERE WRONG ON EVERY MAP THAT IS NOT 262 KM. tc_grid (v579f5) used half an edge of 131072 m
+    for all maps ('verified on trn02'). The client does not: MapCoord.cpp (FUN_00495530) takes (1 << N) >> 1 with N = DAT_00c7f75c,
+    which Trn.cpp (FUN_0055f040, 0x55f19f) reads from the terrain's record at load (15..20). The edge of each map is in
+    mapdata/terrains.json (size_km) and in its water map: 65 km (Pacific Island, Five Towers, Bowl, Canyon, KOTS, MKOTS), 131 km
+    (Ocean, Circle, Big Circle, Mountains, Volcano, North Cape, NAW, Desert NAW), 524 km (Korea, Korea Snow), 262 km the rest.
+    On a 131 km map every label the server wrote ('at 61,BM', ##pos, AI lines, logs) was 32 squares off both ways, on a 65 km
+    map 48, on Korea 64 the other way. Squares typed into a script would have gone to the wrong place on those maps.
+    FIX: MAP_HALF_BY_TERRAIN + map_half; tc_grid(x, y, terrain=None, room=None, sess=None) and grid_to_xy(row, letters, terrain)
+    use the map's own size when the caller names the map; a caller that does not gets exactly what it got. 106 of the 122
+    callers now name their map: 88 by _scratch/grid13n/gridscan.py (only where the name is PROVABLY bound - a parameter of the
+    function, or a plain first-level assignment before the call, and no inner scope re-binds it), 18 naval ones by hand (the
+    object in the call's own arguments carries the room). LEFT AS THEY WERE, 16 calls in 9 functions: console_handler 4,
+    _convoy_halt_step 1, convoy_tick 1, _tc_engagement_tick 3, _airdrop_pool_close 1, _missions_refresh_loop 1,
+    _tc_stick_plane_log 1, _tc_para_capture_tick 2, relay_telemetry 2 - right on 262 km maps, wrong on the others as before.
+  FILES: _scratch/patch_13n.py, patch_web_1216h.py, grid13n/gridscan.py, test_13n.py, docs_13n.py; NEW NAVAL_SCRIPTING.md (the
+    fleet script, the three ways to write a position, the map sizes, the console helpers); MODERATION.md; backups
+    server.py.bak_v968f13m, web_server.py.bak_pre_1216h, change.log.bak_pre13n, MODERATION.md.bak_pre13n. The stubs of tc_grid
+    in test_10a, 10b, 10b_console, 10w, 11l, 11n, 13l take the new arguments (tests only).
+  CHECKED: test_13n 85 / 0 (the size table against all 32 water maps; labels through the client's own MapCoord arithmetic on all
+    four map sizes; tc_grid without a map = the old answers; every spelling of a square; sea point on a made-up sea; scripts in
+    squares, metres, marks, mixed, broken; the 22 mapdata fleet files untouched; fleet_spawn; ship spawn / goto / route / move /
+    marks / grid, navy script / grid, sea water, ##pos; which calls name their map). The regression list as before (test_13a..13m,
+    12a..12z, 9j..9z, 10a..10v, 11c, 11k, 11p, ip_backfill) plus every test_11*.py and test_10*.py there is: all pass, except
+    11j, 10f, 10l, 10n, 10o, 10p, which fail identically on v968f13m. Web tests 1213 / b / c, 1214b, 1215, 1215f pass on (h).
+  NOT SEEN IN THE GAME: all of it. Two things only a client shows: that a square typed here is the square on the game's map
+    (any map), and that the labels on a 65 / 131 km map now match it (##pos in an arena on NAW or Five Towers).
+
+2026-12-16 15:10  v968f13o (server.py 5535a4f2f66f, from v968f13n bb3743b38b2c) + web_server.py (i) f084a598ae7f (from (h) 278e4241c7b4).
+  NOT BANKED, not deployed. (v968f13n: Alon 12-16 14:57 'good works well!' - his local test.)
+  MAP ICONS PER ARENA, EACH KIND BY ITSELF. Alon 12-16 14:57: 'I need to be able to turn off the different map icons from the
+    website per arena not only all icons but each icon separately'.
+    WHAT THERE WAS: one tick on the arena page, 'Show tanks / trains / soldiers on the map' = the CLIENT's [UI] ShowGroundObjects
+    flag (v719f5) - all or nothing, nothing about ships, in force only after the arena is entered again.
+    WHAT THE ICONS ARE: every unit icon on a pilot's maps is something this server sends him - msg 26 (the tactical map's unit
+    boxes: tank columns, paratroops, road convoys and loose vehicles, single ships, ship groups, U-boats), msg 70 (the big map:
+    his own side's planes, tanks, trains), msg 65 (the ship list: ships on the HQ map, carriers as floating airfields). So the
+    server leaves a kind out, per arena and - my addition - per SIDE:
+      mapicon_<kind> = 'own' | 'off' in the arena's settings (absent = everybody, as before), kinds tanks, troops, vehicles,
+      trains, ships, subs, carriers, planes; mapicon_all = 'own' | 'off' sets every kind at once.
+      'own' = a pilot gets the icons of his own side only: the enemy's task group is not on his map and has to be found
+      (carrier battles - Midway). Observer camps (5-7) see what 'own' hides; 'off' is off for everybody.
+      A carrier is never 'off' (her own team spawns on her): 'off' counts as 'own'. A pilot's own mark on the big map stays.
+    WHERE: map_icons_filter at the two places msg 26 is sent (poll answer, push loop) - room_group_records itself is untouched,
+    so the mission lines and the console readers see what they saw; build_ships_65 (one line per ship); the three loops of the
+    msg-70 answer. Settings are read once per arena per 5 s. The tactical map follows at its next refresh (the client polls about
+    every 30 s) - nobody has to re-enter; the HQ ship list follows at the next arena entry (a list without a ship does not take
+    her off a map that already has her).
+    WEB (i): Flight & ground > Ground objects on the map: under the old tick a table 'Each kind of icon by itself' - one select per
+    kind (Shown to everybody / Own team only / Hidden; trains and friendly planes: shown / hidden; carriers: everybody / own team)
+    and 'All of the above at once'. Console `mapicons` / `mapicons <room>` / `mapicons on|off` (off = everything to everybody).
+    NOT COVERED: an object a pilot is close enough to hold on his game (a ship is created for him inside the re-create range)
+    is his to see whatever is set - with a carrier that includes her floating-airfield mark from then on. Enemy PLANES on the
+    map are the client's own radar picture (the arena's Radar settings), not an icon the server sends. msg 57 sends no icons
+    (both switches off since v721f5 / v750f5) and is not filtered.
+  FILES: _scratch/patch_13o.py, patch_web_1216i.py, test_13o.py, docs_13o.py; MODERATION.md (`mapicons`); backups
+    server.py.bak_v968f13n, web_server.py.bak_pre_1216i, change.log.bak_pre13o, MODERATION.md.bak_pre13o.
+  CHECKED: test_13o 50 / 0 (the rule: everybody / own / hidden, observers, no side yet, carriers, 'all at once', per arena, one
+    database read, kill switch, unreadable database; msg 26: every kind alone and several together, both send sites, per-pilot
+    lists; msg 65; the msg-70 answer run as it stands; console; the web table built and the web save run as they stand).
+    test_13a..13n, 12a..12z, 9j..9z, every test_11*.py and test_10*.py: as on v968f13n (11j, 10f, 10l, 10n, 10o, 10p fail
+    identically there). Web tests 1213 / b / c, 1214b, 1215, 1215f pass on (i).
+  NOT SEEN IN THE GAME: all of it. To be looked at with a client: that an icon left out of msg 26 really is gone from the
+    in-flight map at the next refresh (and comes back when switched on), and what the HQ map shows of a hidden ship.

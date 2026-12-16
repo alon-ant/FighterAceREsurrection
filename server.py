@@ -359,7 +359,7 @@ for _stream in (sys.stdout, sys.stderr):
 # what a session log is read against when reconstructing which code served a run - so it must never
 # drift from the docstring again. v286 shipped with the banner still hardcoded to 'v285', which made
 # a live log claim the wrong build and sent a diagnosis down the wrong path. Bump VERSION only.
-VERSION = 'v968f13m'
+VERSION = 'v968f13o'
 
 HOST = "0.0.0.0"; PORT = 38999
 FA_EPOCH = 0x7C558180; STATUS_INDEX = 0x1FF
@@ -3385,7 +3385,7 @@ def evs_on_chute_landed(s, xy):
             tgt = next((p for p in get_sessions_in_room(rid) if (p.current_pilot or '').lower() == tname), None)
             tpos = tgt.__dict__.get('_pos_xy') if tgt is not None else None
             if tpos is None:
-                log('EVS', f'room {rid}: chute of {s.current_pilot} down at {tc_grid(xy[0], xy[1])} - target "{o.get("target")}" '
+                log('EVS', f'room {rid}: chute of {s.current_pilot} down at {tc_grid(xy[0], xy[1], sess=s)} - target "{o.get("target")}" '
                            f'{"not in the arena" if tgt is None else "has no position yet"}')
                 continue
             teams = [_EVS_TAGS.get(str(t).upper(), t) for t in (o.get('teams') or [])]
@@ -11685,6 +11685,9 @@ def console_handler():
                     log('CONSOLE', _l)
             elif cmd == 'sea':                                      # v968f10w sea transport
                 for _l in sea_console(parts[1].split() if len(parts) > 1 else [], by='console'):
+                    log('CONSOLE', _l)
+            elif cmd == 'mapicons':                                 # v968f13o map icons per arena
+                for _l in mapicons_console(parts[1].split() if len(parts) > 1 else [], by='console'):
                     log('CONSOLE', _l)
             elif cmd == 'navy':                                     # v968f5b scripted task groups
                 for _l in navy_console(parts[1].split() if len(parts) > 1 else [], by='console'):
@@ -23876,8 +23879,8 @@ def convoy_spawn(rid, camp, src_sidx, dst_sidx, cargo_names, reason='', escort=T
     CONVOYS[cid] = cv
     log('CONVOY', f'room {rid}: convoy {cid} camp {camp} ({len(cv["vehicles"])} vehicles, {nl} lorries, {cv["cargo"]}) '
                   f'scene {src_sidx} "{s[2]}" -> {dst_sidx} "{d[2]}" {L / 1000:.0f} km {reason}')
-    _convoy_say(cv, f'{tc_camp_tag(camp)} supply convoy of {nl} lorries left {s[2]} {tc_grid(s[0], s[1])} '
-                    f'for {d[2]} {tc_grid(d[0], d[1])}')
+    _convoy_say(cv, f'{tc_camp_tag(camp)} supply convoy of {nl} lorries left {s[2]} {tc_grid(s[0], s[1], terrain)} '
+                    f'for {d[2]} {tc_grid(d[0], d[1], terrain)}')
     return cid
 
 CONVOY_ESCORT_KEEPS_PLACE = True   # v968f8n: the head escort leads BOTH ways, the tail escort trails both ways
@@ -24353,7 +24356,7 @@ def convoy_unload(cv, alive):
     log('CONVOY', f'convoy {cv["id"]} camp {cv["camp"]} at scene {sidx} "{xy[2]}": unloaded {got}, {spent} kg metal spent on repairs'
                   + (f', no room for {({k: v for k, v in kept.items() if v})} - rides home' if any(kept.values()) else '')
                   + f' (lost en route {cv["lost"]})')
-    _convoy_say(cv, f'{tc_camp_tag(cv["camp"])} supply convoy at {xy[2]} {tc_grid(xy[0], xy[1])}: '
+    _convoy_say(cv, f'{tc_camp_tag(cv["camp"])} supply convoy at {xy[2]} {tc_grid(xy[0], xy[1], terrain)}: '
                     + (f'unloaded {", ".join(parts)}' if parts else 'nothing left to unload'))
 
 def convoy_on_car_lost(c, killer_name):
@@ -25416,6 +25419,7 @@ def sea_marks(terrain):
 
 def sea_mark_set(terrain, label, x, y):
     m = sea_marks(terrain); m[str(label)] = [round(float(x), 1), round(float(y), 1)]
+    globals().get('_FLEET_RESOLVED', {}).clear()          # v968f13n: a script that names this mark is read again
     try:
         json.dump(m, open(_marks_path(terrain), 'w'), indent=1)
     except Exception:
@@ -25423,13 +25427,10 @@ def sea_mark_set(terrain, label, x, y):
     return m[str(label)]
 
 def _mark_xy(terrain, tok, tok2=None):
-    """A mark label, or a bare 'x y' pair -> (x, y) or None."""
-    m = sea_marks(terrain)
-    if tok in m:
-        return tuple(m[tok])
+    """A mark label, a map square (61,BM / 61 BM - v968f13n), or 'x y' -> (x, y) or None."""
     try:
-        return (float(tok), float(tok2)) if tok2 is not None else None
-    except (TypeError, ValueError):
+        return sea_point_tok(terrain, [str(tok)] + ([str(tok2)] if tok2 is not None else []), 0)[0]
+    except Exception:
         return None
 
 def sealanes_save(terrain):
@@ -25457,19 +25458,262 @@ def _cmd_mark(s, args):
     rid = getattr(s, 'current_room', None)
     terr = _probe_terrain_for_room(rid)
     if not args:
-        return f'You are at {x:.0f},{y:.0f} alt {z:.0f} m (grid {tc_grid(x, y)}).'
+        return f'You are at {x:.0f},{y:.0f} alt {z:.0f} m (grid {tc_grid(x, y, terr)}).'
     label = '_'.join(args)
     sea_mark_set(terr, label, x, y)
-    log('MARK', f'{s.current_pilot} room {rid} terrain {_tbase(terr)}: mark {label!r} at ({x:.0f},{y:.0f}) alt {z:.0f} grid {tc_grid(x, y)}')
-    return f'Mark {label!r} set at {x:.0f},{y:.0f} (grid {tc_grid(x, y)}) - terrain {_tbase(terr)}, {len(sea_marks(terr))} mark(s).'
+    log('MARK', f'{s.current_pilot} room {rid} terrain {_tbase(terr)}: mark {label!r} at ({x:.0f},{y:.0f}) alt {z:.0f} grid {tc_grid(x, y, terr)}')
+    return f'Mark {label!r} set at {x:.0f},{y:.0f} (grid {tc_grid(x, y, terr)}) - terrain {_tbase(terr)}, {len(sea_marks(terr))} mark(s).'
 
-def grid_to_xy(row, letters):
-    """Inverse of tc_grid: the CENTRE of map square (row, letters) in world metres."""
+def grid_to_xy(row, letters, terrain=None, room=None):
+    """Inverse of tc_grid: the CENTRE of map square (row, letters) in world metres (v968f13n: on the map named, if one is)."""
     letters = letters.upper()
     col = (ord(letters[0]) - 65) if len(letters) == 1 else (ord(letters[0]) - 65) * 26 + (ord(letters[1]) - 65) + 26
-    x = col * 2048.0 - TC_MAP_HALF + 1024.0
-    y = TC_MAP_HALF - (int(row) - 1) * 2048.0 - 1024.0
+    _half = map_half(terrain, room) if (terrain is not None or room is not None) else TC_MAP_HALF
+    x = col * 2048.0 - _half + 1024.0
+    y = _half - (int(row) - 1) * 2048.0 - 1024.0
     return x, y
+
+# --- v968f13n MAP SQUARES IN NAVAL SCRIPTS -------------------------------------------------------------------------------------
+# Alon 12-16 13:54: 'I would like to simplify the scripting for naval forces, right now we use coordinates that are no readable
+# from the game itself, the game map uses XX,YY coordinates where X is a number and Y is a letter. We need to be able to use the
+# map grids to script and retain existing scripting capabilities.'
+# A POINT of a naval script or of a ship console command may now be written three ways:
+#   [x, y] / x y        world metres, exactly as before (nothing about them changes)
+#   "61,BM"             the map square as the game's map names it (row number, column letters). Also 61BM, 61-BM, BM61, and
+#                       [61, "BM"] in JSON. It stands for the middle of the 2 km square - and when the middle is land or within
+#                       600 m of it, for the spot of that square with the most sea room (the label stays true: same square).
+#                       A square that is all land, or not on the map, is an error that is SAID (log, `navy script`, web save).
+#   "label"             a ##mark dropped from the cockpit (as the sea-lane commands already took)
+# Fleet scripts are turned into metres once, when read (fleet_script_resolve): everything behind that works on numbers as before.
+_GRID_RX = re.compile(r'^\s*(?:(\d{1,3})\s*[,;:./_\- ]?\s*([A-Za-z]{1,2})|([A-Za-z]{1,2})\s*[,;:./_\- ]?\s*(\d{1,3}))\s*$')
+GRID_SEA_ROOM_M = 600.0        # the sea room a square's middle must have to be taken as it is (WATER_ROOM_M)
+_SEA_POINT_WHY  = ['']         # why the last sea_point_tok found no point (console answers)
+_FLEET_RESOLVED = {}           # (base terrain, script text) -> the script in metres
+
+def grid_parse(v):
+    """'61,BM' (61BM, 61-BM, BM61, BM,61) or [61, 'BM'] -> (61, 'BM'); anything else -> None."""
+    try:
+        if isinstance(v, (list, tuple)):
+            if len(v) != 2:
+                return None
+            a, b = v
+            if isinstance(a, str) and not isinstance(b, str):
+                a, b = b, a
+            if isinstance(b, str) and isinstance(a, (int, float)) and not isinstance(a, bool) and float(a) == int(a) \
+                    and re.fullmatch(r'[A-Za-z]{1,2}', b.strip()):
+                return int(a), b.strip().upper()
+            return None
+        if not isinstance(v, str):
+            return None
+        m = _GRID_RX.match(v)
+        if not m:
+            return None
+        return (int(m.group(1)), m.group(2).upper()) if m.group(1) else (int(m.group(4)), m.group(3).upper())
+    except Exception:
+        return None
+
+def grid_on_map(terrain, row, letters):
+    n = grid_squares(terrain)
+    return 1 <= int(row) <= n and 0 <= grid_col(letters) < n
+
+def grid_span_text(terrain):
+    n = grid_squares(terrain)
+    return f'{n} x {n} squares: rows 1..{n}, columns A..{grid_letters(n - 1)}'
+
+def grid_sea_xy(terrain, row, letters):
+    """Where a ship goes when a script says map square (row, letters): (x, y, note) or None when the square holds no water.
+    note is '' for the middle of the square."""
+    cx, cy = grid_to_xy(row, letters, terrain)
+    if water_map(terrain) is None or water_room(terrain, cx, cy, GRID_SEA_ROOM_M):
+        return cx, cy, ''
+    best = None
+    for iy in range(-8, 8):                                # the 128 m cells of the square, short of its edge
+        for ix in range(-8, 8):
+            x = cx + 64.0 + ix * 128.0; y = cy + 64.0 + iy * 128.0
+            if not water_at(terrain, x, y):
+                continue
+            cl = next((r for r in (GRID_SEA_ROOM_M, 400.0, 250.0, 128.0) if water_room(terrain, x, y, r)), 0.0)
+            key = (-cl, (x - cx) ** 2 + (y - cy) ** 2)
+            if best is None or key < best[0]:
+                best = (key, x, y, cl)
+    if best is None:
+        return None
+    return best[1], best[2], (f'its middle is {"land" if not water_at(terrain, cx, cy) else "too close to land"} - the point '
+                              f'{math.hypot(best[1] - cx, best[2] - cy):.0f} m from it is used ({best[3]:.0f} m of sea room)')
+
+def sea_point(terrain, v):
+    """One point of a naval script -> ((x, y), note) or (None, why it is none)."""
+    try:
+        if isinstance(v, str):
+            s = v.strip()
+            try:
+                mk = sea_marks(terrain)
+            except Exception:
+                mk = {}
+            if s in mk:
+                return (float(mk[s][0]), float(mk[s][1])), ''
+        g = grid_parse(v)
+        if g is not None:
+            row, let = g
+            if not grid_on_map(terrain, row, let):
+                return None, f'square {row},{let} is not on this map ({grid_span_text(terrain)})'
+            p = grid_sea_xy(terrain, row, let)
+            if p is None:
+                return None, f'square {row},{let} is all land'
+            return (p[0], p[1]), (f'{row},{let}: {p[2]}' if p[2] else '')
+        if isinstance(v, str):
+            if ',' in s:
+                a, b = s.split(',', 1)
+                return (float(a), float(b)), ''
+            return None, f'{v!r} is neither a map square (like 61,BM), a ##mark label nor x,y'
+        if isinstance(v, (list, tuple)) and len(v) >= 2:
+            return (float(v[0]), float(v[1])), ''
+    except (TypeError, ValueError):
+        pass
+    return None, f'{v!r} is not a point - write [x, y], a map square like "61,BM" or a ##mark label'
+
+def sea_point_tok(terrain, toks, i=0):
+    """One point from console words, starting at toks[i]: ((x, y), words used) - or (None, 0), the reason in _SEA_POINT_WHY[0].
+    A ##mark label (1 word), a map square 61,BM (1 word) or 61 BM (2), x,y (1) or x y (2)."""
+    _SEA_POINT_WHY[0] = 'no position given'
+    if i >= len(toks):
+        return None, 0
+    tok = str(toks[i]); nxt = str(toks[i + 1]) if i + 1 < len(toks) else None
+    try:
+        marks = sea_marks(terrain)
+    except Exception:
+        marks = {}
+    if tok in marks:
+        return (float(marks[tok][0]), float(marks[tok][1])), 1
+    v = None; used = 0
+    if grid_parse(tok) is not None:
+        v, used = tok, 1
+    elif nxt is not None and tok.isdigit() and re.fullmatch(r'[A-Za-z]{1,2}', nxt):
+        v, used = f'{tok},{nxt}', 2
+    if used:
+        xy, why = sea_point(terrain, v)
+        if xy is None:
+            _SEA_POINT_WHY[0] = why
+            return None, 0
+        return xy, used
+    if ',' in tok:
+        try:
+            a, b = tok.split(',', 1)
+            return (float(a), float(b)), 1
+        except ValueError:
+            pass
+    try:
+        if nxt is not None:
+            return (float(tok), float(nxt)), 2
+    except ValueError:
+        pass
+    _SEA_POINT_WHY[0] = f'{tok!r} is neither x y, a map square (like 61,BM) nor a ##mark label'
+    return None, 0
+
+def _mark_used(terrain, tok, tok2=None):
+    """How many console words the point that starts with tok takes (1 or 2)."""
+    return sea_point_tok(terrain, [tok] + ([tok2] if tok2 is not None else []), 0)[1] or 2
+
+def _fleet_point_is_xy(p):
+    return isinstance(p, (list, tuple)) and len(p) >= 2 and all(isinstance(q, (int, float)) and not isinstance(q, bool) for q in p[:2])
+
+def fleet_script_resolve(terrain, d):
+    """A copy of a fleet script in which every point is world metres. Points written as [x, y] are handed on untouched; map
+    squares and marks are looked up for this terrain. A group with a point that cannot be read is switched off and carries
+    '_error'; '_errors' / '_notes' of the copy say what was wrong and which squares were not taken at their middle."""
+    out = dict(d); errs = []; notes = []; groups = []
+    for g in d.get('groups') or []:
+        if not isinstance(g, dict):
+            errs.append(f'a group that is not an object: {str(g)[:40]!r}'); continue
+        g2 = dict(g); nm = g.get('name'); bad = []; grid = False
+        if g.get('spawn') and not _fleet_point_is_xy(g['spawn']):
+            xy, why = sea_point(terrain, g['spawn'])
+            if xy is None:
+                bad.append(f'spawn: {why}')
+            else:
+                g2['spawn'] = [round(xy[0], 1), round(xy[1], 1)]; grid = True
+                if why:
+                    notes.append(f'group {nm!r} spawn {why}')
+        pv = g.get('patrol')
+        if isinstance(pv, str):                             # "61,BM 61,BQ 65,BQ 65,BM" (blanks, ; or > between the points)
+            pv = [w for w in re.split(r'[\s;>|]+', re.sub(r'\s*,\s*', ',', pv.strip())) if w]
+        if pv:
+            pts = []
+            for k, p in enumerate(pv):
+                if _fleet_point_is_xy(p):
+                    pts.append(p); continue
+                xy, why = sea_point(terrain, p)
+                if xy is None:
+                    bad.append(f'patrol point {k + 1}: {why}'); continue
+                pts.append([round(xy[0], 1), round(xy[1], 1)]); grid = True
+                if why:
+                    notes.append(f'group {nm!r} patrol point {k + 1} {why}')
+            g2['patrol'] = pts
+        if bad:
+            g2['_error'] = '; '.join(bad); g2['enabled'] = False; g2['spawn'] = None; g2['patrol'] = []
+            errs.append(f'group {nm!r}: ' + g2['_error'])
+        elif grid:
+            g2['_grid'] = True
+        groups.append(g2)
+    sts = d.get('stations')
+    if isinstance(sts, list):
+        st2 = []
+        for st in sts:
+            if isinstance(st, (list, tuple)) and len(st) >= 3 and all(isinstance(q, (int, float)) and not isinstance(q, bool) for q in st[:3]):
+                st2.append(st); continue
+            pt = None; half = 2200.0
+            try:
+                if isinstance(st, str):
+                    pt = st
+                elif isinstance(st, (list, tuple)) and len(st) == 3:
+                    pt = list(st[:2]); half = float(st[2])
+                elif isinstance(st, (list, tuple)) and len(st) == 2:
+                    if grid_parse(st) is not None:
+                        pt = list(st)
+                    else:
+                        pt = st[0]; half = float(st[1])
+            except (TypeError, ValueError):
+                pt = None
+            xy, why = sea_point(terrain, pt) if pt is not None else (None, 'write [x, y, half side], ["61,BM", half side] or "61,BM"')
+            if xy is None:
+                errs.append(f'station {st!r}: {why}'); continue
+            st2.append([round(xy[0], 1), round(xy[1], 1), half])
+        out['stations'] = st2
+    out['groups'] = groups; out['_errors'] = errs; out['_notes'] = notes
+    return out
+
+def fleet_script_resolved(terrain, d, text=None, where=''):
+    """fleet_script_resolve, done once per script text and terrain; what is wrong with a script is logged that once."""
+    try:
+        tb = int(_tbase(terrain))
+        key = (tb, text if isinstance(text, str) else json.dumps(d, sort_keys=True, default=str))
+        r = _FLEET_RESOLVED.get(key)
+        if r is None:
+            if len(_FLEET_RESOLVED) > 64:
+                _FLEET_RESOLVED.clear()
+            r = _FLEET_RESOLVED[key] = fleet_script_resolve(tb, d)
+            for e in r.get('_errors') or []:
+                log('FLEET', f'fleet script {where}(terrain {tb}): {e} - NOT raised [v968f13n]')
+            for n in r.get('_notes') or []:
+                log('FLEET', f'fleet script {where}(terrain {tb}): {n}')
+        return r
+    except Exception:
+        logx('FLEET', 'fleet script points could not be read - the script is used as written')
+        return d
+
+def fleet_script_check(rid, d):
+    """For the web arena page: (errors, notes) of a fleet script on this arena's map. Never raises."""
+    try:
+        r = fleet_script_resolve(int(_tbase(_probe_terrain_for_room(int(rid)))), d)
+        return list(r.get('_errors') or []), list(r.get('_notes') or [])
+    except Exception:
+        return [], []
+
+def fleet_grid_text(terrain, g):
+    """A group's points as the map names them: (spawn label or None, [patrol labels])."""
+    sp = g.get('spawn')
+    return (tc_grid(float(sp[0]), float(sp[1]), terrain) if sp else None,
+            [tc_grid(float(p[0]), float(p[1]), terrain) for p in (g.get('patrol') or [])])
 
 # --- v968f5b TASK GROUPS (fleet scripts) ---------------------------------------------------------------
 # Open-water maps have no ports to hang routes on (Alon 14:54: "other open water maps ... another
@@ -25497,6 +25741,9 @@ def fleet_script_for_room(rid):
         if txt and str(txt).strip():
             d = json.loads(txt) if isinstance(txt, str) else txt
             if isinstance(d, dict) and isinstance(d.get('groups'), list):
+                _res13n = globals().get('fleet_script_resolved')        # v968f13n: map squares and marks -> metres
+                if _res13n is not None:
+                    d = _res13n(_probe_terrain_for_room(rid), d, txt if isinstance(txt, str) else None, where=f'of room {rid} ')
                 return d, 'arena setting'
     except Exception as _e:
         log('FLEET', f'room {rid}: fleet_script setting unreadable ({_e}) - terrain file used')
@@ -25510,6 +25757,9 @@ def fleet_script_for_room(rid):
                 log('FLEET', f'fleet script for terrain {t}: {len(d["groups"])} group(s)')
         except Exception as _e:
             log('FLEET', f'fleet script for terrain {t} not loaded ({_e})')
+        _res13n = globals().get('fleet_script_resolved')                # v968f13n
+        if _res13n is not None and d.get('groups'):
+            d = _res13n(t, d, None, where=f'fleets_trn{t:02d}.json ')
         FLEET_SCRIPTS[t] = d
     return FLEET_SCRIPTS[t], f'mapdata/fleets_trn{t:02d}.json'
 
@@ -25611,6 +25861,8 @@ def fleet_front_station(rid, camp):
 def fleet_spawn(rid, g, reason='', respawn_after=None):
     """Raise one scripted task group. Returns the gid or None. respawn_after = seconds since the group of this name
     was lost (v968f12d): the team is told that it has respawned, with what and where."""
+    if g.get('_error'):                         # v968f13n: a point of its script could not be read
+        log('FLEET', f'room {rid}: group {g.get("name")!r} is not raised - {g["_error"]}'); return None
     camp = int(g.get('camp', 0))
     _c10k = rotation_camp_for(rid, camp)        # v968f10k: the group belongs to whoever sits in those waters this round
     if _c10k != camp:
@@ -25624,7 +25876,7 @@ def fleet_spawn(rid, g, reason='', respawn_after=None):
             g = dict(g)
             g['patrol'] = [[_x - _h, _y + _h], [_x + _h, _y + _h], [_x + _h, _y - _h], [_x - _h, _y - _h]]
             g['spawn'] = g['patrol'][0]; g['heading'] = 90; g['loop'] = True
-            log('FLEET', f'room {rid}: group {g.get("name")!r} (camp {camp}) takes station at the front: {tc_grid(_x, _y)} ({_x:.0f},{_y:.0f}), '
+            log('FLEET', f'room {rid}: group {g.get("name")!r} (camp {camp}) takes station at the front: {tc_grid(_x, _y, room=rid)} ({_x:.0f},{_y:.0f}), '
                          f'{_st11u[3] / 1000.0:.0f} km from the nearest enemy scene, {_st11u[4] / 1000.0:.0f} km from its own')
         else:
             log('FLEET', f'room {rid}: group {g.get("name")!r} (camp {camp}): no station at the front fits - the script\'s own patrol')
@@ -25701,7 +25953,7 @@ def fleet_spawn(rid, g, reason='', respawn_after=None):
             _oth12d = len(_all12d) - _car12d
             _parts12d = ([f'{_oth12d} ship{"" if _oth12d == 1 else "s"}'] if _oth12d else []) \
                       + ([f'{_car12d} carrier{"" if _car12d == 1 else "s"}'] if _car12d else [])
-            _grid12d = tc_grid(SHIPS[flag]['pos'][0], SHIPS[flag]['pos'][1])
+            _grid12d = tc_grid(SHIPS[flag]['pos'][0], SHIPS[flag]['pos'][1], room=rid)
             _line12d = f'AI: {FLEETS[gid]["name"]} has respawned with {" and ".join(_parts12d)} at {_grid12d}.'
             tc_say(rid, _line12d, camp=camp)
             log('FLEET', f'room {rid}: {_line12d[4:]} - {respawn_after / 60.0:.0f} min after the group was lost; said to camp {camp}')
@@ -25993,7 +26245,8 @@ def _ensure_fleets_locked(rid):
 def navy_console(args, by='console'):
     """navy list | script <room> | spawn <room> <group|all> | del <gid|all> | reload"""
     if not args:
-        return ['usage: navy list | script <room> | spawn <room> <group name|all> | del <gid|all> | reload | auto [on|off] | front [on|off|min <km>] | front <room> <camp> | respawn [hangar|script|<minutes>]']
+        return ['usage: navy list | script <room> | grid <room> | spawn <room> <group name|all> | del <gid|all> | reload | auto [on|off] | front [on|off|min <km>] | front <room> <camp> | respawn [hangar|script|<minutes>]',
+                '       points in a fleet script: [x, y] metres, a map square as the game map names it ("61,BM") or a ##mark label; `navy grid <room>` shows a script in map squares']
     v = args[0].lower()
     try:
         if v == 'auto':                                     # v968f11v
@@ -26010,7 +26263,7 @@ def navy_console(args, by='console'):
                 rid = int(args[1], 0); c = int(args[2], 0); st = fleet_front_station(rid, c)
                 if st is None:
                     return [f'room {rid} camp {c}: no station at the front (no "stations" in the script, no own or no enemy scene, or none fits)']
-                return [f'room {rid} camp {c}: the front station is {tc_grid(st[0], st[1])} ({st[0]:.0f},{st[1]:.0f}), a square of {2 * st[2] / 1000.0:.1f} km - '
+                return [f'room {rid} camp {c}: the front station is {tc_grid(st[0], st[1], room=rid)} ({st[0]:.0f},{st[1]:.0f}), a square of {2 * st[2] / 1000.0:.1f} km - '
                         f'{st[3] / 1000.0:.0f} km from the nearest enemy scene, {st[4] / 1000.0:.0f} km from its own']
             _onoff = 'ON' if FLEET_FRONT_ON else 'off (the patrol written in the script)'
             return [f'task groups whose script says "station": "front" are placed at the front when raised: {_onoff}; '
@@ -26055,6 +26308,29 @@ def navy_console(args, by='console'):
                            + ('NOT raised again after a loss ("respawn": false)' if fleet_no_respawn(g) else f'back {fleet_respawn_seconds(g) / 60.0:.0f} min after a loss')
                            + ('' if g.get('enabled', True) else ' (DISABLED)')
                            + (' - station: the front' if str(g.get('station') or '').lower() == 'front' else ''))
+                if g.get('_error'):                         # v968f13n
+                    out.append(f'      NOT RAISED - {g["_error"]}')
+                else:
+                    _sp13n, _pt13n = fleet_grid_text(_probe_terrain_for_room(rid), g)
+                    out.append(f'      on the map: spawn {_sp13n or (_pt13n[0] if _pt13n else "-")}, patrol ' + (' > '.join(_pt13n) or '-'))
+            for _e13n in (d.get('_errors') or []):
+                if not _e13n.startswith('group '):
+                    out.append(f'  NOT USED - {_e13n}')
+            for _n13n in (d.get('_notes') or []):
+                out.append(f'  note: {_n13n}')
+            return out
+        if v == 'grid' and len(args) >= 2:                  # v968f13n: the script's points as the map names them
+            rid = int(args[1], 0); d, src = fleet_script_for_room(rid); terr = _probe_terrain_for_room(rid)
+            out = [f'room {rid} (terrain {_tbase(terr)}, {grid_span_text(terr)}): the fleet script from {src} in map squares - '
+                   f'a square stands for its middle, up to 1.4 km from a point written in metres:']
+            for g in d.get('groups') or []:
+                if g.get('_error'):
+                    out.append(f'  {g.get("name")!r}: {g["_error"]}'); continue
+                _sp13n, _pt13n = fleet_grid_text(terr, g)
+                out.append(f'  {g.get("name")!r}: ' + (f'"spawn": "{_sp13n}", ' if _sp13n else '') + '"patrol": ' + json.dumps(_pt13n))
+            _st13n = d.get('stations') or []
+            if _st13n:
+                out.append(f'  {len(_st13n)} front station(s): ' + ' '.join(tc_grid(float(s_[0]), float(s_[1]), terr) for s_ in _st13n[:24]) + (' ..' if len(_st13n) > 24 else ''))
             return out
         if v == 'spawn' and len(args) >= 3:
             rid = int(args[1], 0); d, src = fleet_script_for_room(rid); want = ' '.join(args[2:])
@@ -26075,7 +26351,7 @@ def navy_console(args, by='console'):
                 return [f'deleted {sum(fleet_delete(g, by) for g in list(FLEETS))} ship(s)']
             return [f'deleted {fleet_delete(int(args[1], 0), by)} ship(s)']
         if v == 'reload':
-            FLEET_SCRIPTS.clear(); SEALANES.clear()
+            FLEET_SCRIPTS.clear(); SEALANES.clear(); _FLEET_RESOLVED.clear()
             return ['fleet scripts and sea lanes will be re-read from mapdata on next use']
     except Exception as e:
         return [f'navy: {e}']
@@ -27337,9 +27613,9 @@ def _sea_where(terrain, sidx=None, xy=None, name=None):
     if sidx is not None:
         s = tc_scene_xy(terrain, sidx)
         if s:
-            return f'{s[2].strip()} {tc_grid(s[0], s[1])}'
+            return f'{s[2].strip()} {tc_grid(s[0], s[1], terrain)}'
     if xy is not None:
-        return f'{name or "the beach"} {tc_grid(xy[0], xy[1])}'
+        return f'{name or "the beach"} {tc_grid(xy[0], xy[1], terrain)}'
     return '?'
 
 def sea_run_start(rid, camp, kind, src_port, land, payloads, reason='', escorts=None, meta=None):
@@ -27463,7 +27739,7 @@ def sea_on_ship_destroyed(onum, killer_name=None):
     is_tr = onum in run['ships']
     log('SEA', f'run {run["id"]}: {"transport" if is_tr else "escort"} 0x{onum:04x} destroyed by {killer_name or "?"}{what}')
     if is_tr and what:                                     # one line, to her own side, only when something went down with her
-        _sea_say(run, f'{tc_camp_tag(run["camp"])} transport lost at {tc_grid(sh["pos"][0], sh["pos"][1])}'
+        _sea_say(run, f'{tc_camp_tag(run["camp"])} transport lost at {tc_grid(sh["pos"][0], sh["pos"][1], room=sh.get("room"))}'
                       + (f' to {killer_name}' if killer_name else '') + f' -{what} went down with her')
     sh['payload'] = {}
     if is_tr and not _sea_alive(run):
@@ -27524,8 +27800,8 @@ def sea_land_tanks(run):
     column_goto(gid, txy[0], txy[1], TC_COLUMN_MPS)
     tcamp = scene_camp(terrain, target)
     who = f' triggered by {m["pilot"]}' if m.get('pilot') else ''
-    tc_say(rid, f'AI: {tc_ordinal(col["army"])} Army {tc_ordinal(col["battalion"])} Battalion landed at {tc_grid(lx, ly)} to {m["purpose"]} '
-                f'{tc_camp_tag(tcamp)} {txy[2].strip()} at {tc_grid(txy[0], txy[1])}{who}')
+    tc_say(rid, f'AI: {tc_ordinal(col["army"])} Army {tc_ordinal(col["battalion"])} Battalion landed at {tc_grid(lx, ly, terrain)} to {m["purpose"]} '
+                f'{tc_camp_tag(tcamp)} {txy[2].strip()} at {tc_grid(txy[0], txy[1], terrain)}{who}')
     try:
         tc_mission_lines(rid, camp, tcamp, m['purpose'], (lx, ly), txy, m.get('pilot'), sidx=target, gid=gid)
     except Exception:
@@ -27891,8 +28167,8 @@ def sea_beach_find(terrain, txy, comp=None, max_m=None, want=None, avoid=()):
     if len(_SEA_BEACH_CACHE) > 300:
         _SEA_BEACH_CACHE.clear()
     _SEA_BEACH_CACHE[key] = tuple(pick)
-    log('SEA', f'terrain {key[0]}: beaches for a landing near {tc_grid(txy[0], txy[1])} from the water map: '
-               + (', '.join(f'{tc_grid(o["tank_xy"][0], o["tank_xy"][1])} ({o["drive_m"] / 1000.0:.1f} km to drive)' for o in pick) or 'none')
+    log('SEA', f'terrain {key[0]}: beaches for a landing near {tc_grid(txy[0], txy[1], terrain)} from the water map: '
+               + (', '.join(f'{tc_grid(o["tank_xy"][0], o["tank_xy"][1], terrain)} ({o["drive_m"] / 1000.0:.1f} km to drive)' for o in pick) or 'none')
                + f' ({tried} shore cell(s) looked at within {rc * cc / 1000.0:.0f} km, {(time.perf_counter() - t0) * 1000.0:.0f} ms)')
     return [dict(h) for h in pick]
 
@@ -27986,7 +28262,7 @@ def sea_lift_plan(rid, terrain, camp, fsidx, target_sidx, n):
             if best is None or w < best[0]:
                 best = (w, p_, d, math.hypot(a_[0] - land['ship_xy'][0], a_[1] - land['ship_xy'][1]))
         if best is None:
-            why = why or f'no way by sea to the landing ({land["kind"]} {land.get("sidx") or land.get("name")} at {tc_grid(land["tank_xy"][0], land["tank_xy"][1])})'
+            why = why or f'no way by sea to the landing ({land["kind"]} {land.get("sidx") or land.get("name")} at {tc_grid(land["tank_xy"][0], land["tank_xy"][1], terrain)})'
             continue
         if best[2] > SEA_LIFT_MAX_M:
             why = why or f'{best[2] / 1000:.0f} km by sea is too far'
@@ -28070,15 +28346,15 @@ def sea_lift_start(rid, terrain, camp, cls, n, fsidx, target_sidx, purpose, pilo
             pass
     if run_id is None:
         log('SEA', f'room {rid}: camp {camp} tank lift to scene {target_sidx} not sailed: {why}')
-        tc_say(rid, f'AI: No ships available to carry tanks to {purpose} {tc_camp_tag(tcamp)} {txy[2].strip()} at {tc_grid(txy[0], txy[1])}', camp=camp)
+        tc_say(rid, f'AI: No ships available to carry tanks to {purpose} {tc_camp_tag(tcamp)} {txy[2].strip()} at {tc_grid(txy[0], txy[1], terrain)}', camp=camp)
         return None
     run = SEARUNS[run_id]
     who = f' triggered by {pilot}' if pilot else ''
     lw = _sea_where(terrain, plan['land'].get('sidx'), plan['land'].get('tank_xy'), plan['land'].get('name'))
     tc_say(rid, f'AI: {n_go} tanks embarking at {_sea_where(terrain, plan["embark"])} to {purpose} {tc_camp_tag(tcamp)} {txy[2].strip()} at '
-                f'{tc_grid(txy[0], txy[1])}, landing at {lw}{who}')
+                f'{tc_grid(txy[0], txy[1], terrain)}, landing at {lw}{who}')
     log('SEA', f'room {rid}: tank lift run {run_id}: {n_go} tank(s) class {cls} from factory {fsidx} via port {plan["embark"]} to {plan["land"]["kind"]} '
-               f'{plan["land"].get("sidx") or plan["land"].get("name")} at {tc_grid(plan["land"]["tank_xy"][0], plan["land"]["tank_xy"][1])} ({plan["sea_m"] / 1000:.0f} km by sea, '
+               f'{plan["land"].get("sidx") or plan["land"].get("name")} at {tc_grid(plan["land"]["tank_xy"][0], plan["land"]["tank_xy"][1], terrain)} ({plan["sea_m"] / 1000:.0f} km by sea, '
                f'{plan.get("straight_m", plan["sea_m"]) / 1000:.0f} km straight; {plan.get("drive_m", 0) / 1000:.1f} km to drive; mode {plan["mode"]}{plan["note"]}) - {purpose} scene {target_sidx}')
     return None
 
@@ -28659,7 +28935,7 @@ def land_bridges(terrain):
         if nobj:
             log('LAND', f'terrain {t}: {nobj} bridge object(s) in the tables -> {len(c["list"])} crossing(s) of the water map'
                         + (f', {c["dry"]} over ground the map calls dry' if c['dry'] else '')
-                        + (': ' + ', '.join(f'{q["name"]} {tc_grid(q["a"][0], q["a"][1])} {q["len"]:.0f} m' for q in c['list'][:12]) + (' ..' if len(c['list']) > 12 else '') if c['list'] else ''))
+                        + (': ' + ', '.join(f'{q["name"]} {tc_grid(q["a"][0], q["a"][1], terrain)} {q["len"]:.0f} m' for q in c['list'][:12]) + (' ..' if len(c['list']) > 12 else '') if c['list'] else ''))
     except Exception:
         logx('LAND', f'bridges of terrain {t} not read')
     return c
@@ -28841,10 +29117,10 @@ def land_way(terrain, a, b, budget=None, detour=None, quiet=False):
     _LAND_WAYS[key] = tuple(route) if route else route
     if route is None:
         if not detour and not quiet:                           # the choice of a beach tries many shores: not a line for each
-            log('LAND', f'terrain {key[0]}: no way over land {tc_grid(a[0], a[1])} -> {tc_grid(b[0], b[1])} ({why}, {ms:.0f} ms)')
+            log('LAND', f'terrain {key[0]}: no way over land {tc_grid(a[0], a[1], terrain)} -> {tc_grid(b[0], b[1], terrain)} ({why}, {ms:.0f} ms)')
     elif route and not detour and not quiet:
         nb = sum(1 for p in route if p[2] == 2)
-        log('LAND', f'terrain {key[0]}: way over land {tc_grid(a[0], a[1])} -> {tc_grid(b[0], b[1])}: {len(route)} point(s), '
+        log('LAND', f'terrain {key[0]}: way over land {tc_grid(a[0], a[1], terrain)} -> {tc_grid(b[0], b[1], terrain)}: {len(route)} point(s), '
                     f'{land_way_len(a, route, b) / 1000.0:.1f} km against {math.hypot(b[0] - a[0], b[1] - a[1]) / 1000.0:.1f} km straight'
                     + (f', over {nb} bridge(s)' if nb else ', round the water') + f' ({ms:.0f} ms)')
     return route
@@ -29081,19 +29357,19 @@ def land_console(args):
         r = land_way(terrain, a, b)
         d0 = math.hypot(b[0] - a[0], b[1] - a[1])
         if r is None:
-            return [f'room {rid}: no way over land from {tc_grid(a[0], a[1])} to {tc_grid(b[0], b[1])} ({d0 / 1000.0:.1f} km straight) - a tank would drive the straight line']
+            return [f'room {rid}: no way over land from {tc_grid(a[0], a[1], terrain)} to {tc_grid(b[0], b[1], terrain)} ({d0 / 1000.0:.1f} km straight) - a tank would drive the straight line']
         if not r:
-            return [f'room {rid}: the straight line {tc_grid(a[0], a[1])} -> {tc_grid(b[0], b[1])} is dry ({d0 / 1000.0:.1f} km)']
-        out = [f'room {rid}: way over land {tc_grid(a[0], a[1])} -> {tc_grid(b[0], b[1])}: {land_way_len(a, r, b) / 1000.0:.1f} km against {d0 / 1000.0:.1f} km straight']
+            return [f'room {rid}: the straight line {tc_grid(a[0], a[1], terrain)} -> {tc_grid(b[0], b[1], terrain)} is dry ({d0 / 1000.0:.1f} km)']
+        out = [f'room {rid}: way over land {tc_grid(a[0], a[1], terrain)} -> {tc_grid(b[0], b[1], terrain)}: {land_way_len(a, r, b) / 1000.0:.1f} km against {d0 / 1000.0:.1f} km straight']
         for p in r:
-            out.append(f'  ({p[0]:.0f},{p[1]:.0f}) {tc_grid(p[0], p[1])}' + ('  <- on to the bridge' if p[2] == 1 else '  <- off the bridge' if p[2] == 2 else ''))
+            out.append(f'  ({p[0]:.0f},{p[1]:.0f}) {tc_grid(p[0], p[1], terrain)}' + ('  <- on to the bridge' if p[2] == 1 else '  <- off the bridge' if p[2] == 2 else ''))
         return out
     br = land_bridges(terrain)
     out = [f'room {rid} terrain {_tbase(terrain)}: water awareness of tanks {"ON" if LAND_ON else "off"}, bridges {"used" if LAND_BRIDGES else "not used"}, '
            f'{len(br["list"])} crossing(s)' + (f' ({br["dry"]} more bridge object(s) over ground the map calls dry)' if br['dry'] else ''),
            '  ways: ' + ', '.join(f'{k} {v:.0f}' if isinstance(v, float) else f'{k} {v}' for k, v in LAND_STATS.items())]
     for n, q in enumerate(br['list'][:40]):
-        out.append(f'  {n:2d} {q["name"]:<16} {tc_grid(q["a"][0], q["a"][1])} ({q["a"][0]:.0f},{q["a"][1]:.0f}) - ({q["b"][0]:.0f},{q["b"][1]:.0f}) {q["len"]:.0f} m, {q["spans"]} span(s)')
+        out.append(f'  {n:2d} {q["name"]:<16} {tc_grid(q["a"][0], q["a"][1], terrain)} ({q["a"][0]:.0f},{q["a"][1]:.0f}) - ({q["b"][0]:.0f},{q["b"][1]:.0f}) {q["len"]:.0f} m, {q["spans"]} span(s)')
     return out
 
 # v968f11s [SEA ROOM] (Alon 12-06, a cruiser of the screen on the sand at 50,BX): a ship's waiting point was tested as ONE
@@ -29189,6 +29465,9 @@ def water_console(args):
                 if tok[1:].lower() in str(getattr(p, 'current_pilot', '')).lower() and getattr(p, '_pos_xy', None):
                     return (float(p._pos_xy[0]), float(p._pos_xy[1]))
             return None
+        _g13n = grid_parse(tok)                             # v968f13n: a map square = its middle
+        if _g13n is not None:
+            return grid_to_xy(_g13n[0], _g13n[1], terrain) if grid_on_map(terrain, _g13n[0], _g13n[1]) else None
         if ',' in tok:
             try:
                 x, y = tok.split(',', 1); return (float(x), float(y))
@@ -29215,10 +29494,10 @@ def water_console(args):
         if not wp:
             return [f'NO water way from ({a[0]:.0f},{a[1]:.0f}) to ({b[0]:.0f},{b[1]:.0f}) - a ship would sail the straight line']
         ln = sum(math.hypot(q[0] - p[0], q[1] - p[1]) for p, q in zip([a] + wp[:-1], wp))
-        return [f'({a[0]:.0f},{a[1]:.0f}) {tc_grid(a[0], a[1])} -> ({b[0]:.0f},{b[1]:.0f}) {tc_grid(b[0], b[1])}: '
+        return [f'({a[0]:.0f},{a[1]:.0f}) {tc_grid(a[0], a[1], terrain)} -> ({b[0]:.0f},{b[1]:.0f}) {tc_grid(b[0], b[1], terrain)}: '
                 + ('straight, the leg is clear' if len(wp) == 1 else f'{len(wp)} legs round the land')
                 + f', {ln / 1000.0:.1f} km (straight {math.hypot(b[0] - a[0], b[1] - a[1]) / 1000.0:.1f} km)'] + \
-               [f'  {k + 1}. ({p[0]:.0f},{p[1]:.0f}) {tc_grid(p[0], p[1])}' for k, p in enumerate(wp)]
+               [f'  {k + 1}. ({p[0]:.0f},{p[1]:.0f}) {tc_grid(p[0], p[1], terrain)}' for k, p in enumerate(wp)]
     xy = None
     if len(args) >= 3:
         try:
@@ -29234,7 +29513,7 @@ def water_console(args):
     for r in range(100, 5001, 100):                        # how far to the other kind
         if any(water_at(terrain, xy[0] + math.sin(k * 0.3927) * r, xy[1] + math.cos(k * 0.3927) * r) != w for k in range(16)):
             near = r; break
-    return [f'({xy[0]:.0f},{xy[1]:.0f}) {tc_grid(xy[0], xy[1])}: {"WATER" if w else "LAND"}; '
+    return [f'({xy[0]:.0f},{xy[1]:.0f}) {tc_grid(xy[0], xy[1], terrain)}: {"WATER" if w else "LAND"}; '
             + (f'{"land" if w else "water"} within about {near} m' if near else f'no {"land" if w else "water"} within 5 km')]
 
 # --- v968f11f SHIP GUNS COUNT ------------------------------------------------------------------------------------------------
@@ -29491,8 +29770,8 @@ def uboat_spawn(rid, camp, xy=None, reason='', free=False):
                   'born': now, 't': now, 'clear_at': 0.0, 'salvo_at': 0.0, 'think_at': now + 2.0, 'fish': [], 'target': None, 'hold': None, 'hits': 0,
                   'want_sub': False, 'diving': False}
     UBOAT_STATS['spawned'] += 1
-    log('UBOAT', f'room {rid}: U-boat 0x{on:04x} camp {camp} at ({xy[0]:.0f},{xy[1]:.0f}) {tc_grid(xy[0], xy[1])}, {UBOAT_TORPEDOES:g} torpedoes, '
-                 f'station {tc_grid(UBOATS[on]["station"][0], UBOATS[on]["station"][1])}, home port {home if home is not None else "none"} {reason}')
+    log('UBOAT', f'room {rid}: U-boat 0x{on:04x} camp {camp} at ({xy[0]:.0f},{xy[1]:.0f}) {tc_grid(xy[0], xy[1], terrain)}, {UBOAT_TORPEDOES:g} torpedoes, '
+                 f'station {tc_grid(UBOATS[on]["station"][0], UBOATS[on]["station"][1], terrain)}, home port {home if home is not None else "none"} {reason}')
     return on, None
 
 def uboat_home(on, why=''):
@@ -29666,12 +29945,12 @@ def uboat_tick(now):
         ub['want_sub'] = want
         if want and not ub.get('diving'):
             ub['diving'] = True; UBOAT_STATS['dives'] += 1
-            log('UBOAT', f'U-boat 0x{on:04x} camp {ub["camp"]} DIVES at {tc_grid(x, y)}' + (f' - {thr[1]} at {thr[0]:.0f} m' if thr else f' - {gthr[1]} 0x{gthr[2]:04x} at {gthr[0]:.0f} m' if gthr else ' (ordered)'))
+            log('UBOAT', f'U-boat 0x{on:04x} camp {ub["camp"]} DIVES at {tc_grid(x, y, room=ub.get("room"))}' + (f' - {thr[1]} at {thr[0]:.0f} m' if thr else f' - {gthr[1]} 0x{gthr[2]:04x} at {gthr[0]:.0f} m' if gthr else ' (ordered)'))
             if thr or gthr:                                # v968f11q: she was seen going down
                 asw_datum(ub['room'], on, (x, y), f'seen diving by {thr[1]}' if thr else f'seen diving by {gthr[1]} 0x{gthr[2]:04x}', now=now)
         elif not want and ub.get('diving'):
             ub['diving'] = False
-            log('UBOAT', f'U-boat 0x{on:04x} camp {ub["camp"]} comes up at {tc_grid(x, y)}')
+            log('UBOAT', f'U-boat 0x{on:04x} camp {ub["camp"]} comes up at {tc_grid(x, y, room=ub.get("room"))}')
         cap = min(float(UBOAT_SUB_MPS if z < -1.0 else UBOAT_SURF_MPS), ship_phys(sh['class'])['vmax'])
         dr = sh.get('drive')
         if dr and dr.get('route') and abs(dr.get('mps', cap) - cap) > 0.05:
@@ -29687,7 +29966,7 @@ def uboat_tick(now):
             if _rnd.randrange(100) < int(UBOAT_TORP_HIT_PCT):
                 ub['hits'] += 1; UBOAT_STATS['hits'] += 1
                 _who = f'{tc_camp_tag(ub["camp"])} submarine'
-                _what = f'the {tc_camp_tag(tgt["camp"])} {SHIP_PRETTY.get(ship_family(tgt["class"]), "ship")} at {tc_grid(tgt["pos"][0], tgt["pos"][1])}'
+                _what = f'the {tc_camp_tag(tgt["camp"])} {SHIP_PRETTY.get(ship_family(tgt["class"]), "ship")} at {tc_grid(tgt["pos"][0], tgt["pos"][1], room=tgt.get("room"))}'
                 if UBOAT_WARN:
                     tgt['_kill_text'] = f'{_who} has torpedoed and sunk {_what}.'      # said by the kill line if this hit destroys her
                 ship_apply_hit(fish[1], tgt, int(UBOAT_TORP_POWER) - SHIP_SPD_ARMOUR.get(ship_family(tgt['class']), 50),
@@ -29877,11 +30156,11 @@ def _asw_assign(bon, h, now):
         sh['drive'] = None                                 # off her station: the hunt gives her the routes from here
         n += 1
         log('ASW', f'room {h["room"]}: {sh["name"]} 0x{on:04x} camp {sh["camp"]} takes up the hunt of U-boat 0x{bon:04x} camp {h["camp"]} - {h["why"]}, '
-                   f'datum {tc_grid(h["datum"][0], h["datum"][1])}, {d:.0f} m away, {sh["_dc"]} depth charges'
+                   f'datum {tc_grid(h["datum"][0], h["datum"][1], room=h.get("room"))}, {d:.0f} m away, {sh["_dc"]} depth charges'
                    + (' (leaves her station)' if h['hunters'][on]['station'] else ''))
         if not h.get('said'):
             h['said'] = True
-            _asw_say(h['room'], f'{_asw_name(sh)} is hunting a {tc_camp_tag(h["camp"])} submarine at {tc_grid(h["datum"][0], h["datum"][1])}.')
+            _asw_say(h['room'], f'{_asw_name(sh)} is hunting a {tc_camp_tag(h["camp"])} submarine at {tc_grid(h["datum"][0], h["datum"][1], room=h.get("room"))}.')
     return n
 
 def asw_datum(rid, bon, xy, why, now=None):
@@ -29960,7 +30239,7 @@ def _asw_attack(bon, B, ub, on, S, st, h, d, now):
     h['patterns'] += 1; ASW_STATS['patterns'] += 1
     f = max(0.0, min(1.0, (ASW_DC_REACH_M - d) / max(1.0, ASW_DC_REACH_M - ASW_DC_CORE_M)))
     luck = _rnd.uniform(0.3, 1.0); pct = ASW_DC_PCT * f * luck
-    grid = tc_grid(B['pos'][0], B['pos'][1]); note = 'too far off to hurt her'
+    grid = tc_grid(B['pos'][0], B['pos'][1], room=B.get('room')); note = 'too far off to hurt her'
     if pct >= 1.0:
         P = ship_dmg_params(B)
         power = int(P['armour']) + int(float(P['max']) * pct / 100.0) + 1
@@ -30078,7 +30357,7 @@ def asw_console(args):
                '  stats: ' + ', '.join(f'{k} {v}' for k, v in ASW_STATS.items() if not k.startswith('_'))]
         t = time.time()
         for bon, h in ASW_HUNTS.items():
-            out.append(f'  room {h["room"]}: U-boat 0x{bon:04x} camp {h["camp"]} hunted for {t - h["born"]:.0f} s ({h["why"]}); datum {tc_grid(h["datum"][0], h["datum"][1])} '
+            out.append(f'  room {h["room"]}: U-boat 0x{bon:04x} camp {h["camp"]} hunted for {t - h["born"]:.0f} s ({h["why"]}); datum {tc_grid(h["datum"][0], h["datum"][1], room=h.get("room"))} '
                        f'{t - h["contact_t"]:.0f} s old; {h["patterns"]} pattern(s), {h["hits"]} told; hunters: '
                        + (', '.join(f'{SHIPS[o]["name"]} 0x{o:04x} ({SHIPS[o].get("_dc", ASW_CHARGES)} charges)' for o in h['hunters'] if o in SHIPS) or 'none'))
         return out
@@ -30130,7 +30409,7 @@ def uboat_console(args, by='console'):
             sh = SHIPS.get(on)
             if sh is None:
                 continue
-            out.append(f'0x{on:04x} room {ub["room"]} camp {ub["camp"]} {ub["state"]} at ({sh["pos"][0]:.0f},{sh["pos"][1]:.0f}) {tc_grid(sh["pos"][0], sh["pos"][1])} '
+            out.append(f'0x{on:04x} room {ub["room"]} camp {ub["camp"]} {ub["state"]} at ({sh["pos"][0]:.0f},{sh["pos"][1]:.0f}) {tc_grid(sh["pos"][0], sh["pos"][1], room=ub.get("room"))} '
                        f'depth {max(0.0, -sh["pos"][2]):.0f} m, {sh.get("_v", 0.0):.1f} m/s, {ub["torps"]} torpedoes, {len(ub["fish"])} running, {ub["hits"]} hit(s), '
                        f'target {("0x%04x" % ub["target"]) if ub["target"] is not None else "none"}'
                        + (', destroyed' if sh.get('damaged') or sh.get('dead') else '')
@@ -30230,8 +30509,8 @@ def sea_battle(rid, centre=None, by='console', force=False):
         made.append(on)
         out.append(f'  camp {camp} {SHIPS[on]["name"]} 0x{on:04x} at ({x:.0f},{y:.0f})')
     SEA_BATTLE[rid] = made
-    log('SEA', f'room {rid}: test battle staged by {by} at ({cx:.0f},{cy:.0f}) {tc_grid(cx, cy)}: {len(made)} ship(s), camps {a} and {b}')
-    return [f'test battle at ({cx:.0f},{cy:.0f}) {tc_grid(cx, cy)}, camp {a} against camp {b}: {len(made)} ship(s), all inside each other\'s range'] + out + [
+    log('SEA', f'room {rid}: test battle staged by {by} at ({cx:.0f},{cy:.0f}) {tc_grid(cx, cy, terrain)}: {len(made)} ship(s), camps {a} and {b}')
+    return [f'test battle at ({cx:.0f},{cy:.0f}) {tc_grid(cx, cy, terrain)}, camp {a} against camp {b}: {len(made)} ship(s), all inside each other\'s range'] + out + [
             '  watch the log tags SHIPGUN, SHIPHIT, UBOAT; `sea uboat list`; first torpedoes arrive after about 80 s',
             f'  faster gunnery: `sea guns hit 60 30` (now {SHIP_GUN_HIT_NEAR_PCT:g} {SHIP_GUN_HIT_FAR_PCT:g}); remove everything: `sea battle clear`']
 
@@ -30347,9 +30626,9 @@ def sea_console(args, by='console'):
                 _mc = int(((_pp or {}).get('caps') or {}).get('metal', 0)); _at = int(_mc * UNITS_METAL_RESERVE) + unit_metal_cost('ship')
                 _bld = ('at the cap - not building' if u >= unit_cap('ship') else
                         (f'builds the next at {_at} kg' if _at <= _mc else f'CANNOT build: needs {_at} kg, its metal store holds {_mc} kg (metal factory down?)'))
-                out.append(f'  port {sidx} at {tc_grid(x, y)} on {landmass_of(terrain, sidx)}: camp {camp}, {u} ship unit(s), stock '
+                out.append(f'  port {sidx} at {tc_grid(x, y, terrain)} on {landmass_of(terrain, sidx)}: camp {camp}, {u} ship unit(s), stock '
                            + (f'{_fr:.0%}' if _fr is not None else '?') + f', metal {int((_st or {}).get("metal", 0))}/{_mc} kg ({_bld}); {_w}')
-            out.append(f'  beaches: {[(b[3], tc_grid(b[1], b[2]), b[4]) for b in sea_beaches(terrain)] or "none marked"}')
+            out.append(f'  beaches: {[(b[3], tc_grid(b[1], b[2], terrain), b[4]) for b in sea_beaches(terrain)] or "none marked"}')
             return out
         if v == 'supply' and len(args) >= 4:
             rid = int(args[1], 0); a = int(args[2]); b = int(args[3]); terrain = _probe_terrain_for_room(rid)
@@ -30388,7 +30667,7 @@ def sea_console(args, by='console'):
             if not txy:
                 return [f'no scene {target} on this terrain']
             cfg = sea_cfg(rid); lt = landmass_of(terrain, target)
-            out = [f'room {rid} terrain {int(_tbase(terrain))}: target scene {target} {txy[2].strip()} at {tc_grid(txy[0], txy[1])} on {lt or "(no lands known - one land)"}; '
+            out = [f'room {rid} terrain {int(_tbase(terrain))}: target scene {target} {txy[2].strip()} at {tc_grid(txy[0], txy[1], terrain)} on {lt or "(no lands known - one land)"}; '
                    f'landing mode {cfg["lift"]}, friendly-port range {cfg["port_range_m"] / 1000.0:.0f} km; lands from '
                    f'{"the water map" if landmass_from_map(terrain) else ("the sea-lanes file" if lt else "nothing")}']
             if lt is None:
@@ -30415,7 +30694,7 @@ def sea_console(args, by='console'):
             rid = int(args[1], 0); terrain = _probe_terrain_for_room(rid); sl = sealanes(terrain); bl = sl.setdefault('beaches', [])
             w = args[2].lower()
             if w == 'list':
-                return [f'{b[0] + 1}: {b[3]} at ({b[1]:.0f},{b[2]:.0f}) {tc_grid(b[1], b[2])} on {b[4]}'
+                return [f'{b[0] + 1}: {b[3]} at ({b[1]:.0f},{b[2]:.0f}) {tc_grid(b[1], b[2], terrain)} on {b[4]}'
                         + (f', ship stops at ({b[5][0]:.0f},{b[5][1]:.0f})' if b[5] else f', ship stops {SEA_BEACH_STANDOFF_M:g} m off toward her port')
                         for b in sea_beaches(terrain)] or ['no beaches marked']
             if w == 'sea' and len(args) >= 5:              # where the ship stops off that beach
@@ -30424,15 +30703,15 @@ def sea_console(args, by='console'):
                 if not (0 <= i < len(bl)) or xy is None:
                     return ['no such beach number / unknown mark']
                 bl[i]['sea'] = [round(xy[0], 1), round(xy[1], 1)]; sealanes_save(terrain)
-                return [f'beach {bl[i].get("name")!r}: the ship stops at {tc_grid(xy[0], xy[1])}']
+                return [f'beach {bl[i].get("name")!r}: the ship stops at {tc_grid(xy[0], xy[1], terrain)}']
             if w == 'add' and len(args) >= 4:
                 xy = _mark_xy(terrain, args[3], args[4] if len(args) > 4 else None)
                 if xy is None:
                     return [f'unknown mark {args[3]!r} - fly over the waterline and type ##mark <label>, or give x y']
-                used = 1 if args[3] in sea_marks(terrain) else 2
+                used = _mark_used(terrain, args[3], args[4] if len(args) > 4 else None)
                 name = ' '.join(args[3 + used:]) or (args[3] if used == 1 else f'beach {len(bl) + 1}')
                 bl.append({'name': name, 'xy': [round(xy[0], 1), round(xy[1], 1)]}); sealanes_save(terrain)
-                return [f'beach {name!r} at {tc_grid(xy[0], xy[1])} saved ({len(bl)} on this terrain)']
+                return [f'beach {name!r} at {tc_grid(xy[0], xy[1], terrain)} saved ({len(bl)} on this terrain)']
             if w == 'del' and len(args) >= 4:
                 i = int(args[3]) - 1
                 if 0 <= i < len(bl):
@@ -30470,6 +30749,9 @@ def build_ships_65(room_id, viewer_camp=None):
             continue
         if 'sub_z' in sh and _uboat_under(sh) and viewer_camp != sh.get('camp'):
             continue                                       # v968f11e: a submerged U-boat is not in the enemy's list
+        if not (globals().get('map_icon_shown') or (lambda *_a, **_k: True))(                # v968f13o: this arena's map icons
+                room_id, 'carriers' if sh.get('faf') else ('subs' if 'sub_z' in sh else 'ships'), sh.get('camp'), viewer_camp):
+            continue
         faf = int(sh.get('faf') or 0)
         closed = bool(sh.get('damaged') or sh.get('deck_closed'))
         try:
@@ -30520,21 +30802,26 @@ def ship_console(args, by='console'):
                 '       ship goto <onum> <x> <y> [mps] | route <onum> <mps> x1 y1 x2 y2 .. | stop <onum|all> | ports <room> | sail <onum> <from_port> <to_port> [mps] | phys [..] | ahead <s> | wirehold [on|off]',
                 '       ship damage [on|off] | hit <onum> <power> [box 0-3] | sink <onum> [now] | repair <onum|all> | strength <pct> | sinkdelay <s> | wreck <s> | relay|killline|deck|ff on|off',
                 '       ship smoke <onum> <box 0-3> <state 0-5> | smokemsg on|off | z <onum> <m>   (boxes: 0 port fore, 1 starboard fore, 2 port aft, 3 starboard aft)',
-                '       ship marks <room> [set <label> <x> <y> | del <label>] | grid <room> <row> <letters> | port <room> <scene> anchor <mark|x y> | port <room> <scene> approach <mark ..> | lane <room> <from> <to> <mark ..|del>']
+                '       ship marks <room> [set <label> <x> <y> | del <label>] | grid <room> <row> <letters> | port <room> <scene> anchor <mark|x y> | port <room> <scene> approach <mark ..> | lane <room> <from> <to> <mark ..|del>',
+                '       a position (<x> <y>, <mark>) may be x y in metres, a map square as the game map names it (61,BM) or a ##mark label; ship grid <room> <square> shows a square']
     v = args[0].lower()
     try:
         if v == 'classes':
             if not SHIP_CLASSES:
                 return ['ship classes: (none - run fa_dump_tank_tables.py v11 in an arena whose map has ships, copy tank_tables.json to mapdata, restart)']
             return ['ship classes: ' + ', '.join(f'{k}={n}' for k, n in sorted(SHIP_CLASSES.items())), 'aliases: ' + ' '.join(sorted(SHIP_ALIASES))]
-        if v == 'spawn' and len(args) >= 5:
-            rid = int(args[1], 0); x = float(args[3]); y = float(args[4])
-            camp = int(args[5]) if len(args) > 5 else 0; hdg = float(args[6]) if len(args) > 6 else 0.0
+        if v == 'spawn' and len(args) >= 4:
+            rid = int(args[1], 0)
+            _xy13n, _u13n = sea_point_tok(_probe_terrain_for_room(rid), args, 3)      # v968f13n: x y | 61,BM | mark
+            if _xy13n is None:
+                return [f'ship spawn: {_SEA_POINT_WHY[0]}. ship spawn <room> <class> <x y | map square like 61,BM | ##mark label> [camp] [hdg]']
+            x, y = _xy13n; _r13n = args[3 + _u13n:]
+            camp = int(_r13n[0]) if len(_r13n) > 0 else 0; hdg = float(_r13n[1]) if len(_r13n) > 1 else 0.0
             # v968f10s: say on the console WHY a spawn is refused (it was 'spawn refused (see SHIP log)')
             _act = room_active_camp_names(rid)
             if _act and camp not in _act:
                 return [f'ship spawn: camp {camp} does not play in room {rid} - its camps are '
-                        + ', '.join(f'{c} ({_act[c][0] or tc_camp_tag(c)})' for c in sorted(_act)) + f'. Put the camp after x y: ship spawn {rid} {args[2]} {args[3]} {args[4]} <camp>']
+                        + ', '.join(f'{c} ({_act[c][0] or tc_camp_tag(c)})' for c in sorted(_act)) + f'. Put the camp after the position: ship spawn {rid} {" ".join(args[2:3 + _u13n])} <camp>']
             if not tank_consts_ok():
                 return ['ship spawn: the position constants are missing (mapdata/tank_tables.json) - no AI object can be created']
             cls = ship_class_lookup(args[2], camp)
@@ -30563,13 +30850,28 @@ def ship_console(args, by='console'):
             if args[1].lower() == 'all':
                 return [f'deleted {sum(1 for o in list(SHIPS) if delete_ship(o, by))} ship(s)']
             return [f'deleted -> {delete_ship(int(args[1], 0), by)} session(s)']
-        if v == 'goto' and len(args) >= 4:
-            on = int(args[1], 0); mps = float(args[4]) if len(args) > 4 else None
-            _gp = water_route(_probe_terrain_for_room(SHIPS[on]['room']), SHIPS[on]['pos'], (float(args[2]), float(args[3]))) if on in SHIPS else [(float(args[2]), float(args[3]))]   # v968f11i
+        if v == 'goto' and len(args) >= 3:
+            on = int(args[1], 0)
+            if on not in SHIPS:
+                return ['no such ship']
+            _t13n = _probe_terrain_for_room(SHIPS[on]['room'])
+            _xy13n, _u13n = sea_point_tok(_t13n, args, 2)                             # v968f13n: x y | 61,BM | mark
+            if _xy13n is None:
+                return [f'ship goto: {_SEA_POINT_WHY[0]}. ship goto <onum> <x y | map square like 61,BM | ##mark label> [mps]']
+            mps = float(args[2 + _u13n]) if len(args) > 2 + _u13n else None
+            _gp = water_route(_t13n, SHIPS[on]['pos'], _xy13n)   # v968f11i
             ok = ship_set_route(on, _gp, mps, reason=f'({by} goto' + (f', {len(_gp)} legs round the land)' if len(_gp) > 1 else ')'))
-            return [f'0x{on:04x} under way to ({float(args[2]):.0f},{float(args[3]):.0f}) at {SHIPS[on]["drive"]["mps"]:.1f} m/s' if ok else 'no such ship']
-        if v == 'route' and len(args) >= 5:
-            on = int(args[1], 0); mps = float(args[2]); pts = [(float(args[i]), float(args[i + 1])) for i in range(3, len(args) - 1, 2)]
+            return [f'0x{on:04x} under way to {tc_grid(_xy13n[0], _xy13n[1], _t13n)} ({_xy13n[0]:.0f},{_xy13n[1]:.0f}) at {SHIPS[on]["drive"]["mps"]:.1f} m/s' if ok else 'no such ship']
+        if v == 'route' and len(args) >= 4:
+            on = int(args[1], 0); mps = float(args[2])
+            if on not in SHIPS:
+                return ['no such ship / no points']
+            _t13n = _probe_terrain_for_room(SHIPS[on]['room']); pts = []; _i13n = 3
+            while _i13n < len(args):                                                  # v968f13n: each point x y | 61,BM | mark
+                _xy13n, _u13n = sea_point_tok(_t13n, args, _i13n)
+                if _xy13n is None:
+                    return [f'ship route: point {len(pts) + 1}: {_SEA_POINT_WHY[0]}. ship route <onum> <mps> <point> <point> ..  (a point: x y | 61,BM | ##mark label)']
+                pts.append(_xy13n); _i13n += _u13n
             ok = ship_set_route(on, pts, mps, reason=f'({by} route)')
             return [f'0x{on:04x} under way, {len(pts)} waypoint(s)' if ok else 'no such ship / no points']
         if v == 'stop' and len(args) >= 2:
@@ -30640,13 +30942,26 @@ def ship_console(args, by='console'):
                 _gone = m.pop(args[3], None) is not None
                 json.dump(m, open(_marks_path(terr), 'w'), indent=1)
                 return [f'mark {args[3]!r} {"removed" if _gone else "not found"}']
-            if len(args) >= 6 and args[2].lower() == 'set':
-                sea_mark_set(terr, args[3], float(args[4]), float(args[5])); return [f'mark {args[3]!r} = {m[args[3]]}']
-            return [f'terrain {_tbase(terr)}: {len(m)} mark(s)'] + [f'  {k}: {xy[0]:.0f},{xy[1]:.0f} (grid {tc_grid(xy[0], xy[1])})' for k, xy in m.items()] \
+            if len(args) >= 5 and args[2].lower() == 'set':
+                _xy13n, _u13n = sea_point_tok(terr, args, 4)                          # v968f13n: also from a map square
+                if _xy13n is None:
+                    return [f'ship marks: {_SEA_POINT_WHY[0]}']
+                sea_mark_set(terr, args[3], _xy13n[0], _xy13n[1]); return [f'mark {args[3]!r} = {m[args[3]]} (grid {tc_grid(_xy13n[0], _xy13n[1], terr)})']
+            return [f'terrain {_tbase(terr)}: {len(m)} mark(s)'] + [f'  {k}: {xy[0]:.0f},{xy[1]:.0f} (grid {tc_grid(xy[0], xy[1], terr)})' for k, xy in m.items()] \
                    + ['usage: ##mark <label> in the arena (over the spot) | ship marks <room> [set <label> <x> <y> | del <label>]']
-        if v == 'grid' and len(args) >= 4:
-            x, y = grid_to_xy(int(args[2]), args[3])
-            return [f'map square {int(args[2])},{args[3].upper()} centre = {x:.0f},{y:.0f} (2 km squares; check: {tc_grid(x, y)})']
+        if v == 'grid' and len(args) >= 3:                  # v968f13n: on the arena's own map, and where a ship would go
+            rid = int(args[1], 0); terr = _probe_terrain_for_room(rid)
+            _g13n = grid_parse(args[2]) or (grid_parse(f'{args[2]},{args[3]}') if len(args) > 3 else None)
+            if _g13n is None:
+                return ['usage: ship grid <room> <square>   e.g. ship grid 252 61,BM']
+            if not grid_on_map(terr, _g13n[0], _g13n[1]):
+                return [f'square {_g13n[0]},{_g13n[1]} is not on the map of room {rid} (terrain {_tbase(terr)}: {grid_span_text(terr)})']
+            x, y = grid_to_xy(_g13n[0], _g13n[1], terr); _w13n = water_at(terr, x, y); _p13n = grid_sea_xy(terr, _g13n[0], _g13n[1])
+            return [f'room {rid} (terrain {_tbase(terr)}, {grid_span_text(terr)}): map square {_g13n[0]},{_g13n[1]} middle = {x:.0f},{y:.0f} '
+                    f'({"no water map" if _w13n is None else "water" if _w13n else "LAND"}; check: {tc_grid(x, y, terr)})',
+                    ('  a ship sent to this square goes to its middle' if _p13n is not None and not _p13n[2] else
+                     f'  a ship sent to this square: {_p13n[2]} -> {_p13n[0]:.0f},{_p13n[1]:.0f}' if _p13n is not None else
+                     '  the square is all land - a script that names it for a ship is refused')]
         if v == 'port' and len(args) >= 5:
             rid = int(args[1], 0); terr = _probe_terrain_for_room(rid); sidx = int(args[2]); sl = sealanes(terr)
             if not any(i == sidx for i, _x, _y, _c in ship_ports(terr)):
@@ -30666,7 +30981,7 @@ def ship_console(args, by='console'):
                     xy = _mark_xy(terr, toks[i], toks[i + 1] if i + 1 < len(toks) else None)
                     if xy is None:
                         return [f'unknown mark {toks[i]!r}']
-                    pts.append([round(xy[0], 1), round(xy[1], 1)]); i += 1 if toks[i] in sea_marks(terr) else 2
+                    pts.append([round(xy[0], 1), round(xy[1], 1)]); i += _mark_used(terr, toks[i], toks[i + 1] if i + 1 < len(toks) else None)
                 pp['approach'] = pts
             else:
                 return ['usage: ship port <room> <scene> anchor <mark|x y> | approach <mark> [mark ..] (in order, anchor -> open sea)']
@@ -30682,14 +30997,18 @@ def ship_console(args, by='console'):
                 xy = _mark_xy(terr, toks[i], toks[i + 1] if i + 1 < len(toks) else None)
                 if xy is None:
                     return [f'unknown mark {toks[i]!r}']
-                pts.append([round(xy[0], 1), round(xy[1], 1)]); i += 1 if toks[i] in sea_marks(terr) else 2
+                pts.append([round(xy[0], 1), round(xy[1], 1)]); i += _mark_used(terr, toks[i], toks[i + 1] if i + 1 < len(toks) else None)
             sl['lanes'] = [ln for ln in sl['lanes'] if {int(ln.get('from', -1)), int(ln.get('to', -1))} != {a, b}]
             sl['lanes'].append({'from': a, 'to': b, 'points': pts})
             sealanes_save(terr)
             route, note = ship_lane_route(terr, a, b)
             return [f'lane {a} <-> {b}: {len(pts)} open-sea point(s) saved; full route {a}->{b} = {len(route or [])} waypoint(s) ({note})']
-        if v == 'move' and len(args) >= 4:
-            s_ = SHIPS[int(args[1], 0)]; s_['pos'] = (float(args[2]), float(args[3]), s_['pos'][2])
+        if v == 'move' and len(args) >= 3:
+            s_ = SHIPS[int(args[1], 0)]
+            _xy13n, _u13n = sea_point_tok(_probe_terrain_for_room(s_['room']), args, 2)   # v968f13n: x y | 61,BM | mark
+            if _xy13n is None:
+                return [f'ship move: {_SEA_POINT_WHY[0]}']
+            s_['pos'] = (_xy13n[0], _xy13n[1], s_['pos'][2])
             return [f'moved -> {ship_broadcast_state(int(args[1], 0))} session(s)']
         if v == 'hdg' and len(args) >= 3:
             s_ = SHIPS[int(args[1], 0)]; s_['hdg'] = math.radians(float(args[2]))
@@ -31512,7 +31831,7 @@ def _desync_check(s, victim_s):
     _line = (f'{s.current_pilot} scored a hit on {victim_s.current_pilot} while the server has them '
              f'{_d / 1000.0:.2f} km apart (shooter frame {now - getattr(s, "last_telem_time", 0):.1f}s old, '
              f'victim frame {now - getattr(victim_s, "last_telem_time", 0):.1f}s old; shooter at '
-             f'{tc_grid(_sp[0], _sp[1])}, victim at {tc_grid(_vp[0], _vp[1])})')
+             f'{tc_grid(_sp[0], _sp[1], sess=s)}, victim at {tc_grid(_vp[0], _vp[1], sess=s)})')
     log('DESYNC', _line + f' - tracing both for {DESYNC_TRACE_S:.0f}s')
     s._relay_trace_until = now + DESYNC_TRACE_S
     victim_s._relay_trace_until = now + DESYNC_TRACE_S
@@ -31814,14 +32133,59 @@ def tc_camp_scene_count(terrain, camp):
 
 TC_MAP_HALF          = 131072.0 # MapCoord.cpp: half the map edge (2^N/2); 131072 verified on trn02
 
-def tc_grid(x, y):
+# v968f13n [THE MAP'S OWN SIZE]. MapCoord.cpp (FUN_00495530) does not use a fixed half edge: it is (1 << N) >> 1 with N =
+# DAT_00c7f75c, which Trn.cpp (FUN_0055f040, 0x55f19f) loads from the terrain's record when the terrain is loaded (15..20
+# allowed). The fixed 131072 below is N = 18, right for the 262 km maps only. The edge of each map is the edge of its water map
+# (fa_watermap.py took it from the terrain file): 65 km maps (N 16), 131 km (N 17), 262 km (N 18), 524 km (N 19). On a 131 km
+# map the old labels were 32 squares off in both directions, on a 65 km map 48, on the 524 km maps 64 the other way.
+# A caller that names the map (terrain, or room) gets the map's own squares; one that does not gets what it always got.
+MAP_SQUARE_M = 2048.0
+MAP_HALF_BY_TERRAIN = {7: 32768, 9: 32768, 24: 32768, 39: 32768, 45: 32768, 48: 32768,
+                       1: 65536, 5: 65536, 13: 65536, 14: 65536, 15: 65536, 16: 65536, 29: 65536, 30: 65536,
+                       2: 131072, 3: 131072, 4: 131072, 6: 131072, 8: 131072, 10: 131072, 11: 131072, 12: 131072, 17: 131072,
+                       19: 131072, 22: 131072, 23: 131072, 38: 131072, 49: 131072, 50: 131072, 51: 131072,
+                       60: 262144, 61: 262144}
+
+def map_half(terrain=None, room=None):
+    """Half the edge of a map in metres (the table above; else its water map; else the 262 km default). Never raises."""
+    try:
+        if terrain is None and room is not None:
+            terrain = _probe_terrain_for_room(room)
+        if terrain is None:
+            return TC_MAP_HALF
+        tb = int(_tbase(terrain))
+        h = MAP_HALF_BY_TERRAIN.get(tb)
+        if h is None:
+            m = water_map(tb)
+            h = -float(m['x0']) if m else None
+        return float(h) if h and h > 0 else TC_MAP_HALF
+    except Exception:
+        return TC_MAP_HALF
+
+def grid_squares(terrain):
+    """How many 2 km squares the map has along an edge (32, 64, 128 or 256)."""
+    return int(round(2.0 * map_half(terrain) / MAP_SQUARE_M))
+
+def grid_letters(col):
+    col = int(col)
+    return chr(65 + col) if col < 26 else chr(65 + (col - 26) // 26) + chr(65 + (col - 26) % 26)
+
+def grid_col(letters):
+    letters = str(letters).upper()
+    return (ord(letters[0]) - 65) if len(letters) == 1 else (ord(letters[0]) - 65) * 26 + (ord(letters[1]) - 65) + 26
+
+def tc_grid(x, y, terrain=None, room=None, sess=None):
     """World -> map grid label, inverse of the client's MapCoord.cpp (FUN_00495530):
     X = col*2048 - half + 1024, Y = half - (row-1)*2048 - 1024; letters: col < 26 -> 'A'+col,
     else two letters with (L1-'A')*26 + (L2-'A') + 26. Verified 2026-09-08 on trn02: scene 51
     -> 73,AW, scene 47 -> 67,AS, Bomber Airfield (scene 30) -> 95,AM."""
     try:
-        col = int(math.floor((x + TC_MAP_HALF) / 2048.0))
-        row = int(math.floor((TC_MAP_HALF - y) / 2048.0)) + 1
+        if sess is not None and terrain is None and room is None:                                           # v968f13n
+            room = getattr(sess, 'current_room', None)
+        _mh13n = globals().get('map_half')
+        _half = _mh13n(terrain, room) if (_mh13n is not None and (terrain is not None or room is not None)) else TC_MAP_HALF
+        col = int(math.floor((x + _half) / 2048.0))
+        row = int(math.floor((_half - y) / 2048.0)) + 1
         if col < 0:
             col = 0
         if col < 26:
@@ -32051,7 +32415,7 @@ def tc_raise_column(room_id, camp, n_want, target_sidx, purpose, trigger_pilot):
         log('TC', f'room {room_id}: cannot raise a column - object numbers nearly exhausted '
                   f'({_used} in use of {OBJ_NUMBER_MAX}, reserve {OBJ_NUMBER_RESERVE}; {_alive} tanks alive)')
         tc_say(room_id, f'AI: Too many objects on the map - no tanks available to {purpose} '
-                        f'{tc_camp_tag(scene_camp(terrain, target_sidx))} {txy[2].strip()} at {tc_grid(txy[0], txy[1])}', camp=camp)
+                        f'{tc_camp_tag(scene_camp(terrain, target_sidx))} {txy[2].strip()} at {tc_grid(txy[0], txy[1], terrain)}', camp=camp)
         return None
     if False:
         _mine = 0
@@ -32070,7 +32434,7 @@ def tc_raise_column(room_id, camp, n_want, target_sidx, purpose, trigger_pilot):
             else:
                 log('TC', f'room {room_id}: camp {camp} has {_mine} tanks >= TC_MAX_TANKS_PER_CAMP and no idle column to recall')
                 tc_say(room_id, f'AI: Tank limit reached - no tanks available to {purpose} {tc_camp_tag(scene_camp(terrain, target_sidx))} '
-                                f'{txy[2].strip()} at {tc_grid(txy[0], txy[1])}', camp=camp)
+                                f'{txy[2].strip()} at {tc_grid(txy[0], txy[1], terrain)}', camp=camp)
                 return None
     elif TC_ROOM_TANK_CAP_ENFORCED and _alive >= TC_MAX_TANKS_PER_ROOM:
         # v968f6a [THE CAP v860 'REMOVED' WAS STILL LIVE] (Meno 10-26 21:05:54, messages63): v860f5 put
@@ -32106,7 +32470,7 @@ def tc_raise_column(room_id, camp, n_want, target_sidx, purpose, trigger_pilot):
         else:
             log('TC', f'room {room_id}: {_alive} tanks alive >= TC_MAX_TANKS_PER_ROOM and no side has an idle column to recall')
             tc_say(room_id, f'AI: Tank limit reached - no tanks available to {purpose} {tc_camp_tag(scene_camp(terrain, target_sidx))} '
-                            f'{txy[2].strip()} at {tc_grid(txy[0], txy[1])}', camp=camp)
+                            f'{txy[2].strip()} at {tc_grid(txy[0], txy[1], terrain)}', camp=camp)
             return None
     if False:
         _reuse = tc_find_idle_column(room_id, camp, txy[0], txy[1])
@@ -32128,7 +32492,7 @@ def tc_raise_column(room_id, camp, n_want, target_sidx, purpose, trigger_pilot):
             else:
                 log('TC', f'room {room_id}: {_alive} tanks alive >= TC_MAX_TANKS_PER_ROOM and camp {camp} has no idle column to recall')
                 tc_say(room_id, f'AI: No tanks available to {purpose} {tc_camp_tag(scene_camp(terrain, target_sidx))} '
-                                f'{txy[2].strip()} at {tc_grid(txy[0], txy[1])}')
+                                f'{txy[2].strip()} at {tc_grid(txy[0], txy[1], terrain)}')
                 return None
     fac = tc_nearest_tank_factory(room_id, terrain, camp, txy[0], txy[1], n_want=n_want)
     # v968f11y: where a DEFENCE forms - at the threatened scene when that scene's own stores can equip tanks
@@ -32145,7 +32509,7 @@ def tc_raise_column(room_id, camp, n_want, target_sidx, purpose, trigger_pilot):
     if fac is None or (fac[3] > TC_TANK_LINK_RADIUS_M and not (_sea and _sea['plans'])):
         # v602f5 film wording (the wiki's TankProducerLinkRadius rule)
         tc_say(room_id, f'AI: The scene {tc_camp_tag(scene_camp(terrain, target_sidx))} {txy[2].strip()} at '
-                        f'{tc_grid(txy[0], txy[1])} is out of range of any tanks units')
+                        f'{tc_grid(txy[0], txy[1], terrain)} is out of range of any tanks units')
         return None
     # v748f5 [ONE COLUMN PER TRIGGER] (Duran 09-18: four triggers, one column chasing all four):
     # re-tasking an idle column (v600f5 'switch strategy') is now the FALLBACK, taken only when a
@@ -32167,8 +32531,8 @@ def tc_raise_column(room_id, camp, n_want, target_sidx, purpose, trigger_pilot):
         tcamp = scene_camp(terrain, target_sidx)
         who = f' (triggered by {trigger_pilot})' if trigger_pilot else ''
         tc_say(room_id, f'AI: {tc_ordinal(col.get("army", 1))} Army {tc_ordinal(col.get("battalion", 1))} Battalion at '
-                        f'{tc_grid(lx, ly)} switch strategy to {purpose} {tc_camp_tag(tcamp)} {txy[2].strip()} at '
-                        f'{tc_grid(txy[0], txy[1])}{who}')
+                        f'{tc_grid(lx, ly, terrain)} switch strategy to {purpose} {tc_camp_tag(tcamp)} {txy[2].strip()} at '
+                        f'{tc_grid(txy[0], txy[1], terrain)}{who}')
         tc_mission_lines(room_id, camp, tcamp, purpose, (lx, ly), txy, trigger_pilot)
         log('TC', f'room {room_id}: column {gid} re-tasked ({purpose} scene {target_sidx}) - switch strategy [{_why}]')
         return gid
@@ -32229,20 +32593,20 @@ def tc_raise_column(room_id, camp, n_want, target_sidx, purpose, trigger_pilot):
         if _noway and not _dry:                            # v968f11y
             _fs, _fx, _fy = _noway[0]
             tc_say(room_id, f'AI: No tanks sent to {purpose} {tc_camp_tag(scene_camp(terrain, target_sidx))} '
-                            f'{txy[2].strip()} at {tc_grid(txy[0], txy[1])} - no way over land from the {(scene_type_for(terrain, _fs) or "Tank Factory").strip()} '
-                            f'at {tc_grid(_fx, _fy)}', camp=camp)
+                            f'{txy[2].strip()} at {tc_grid(txy[0], txy[1], terrain)} - no way over land from the {(scene_type_for(terrain, _fs) or "Tank Factory").strip()} '
+                            f'at {tc_grid(_fx, _fy, terrain)}', camp=camp)
             log('TC', f'room {room_id}: camp {camp} sends no column to scene {target_sidx} - {len(_noway)} factory(ies) with tanks but no way over land {[d[0] for d in _noway]}')
             return None
         if _dry:
             _fs, _fx, _fy = _dry[0]
             tc_say(room_id, f'AI: No tanks available to {purpose} {tc_camp_tag(scene_camp(terrain, target_sidx))} '
-                            f'{txy[2].strip()} at {tc_grid(txy[0], txy[1])} - the {(scene_type_for(terrain, _fs) or "Tank Factory").strip()} '
-                            f'at {tc_grid(_fx, _fy)} has tanks but no fuel and ammo to send them (supply it by train or cargo)',
+                            f'{txy[2].strip()} at {tc_grid(txy[0], txy[1], terrain)} - the {(scene_type_for(terrain, _fs) or "Tank Factory").strip()} '
+                            f'at {tc_grid(_fx, _fy, terrain)} has tanks but no fuel and ammo to send them (supply it by train or cargo)',
                     camp=camp)
             log('TC', f'room {room_id}: camp {camp} cannot raise a column - {len(_dry)} factory(ies) with tanks but no loadout {[d[0] for d in _dry]}')
         else:
             tc_say(room_id, f'AI: No tanks available to {purpose} {tc_camp_tag(scene_camp(terrain, target_sidx))} '
-                            f'{txy[2].strip()} at {tc_grid(txy[0], txy[1])}')
+                            f'{txy[2].strip()} at {tc_grid(txy[0], txy[1], terrain)}')
             log('TC', f'room {room_id}: camp {camp} cannot raise a column - 0 tank units built')
         return None
     # units: what THIS factory holds (v631f5 per-scene stock); loadout: what the pool can equip
@@ -32300,8 +32664,8 @@ def tc_raise_column(room_id, camp, n_want, target_sidx, purpose, trigger_pilot):
     tcamp = scene_camp(terrain, target_sidx)
     who = f' triggered by {trigger_pilot}' if trigger_pilot else ''
     tc_say(room_id, f'AI: {tc_ordinal(col["army"])} Army {tc_ordinal(col["battalion"])} Battalion at '
-                    f'{tc_grid(form_xy[0], form_xy[1])} forming to {purpose} {tc_camp_tag(tcamp)} {txy[2].strip()} at '
-                    f'{tc_grid(txy[0], txy[1])}{who}')
+                    f'{tc_grid(form_xy[0], form_xy[1], terrain)} forming to {purpose} {tc_camp_tag(tcamp)} {txy[2].strip()} at '
+                    f'{tc_grid(txy[0], txy[1], terrain)}{who}')
     # mission lines, to each side
     tc_mission_lines(room_id, camp, tcamp, purpose, form_xy, txy, trigger_pilot, sidx=int(target_sidx), gid=gid)
     log('TC', f'room {room_id}: column {gid} ({loaded}/{n_want} x class {cls}) {purpose} scene {target_sidx} '
@@ -32318,13 +32682,13 @@ def tc_mission_lines(room_id, camp, tcamp, purpose, form_xy, txy, trigger_pilot,
     v771f5: the lines that name the TANKS' position carry a {tanks} placeholder and the column id,
     so the mission refresh loop rewrites them with the column's live grid as it drives."""
     who = f' (triggered by {trigger_pilot})' if trigger_pilot else ''
-    _tg = tc_grid(form_xy[0], form_xy[1])
+    _tg = tc_grid(form_xy[0], form_xy[1], room=room_id)
     _cover_t = (f'Provide fighter cover for {tc_camp_tag(camp)} tanks at {{tanks}} '
-                f'{"attacking" if purpose == "attack" else "defending"} {tc_camp_tag(tcamp)} {txy[2].strip()} at {tc_grid(txy[0], txy[1])}')
+                f'{"attacking" if purpose == "attack" else "defending"} {tc_camp_tag(tcamp)} {txy[2].strip()} at {tc_grid(txy[0], txy[1], room=room_id)}')
     if purpose == 'attack':
-        _atk = f'Attack {tc_camp_tag(tcamp)} {txy[2].strip()} at {tc_grid(txy[0], txy[1])}{who}'
+        _atk = f'Attack {tc_camp_tag(tcamp)} {txy[2].strip()} at {tc_grid(txy[0], txy[1], room=room_id)}{who}'
         _def_t = (f'Destroy {tc_camp_tag(camp)} tanks at {{tanks}} headed for '
-                  f'{tc_camp_tag(tcamp)} {txy[2].strip()} at {tc_grid(txy[0], txy[1])}')
+                  f'{tc_camp_tag(tcamp)} {txy[2].strip()} at {tc_grid(txy[0], txy[1], room=room_id)}')
         try:
             mission_add(room_id, camp, 1, _atk, txy[0], txy[1], by='AI', sidx=sidx, reason='(trigger)')
             mission_add(room_id, camp, 2, _cover_t.replace('{tanks}', _tg), form_xy[0], form_xy[1], by='AI', sidx=sidx,
@@ -32338,7 +32702,7 @@ def tc_mission_lines(room_id, camp, tcamp, purpose, form_xy, txy, trigger_pilot,
             tc_say(room_id, _atk, camp=camp); tc_say(room_id, _cover_t.replace('{tanks}', _tg), camp=camp)
             tc_say(room_id, _def_t.replace('{tanks}', _tg), camp=tcamp)
     else:
-        _dfd = f'Defend {tc_camp_tag(tcamp)} {txy[2].strip()} at {tc_grid(txy[0], txy[1])}{who}'
+        _dfd = f'Defend {tc_camp_tag(tcamp)} {txy[2].strip()} at {tc_grid(txy[0], txy[1], room=room_id)}{who}'
         try:
             mission_add(room_id, camp, 2, _dfd, txy[0], txy[1], by='AI', sidx=sidx, reason='(defence)')
             mission_add(room_id, camp, 2, _cover_t.replace('{tanks}', _tg), form_xy[0], form_xy[1], by='AI', sidx=sidx,
@@ -32407,8 +32771,8 @@ def tc_trigger_scene(room_id, sidx, pilot_sess, reason=''):
     _kind = tc_scene_kind_word(txy[2])
     # v600f5 film wording: to the pilot, then the broadcast
     if not send_scene_event_79(pilot_sess, 1, sidx, '(trigger)'):                           # v968f7q native line
-        tc_say(room_id, f'You have triggered tank attack on the {txy[2].strip()} at {tc_grid(txy[0], txy[1])}', to=pilot_sess)
-    tc_say(room_id, f'The {_kind} at {tc_grid(txy[0], txy[1])} has been triggered!')
+        tc_say(room_id, f'You have triggered tank attack on the {txy[2].strip()} at {tc_grid(txy[0], txy[1], terrain)}', to=pilot_sess)
+    tc_say(room_id, f'The {_kind} at {tc_grid(txy[0], txy[1], terrain)} has been triggered!')
     if GROUND_KILL_SCORE:
         try:
             _mode = scoring_mode_for_room(room_id)
@@ -32419,7 +32783,7 @@ def tc_trigger_scene(room_id, sidx, pilot_sess, reason=''):
                 send_stat_block_25(pilot_sess, reason='(trigger bonus)')
         except Exception:
             logx('TC', 'trigger bonus failed')
-    tc_say(room_id, f'AI: {tc_camp_tag(tcamp)} {txy[2].strip()} at {tc_grid(txy[0], txy[1])} triggered by {pname}')
+    tc_say(room_id, f'AI: {tc_camp_tag(tcamp)} {txy[2].strip()} at {tc_grid(txy[0], txy[1], terrain)} triggered by {pname}')
     if TC_USE_MSG104:
         send_trigger_104(room_id, 2, pcamp, sidx, pname)      # attackers' script: attack_scene
         send_trigger_104(room_id, 1, tcamp, sidx, pname)      # defenders' script: defense_scene
@@ -32619,7 +32983,7 @@ def tc_ai_destroy_object(room_id, obj, oi, by='', credit_pilot=None):
                     if _st.get('room') == room_id and str(by) == f'stick {_st.get("id")}':
                         _acamp = _st.get('camp'); break
                 tc_say(room_id, f'AI: {tc_camp_tag(_acamp) + " " if _acamp is not None else ""}paratroops destroyed '
-                                f'{tc_camp_tag(camp)} {oi["name"]} at {_txy[2].strip()} {tc_grid(_txy[0], _txy[1])}'
+                                f'{tc_camp_tag(camp)} {oi["name"]} at {_txy[2].strip()} {tc_grid(_txy[0], _txy[1], room=room_id)}'
                                 + (f' (dropped by {credit_pilot})' if credit_pilot else ''))
             except Exception:
                 pass
@@ -32655,7 +33019,7 @@ def tc_capture_scene(room_id, sidx, camp, by_pilot=None, assist_pilot=None):
               f'{" - triggered by " + by_pilot if by_pilot else ""}')
     if TC_USE_MSG41:
         send_scene_capture_41(room_id, sidx, camp)               # v601f5: the client's own capture
-    tc_say(room_id, f'AI: {tc_camp_tag(old)} {txy[2].strip()} at {tc_grid(txy[0], txy[1])} has been captured by '
+    tc_say(room_id, f'AI: {tc_camp_tag(old)} {txy[2].strip()} at {tc_grid(txy[0], txy[1], terrain)} has been captured by '
                     f'{tc_camp_full(camp)}!')
     # ('AI: <camp> owns N scenes.' is an EVENT-mode line - 4 of 102 films, all event recordings - not regular TC)
     if by_pilot and GROUND_KILL_SCORE:
@@ -32712,7 +33076,7 @@ def tc_capture_scene(room_id, sidx, camp, by_pilot=None, assist_pilot=None):
                 continue                                  # the trigger pilot got the trigger line
             _hs = next((x for x in get_sessions_in_room(room_id) if x.current_pilot == _hn), None)
             if _hs is not None and not send_scene_event_79(_hs, 2, int(sidx), '(capture helper)'):   # v968f7q
-                tc_say(room_id, f'Your hit helps capture scene {txy[2].strip()} at {tc_grid(txy[0], txy[1])}', to=_hs)
+                tc_say(room_id, f'Your hit helps capture scene {txy[2].strip()} at {tc_grid(txy[0], txy[1], terrain)}', to=_hs)
     except Exception:
         logx('TC', 'capture helper lines failed')
     TRIGGERS.pop((room_id, int(sidx)), None)
@@ -33369,7 +33733,7 @@ def _cargo_explain_refusal(s, room_id, terrain, sidx, txy, asked, got, lost_carg
         _hint = ''
         if any(rs in ('destroyed', 'damaged') for _k, _kgx, rs in kept) and int(asked.get('metal', 0)) <= 0:
             _hint = ' Metal rebuilds the storage.'
-        tc_say(room_id, f'AI: {txy[2].strip()} at {tc_grid(txy[0], txy[1])}: '
+        tc_say(room_id, f'AI: {txy[2].strip()} at {tc_grid(txy[0], txy[1], terrain)}: '
                         + (f'took {", ".join(took)}; ' if took else '') + f'{reason} - {_tail}.{_hint}', to=s)
     except Exception:
         logx('CARGO', 'refusal line failed')
@@ -33455,7 +33819,7 @@ def _handle_cargo_request_106(s, pl):
             if (gm or gf or ga) and _haul_ok:            # v776f5: no AI line for unloading where you loaded either
                 parts = [f'{v}kg {k}' for k, v in (('metal', gm), ('fuel', gf), ('ammo', ga)) if v]
                 tc_say(rid, f'AI: {s.current_pilot} delivered {", ".join(parts)} to {tc_camp_tag(scamp) if scamp is not None else ""} '
-                            f'{txy[2].strip()} at {tc_grid(txy[0], txy[1])}'
+                            f'{txy[2].strip()} at {tc_grid(txy[0], txy[1], sess=s)}'
                             + (f' - {len(repaired)} building(s) rebuilt' if repaired else ''))
         if pickup:
             # v765f5/v772f5 [107 CONTRACT]: for a PICK-UP the answer carries the amounts GIVEN; the
@@ -33721,7 +34085,7 @@ def _airdrop_105_pooled(s, rid, terrain, per_scene, per_scene_raw, tot, n, misse
         send_scene_event_79(s, 3, label='(air-drop)')                                            # 'You have delivered supply', once per message
     _left = _cargo_hold_left(s)
     log('CARGO', f'{s.current_pilot} msg 105: {n} chute(s), {missed} out of range; total m{tot[0]}/f{tot[1]}/a{tot[2]} kg (flight {ftime}s, dist {dist * 100} m'
-                 + (f', first chute decoded at {first_xy[0]:.0f},{first_xy[1]:.0f} = {tc_grid(first_xy[0], first_xy[1])}' if n else '')
+                 + (f', first chute decoded at {first_xy[0]:.0f},{first_xy[1]:.0f} = {tc_grid(first_xy[0], first_xy[1], terrain)}' if n else '')
                  + f'); still aboard: {"not known" if _left is None else str(_left) + " kg"}, his cargo chutes in the air: {_cargo_chutes_in_air(s)}')
     for key in keys:
         why = _airdrop_pool_due(key, now)
@@ -33733,7 +34097,7 @@ def _airdrop_105_pooled(s, rid, terrain, per_scene, per_scene_raw, tot, n, misse
         if pool and c and not c['told']:
             c['told'] = True
             txy = tc_scene_xy(terrain, key[1]) or (0.0, 0.0, 'scene')
-            tc_say(rid, f'AI: {txy[2].strip()} at {tc_grid(txy[0], txy[1])}: your supplies are on the ground - the base uses them when the rest of '
+            tc_say(rid, f'AI: {txy[2].strip()} at {tc_grid(txy[0], txy[1], terrain)}: your supplies are on the ground - the base uses them when the rest of '
                         f'the drop is down (at the latest {AIRDROP_POOL_QUIET_S:.0f} s after the last chute).', to=s)
 
 def _handle_give_rsc_105(s, pl):
@@ -33822,10 +34186,10 @@ def _handle_give_rsc_105(s, pl):
                     s.__dict__['_79_repair_sent'] = True; send_scene_event_79(s, 4, label='(air-drop repaired)')
                 if parts:
                     tc_say(rid, f'AI: {s.current_pilot} air-dropped {", ".join(parts)} to {tc_camp_tag(scamp) if scamp is not None else ""} '
-                                f'{txy[2].strip()} at {tc_grid(txy[0], txy[1])}' + (f' - {len(repaired)} building(s) rebuilt' if repaired else ''))
+                                f'{txy[2].strip()} at {tc_grid(txy[0], txy[1], sess=s)}' + (f' - {len(repaired)} building(s) rebuilt' if repaired else ''))
             log('CARGO', f'{s.current_pilot} msg 105: {n} chute(s), {missed} out of range; total m{tot[0]}/f{tot[1]}/a{tot[2]} kg, '
                          f'delivered m{deliv[0]}/f{deliv[1]}/a{deliv[2]} (flight {ftime}s, dist {dist * 100} m'
-                         + (f', first chute decoded at {_fx9x:.0f},{_fy9x:.0f} = {tc_grid(_fx9x, _fy9x)}' if n else '') + f') -> bonus {pts}')
+                         + (f', first chute decoded at {_fx9x:.0f},{_fy9x:.0f} = {tc_grid(_fx9x, _fy9x, sess=s)}' if n else '') + f') -> bonus {pts}')
             if pts > 0 and GROUND_KILL_SCORE and s.current_pilot:
                 try:
                     _mode = scoring_mode_for_room(rid)
@@ -34167,7 +34531,7 @@ def _train_stop_at(tr, onum, station):
     _tname = f'{tc_camp_tag(tr["camp"])} {tr.get("start", "supply")} train'
     if moved:
         parts = [f'{"+" if v > 0 else ""}{v}kg {k}' for k, v in moved.items() if v]
-        log('TRAIN', f'train 0x{onum:04x} (camp {tr["camp"]}) at scene {sidx} "{txy[2].strip()}" {tc_grid(txy[0], txy[1])}: '
+        log('TRAIN', f'train 0x{onum:04x} (camp {tr["camp"]}) at scene {sidx} "{txy[2].strip()}" {tc_grid(txy[0], txy[1], terrain)}: '
                      f'{", ".join(parts)}; load now {tr["load"]}')
         drops = [f'{v}kg {k}' for k, v in moved.items() if v > 0]
         picks = [f'{-v}kg {k}' for k, v in moved.items() if v < 0]
@@ -34177,12 +34541,12 @@ def _train_stop_at(tr, onum, station):
                 _what.append('unloaded ' + ', '.join(drops))
             if picks:
                 _what.append('loaded ' + ', '.join(picks))
-            tc_say(tr['room'], f'AI: {_tname} at {txy[2].strip()} {tc_grid(txy[0], txy[1])}: {"; ".join(_what)}',
+            tc_say(tr['room'], f'AI: {_tname} at {txy[2].strip()} {tc_grid(txy[0], txy[1], terrain)}: {"; ".join(_what)}',
                    camp=tr['camp'])
     else:
         log('TRAIN', f'train 0x{onum:04x} (camp {tr["camp"]}) at scene {sidx} "{txy[2].strip()}": nothing to exchange')
         if TC_AI_CHAT and TRAIN_CHAT_EMPTY_STOPS:
-            tc_say(tr['room'], f'AI: {_tname} at {txy[2].strip()} {tc_grid(txy[0], txy[1])}: nothing to exchange',
+            tc_say(tr['room'], f'AI: {_tname} at {txy[2].strip()} {tc_grid(txy[0], txy[1], terrain)}: nothing to exchange',
                    camp=tr['camp'])
 
 def _train_ai_tick(onum, tr, rails, stations, now):
@@ -34655,7 +35019,7 @@ def spawn_train(rid, camp, road_idx, node_idx, n_wagons=3, dist=0.0, reason=''):
         _submit_send(send_rel, p, build_msg13(bytes(body)), f'<- CreateObject 2 TRAIN 0x{onum:04x} {reason}', to=3.0)
         n += 1
     log('TRAIN', f'room {rid}: train 0x{onum:04x} camp {camp} loco {loco} + {wagons} on road {road_idx} '
-                 f'node {node_idx} (+{dist:.0f} m) at {tc_grid(x, y)} ({x:.0f},{y:.0f},{z:.0f}) -> {n} session(s) {reason}')
+                 f'node {node_idx} (+{dist:.0f} m) at {tc_grid(x, y, room=rid)} ({x:.0f},{y:.0f},{z:.0f}) -> {n} session(s) {reason}')
     threading.Timer(0.5, train_broadcast_state, args=(onum,)).start()
     return onum
 
@@ -35867,6 +36231,107 @@ STICK_BOX_BY_ID     = True     # v968f12b: a stick's map record carries the stic
 def _g16(v):
     return max(-32768, min(32767, int(round(float(v) / (1024.0 * GROUP_POS_SCALE)))))
 
+# --- v968f13o MAP ICONS PER ARENA, EACH KIND BY ITSELF ---------------------------------------------------------------------------
+# Alon 12-16 14:57: 'I need to be able to turn off the different map icons from the website per arena not only all icons but each
+# icon separately'. The one switch there was ('Show tanks / trains / soldiers on the map') is the CLIENT's [UI] ShowGroundObjects
+# flag - all or nothing, and it says nothing about ships. But every unit icon on a pilot's maps is something THIS server sends
+# him, so the server can leave a kind out for an arena:
+#   msg 26 (tactical map, the unit boxes): tank columns, paratroops, road convoys and loose vehicles, single ships, ship groups
+#           (task groups, sea convoys), U-boats, trains (TRAIN_GROUP_RECORDS, off for everybody since v966f5)
+#   msg 70 (the big map, own side only): planes, tanks, trains
+#   msg 65 (the ship list: ships on the HQ map, and the carriers as floating airfields)
+# Arena settings mapicon_<kind> = 'own' | 'off' (absent = shown to everybody, as before); mapicon_all = 'own' | 'off' sets every
+# kind at once. 'own' = a pilot sees the icons of his own side only (the enemy has to be FOUND - carrier battles). A carrier is
+# never 'off': her own side spawns on her. Pilots of an observer camp (5-7) see what 'own' hides; 'off' is off for everybody.
+# The filter sits where the records are SENT, so nothing else that reads them changes. Console `mapicons [<room>|on|off]`.
+MAP_ICON_KINDS   = ('tanks', 'troops', 'vehicles', 'trains', 'ships', 'subs', 'carriers', 'planes')
+MAP_ICON_LABEL   = {'tanks': 'tank columns', 'troops': 'paratroops', 'vehicles': 'road convoys and vehicles', 'trains': 'supply trains',
+                    'ships': 'ships and ship groups', 'subs': 'U-boats', 'carriers': 'carriers (floating airfields)', 'planes': 'friendly planes on the big map'}
+MAP_ICONS_ON     = True        # console: mapicons on|off (off = every icon to everybody, as before v968f13o)
+MAP_ICON_CACHE_S = 5.0         # an arena's settings are read from the database this often at most
+_MAP_ICON_CACHE  = {}          # room -> (time read, {kind: 'own' | 'off'})
+
+def map_icon_modes(room_id):
+    """{kind: 'own' | 'off'} for an arena; a kind that is not in it is shown to everybody."""
+    now = time.time(); c = _MAP_ICON_CACHE.get(room_id)
+    if c is not None and 0.0 <= now - c[0] < MAP_ICON_CACHE_S:
+        return c[1]
+    m = {}
+    try:
+        st = db_get_room_settings(room_id) or {}
+        allv = str(st.get('mapicon_all') or '').strip().lower()
+        for k in MAP_ICON_KINDS:
+            v = allv if allv in ('own', 'off') else str(st.get('mapicon_' + k) or '').strip().lower()
+            if v == 'off' and k == 'carriers':
+                v = 'own'                                  # her own side has to see the carrier it spawns on
+            if v == 'own' and k == 'planes':
+                v = ''                                     # the big map only ever shows a pilot his own side's planes
+            if v in ('own', 'off'):
+                m[k] = v
+    except Exception:
+        m = {}
+    _MAP_ICON_CACHE[room_id] = (now, m)
+    return m
+
+def map_icon_shown(room_id, kind, obj_camp=None, viewer_camp=None):
+    """May a pilot of viewer_camp have the map icon of this kind of an object of obj_camp, in this arena? Never raises."""
+    try:
+        if not MAP_ICONS_ON:
+            return True
+        mode = map_icon_modes(room_id).get(kind)
+        if not mode:
+            return True
+        if mode == 'off':
+            return False
+        if viewer_camp is None:
+            return False                                   # 'own' and no side chosen yet
+        if int(viewer_camp) >= 5:
+            return True                                    # observer camps see both sides (as the radar gate has it)
+        return obj_camp is not None and int(obj_camp) == int(viewer_camp)
+    except Exception:
+        return True
+
+def map_icon_kind_of(rec):
+    """Which kind a msg-26 group record is (its glyph, and for the lorry glyph its class)."""
+    k = int(rec.get('kind', 1))
+    if k == GROUP_KIND['tank']:
+        return 'tanks'
+    if k == GROUP_KIND['soldier']:
+        return 'troops'
+    if k == GROUP_KIND['lorry']:
+        return 'trains' if int(rec.get('uc', 0)) in set(TRAIN_LOCO_BY_CAMP.values()) else 'vehicles'
+    if k == GROUP_KIND['sub']:
+        return 'subs'
+    if k in (GROUP_KIND['ship'], GROUP_KIND['shipgroup']):
+        return 'ships'
+    return 'planes'
+
+def map_icons_filter(room_id, recs, viewer_camp):
+    """The msg-26 records of an arena that a pilot of viewer_camp is sent."""
+    try:
+        if not MAP_ICONS_ON or not map_icon_modes(room_id):
+            return recs
+        return [r for r in recs if map_icon_shown(room_id, map_icon_kind_of(r), r.get('camp'), viewer_camp)]
+    except Exception:
+        logx('MAPICON', 'filter failed - every record sent')
+        return recs
+
+def mapicons_console(args, by='console'):
+    """mapicons | mapicons <room> | mapicons on|off"""
+    global MAP_ICONS_ON
+    if args and args[0].lower() in ('on', 'off'):
+        MAP_ICONS_ON = (args[0].lower() == 'on'); _MAP_ICON_CACHE.clear()
+    if args and args[0].lower() not in ('on', 'off'):
+        try:
+            rid = int(args[0], 0)
+        except ValueError:
+            return ['usage: mapicons | mapicons <room> | mapicons on|off']
+        _MAP_ICON_CACHE.pop(rid, None); m = map_icon_modes(rid)
+        return [f'room {rid}: map icons' + ('' if MAP_ICONS_ON else ' (the per-arena settings are switched OFF: everything is shown)') + ' - '
+                + '; '.join(f'{MAP_ICON_LABEL[k]}: ' + {'own': 'OWN SIDE ONLY', 'off': 'HIDDEN'}.get(m.get(k), 'shown') for k in MAP_ICON_KINDS),
+                'set on the arena page of the website (Flight & ground > Ground objects on the map); the tactical map follows within one map refresh (about 30 s), the HQ ship list at the next arena entry']
+    return [f'map icons per arena = {"ON" if MAP_ICONS_ON else "off (every icon to everybody)"}. mapicons <room> shows an arena; mapicons on|off']
+
 def build_group_info_26(records):
     """records: list of dicts {camp, kind, strategy, f3, mission, uc, count, x, y, tx, ty, w6}."""
     body = bytearray([0x1a])
@@ -36078,6 +36543,7 @@ def send_group_info_26(s, reason=''):
     if getattr(s, 'current_room', None) is None:
         return 0
     recs = room_group_records(s.current_room, viewer_camp=getattr(s, 'nation', None))   # v858f5
+    recs = (globals().get('map_icons_filter') or (lambda _r, _x, _c: _x))(s.current_room, recs, getattr(s, 'nation', None))   # v968f13o
     pkt = build_group_info_26(recs)
     send_rel(s, pkt, f'<- GROUP_INFO 26 x{len(recs)} {reason}', to=3.0)
     log('GROUP26', f'{s.current_pilot}: msg 26 x{len(recs)} group record(s) {reason}')
@@ -36105,6 +36571,7 @@ def _group26_push_loop():
                 if not room_has_economy(s.current_room):
                     continue
                 recs = room_group_records(s.current_room, viewer_camp=getattr(s, 'nation', None))   # v858f5
+                recs = (globals().get('map_icons_filter') or (lambda _r, _x, _c: _x))(s.current_room, recs, getattr(s, 'nation', None))   # v968f13o
                 if recs:
                     send_unrel(s, build_group_info_26(recs), f'<- GROUP_INFO 26 x{len(recs)} (push)')
         except Exception:
@@ -36286,7 +36753,7 @@ def _handle_mission_create_110(s, pl):
         mtype, camp = b[1], b[2]
         x, y, z = struct.unpack_from('<fff', b, 4)
         text = b[20:].split(b'\x00', 1)[0].decode('latin-1', 'replace')
-        grid = tc_grid(x, y)
+        grid = tc_grid(x, y, sess=s)
         text = text.replace('%s', grid, 1)
         m = mission_add(s.current_room, getattr(s, 'nation', camp) or camp, mtype, text, x, y, by=s.current_pilot,
                         reason=f'(created by {s.current_pilot})')
@@ -37161,8 +37628,8 @@ def tc_para_landed(s, onum, ent):
     st['last'] = now
     if len(st['objs']) < SOLDIER_MAX_PER_STICK:
         st['objs'] += spawn_soldiers(rid, camp, [(pos[0], pos[1], 0.0)], st['id'], reason='(chute landed)')
-    evs_on_troops(rid, s, f'at {tc_grid(pos[0], pos[1])}')                           # v958f5
-    log('PARA', f'{s.current_pilot}: paratroop landed at {tc_grid(pos[0], pos[1])} - stick {st["id"]} now {st["n"]} '
+    evs_on_troops(rid, s, f'at {tc_grid(pos[0], pos[1], room=rid)}')                           # v958f5
+    log('PARA', f'{s.current_pilot}: paratroop landed at {tc_grid(pos[0], pos[1], room=rid)} - stick {st["id"]} now {st["n"]} '
                 f'({st["purpose"]} scene {st["target"]})')
 
 # v968f10a [ONLY A CHUTE THAT LANDED BECOMES A SOLDIER] (Bama 11-24 16:11, messages83: 'Dropped troops on ge bbb, 2 troops
@@ -37341,7 +37808,7 @@ def tc_para_lost(s, onum, ent, exitc):
         return
     s._troops_aboard = int(s._troops_aboard) - 1
     pos = ent.get('pos')
-    log('PARA', f'{s.current_pilot}: paratrooper 0x{onum:04x} LOST{" at " + tc_grid(pos[0], pos[1]) if pos else ""} - {why} '
+    log('PARA', f'{s.current_pilot}: paratrooper 0x{onum:04x} LOST{" at " + tc_grid(pos[0], pos[1], sess=s) if pos else ""} - {why} '
                 f'(exit=0x{exitc:02x}) -> no soldier (troops still aboard: {int(s._troops_aboard)}) [v968f10a]'
                 + (f' | hit records on him: {ent.get("hits")} (damage {ent.get("dmg", 0)}, last from {ent.get("hit_by")})'
                    + (' - held for shot by the server, his own game let him land' if ent.get('shot') and ent.get('_landed13l') else '')
@@ -37376,12 +37843,12 @@ def tc_para_stick_close(s, st):
             _submit_send(send_rel, p, pkt, f'<- PARA_TO_SOLDIER 112 x{len(pts)} camp {camp} -> scene {sidx}', to=3.0)
     txy = tc_scene_xy(terrain, sidx) if sidx >= 0 else None
     log('PARA', f'room {rid}: stick {st["id"]} = {st["n"]} {tc_camp_tag(camp)} soldiers ({len(st["objs"])} objects) at '
-                f'{tc_grid(cx, cy)} -> {st["purpose"]} scene {sidx}')
+                f'{tc_grid(cx, cy, terrain)} -> {st["purpose"]} scene {sidx}')
     if txy:
         verb = 'moving to defend' if st['purpose'] == 'defend' else 'moving on'
-        tc_say(rid, f'AI: {tc_camp_tag(camp)} paratroops ({st["n"]}) landed at {tc_grid(cx, cy)} '
+        tc_say(rid, f'AI: {tc_camp_tag(camp)} paratroops ({st["n"]}) landed at {tc_grid(cx, cy, terrain)} '
                     f'{"dropped by " + st["by"] + ", " if st.get("by") else ""}{verb} {tc_camp_tag(scene_camp(terrain, sidx))} '
-                    f'{txy[2].strip()} at {tc_grid(txy[0], txy[1])}')
+                    f'{txy[2].strip()} at {tc_grid(txy[0], txy[1], terrain)}')
         key = (rid, int(sidx))
         if st['purpose'] == 'attack' and key not in TRIGGERS and st.get('by'):
             TRIGGERS[key] = {'at': time.time(), 'by': st['by'], 'camp': scene_camp(terrain, sidx), 'attacker': int(camp),
@@ -38186,7 +38653,7 @@ def tc_pretrigger_warn(room_id, sidx, pilot_sess, frac):
     if not txy or tcamp is None or tcamp > 7:
         return
     warned[key] = time.time()
-    tc_say(room_id, f'Your {tc_scene_kind_word(txy[2])} at {tc_grid(txy[0], txy[1])} is about to be triggered!', camp=tcamp)
+    tc_say(room_id, f'Your {tc_scene_kind_word(txy[2])} at {tc_grid(txy[0], txy[1], terrain)} is about to be triggered!', camp=tcamp)
 
 ROOM_CRATERS = {}             # v818f5: room -> [(time, crater record bytes)] for replay to late spawners
 CRATER_HISTORY_S = 1800.0     # keep records this long (the client's own vanish rule removes them earlier)
@@ -46408,7 +46875,7 @@ def ordn_frame(s, pl, x, y, z):
     except Exception:
         _pn = '?'
     try:
-        _where = tc_grid(x, y)
+        _where = tc_grid(x, y, sess=s)
     except Exception:
         _where = '?'
     _first = (st['n'] == 1)
@@ -47969,7 +48436,7 @@ def _ingame_own_object_removed(s, tb, stored):
                         else:
                             _why = 'no client flag in this exit -> server ground: own / neutral / freshly flipped'
                         log('DEATH', f'{s.current_pilot} crash-landing (exit 0x{exitb:02x} MEC {mec_nib} SE {se}) at '
-                                     f'{tc_grid(_cpos[0], _cpos[1]) if _cpos else "?"}: client territory flag '
+                                     f'{tc_grid(_cpos[0], _cpos[1], sess=s) if _cpos else "?"}: client territory flag '
                                      f'{"-" if _cbit is None else _cbit}, server nearest scene {_near[0] if _near else "?"} {_sname} '
                                      f'{(_near[1] / 1000.0) if _near else 0:.1f} km camp {_ccamp} (pilot camp {_cnat}'
                                      f'{", server says enemy" if _srv_enemy else ""}) -> '
@@ -48959,7 +49426,7 @@ def camp_supply_take(room_id, terrain, camp, ammo_kg, fuel_kg, prefer_xy=None):
             # cannot be checked without it
             try:
                 log('SUPPLY', f'local draw camp {camp} from {[(int(s), (scene_type_for(terrain, s) or "?").strip(), int(_dist(s))) for s in own]} '
-                              f'(pilot at {int(prefer_xy[0])},{int(prefer_xy[1])} = {tc_grid(prefer_xy[0], prefer_xy[1])})')
+                              f'(pilot at {int(prefer_xy[0])},{int(prefer_xy[1])} = {tc_grid(prefer_xy[0], prefer_xy[1], terrain)})')
             except Exception:
                 pass
     else:
@@ -51958,6 +52425,7 @@ def handle_post_auth(s, cmd, pl):
         try:
             _camp = getattr(s, 'nation', None)
             _recs = []
+            _mi13o = globals().get('map_icon_shown') or (lambda *_a, **_k: True)     # v968f13o: this arena's map icons
             def _rec(x, y, z, camp, uc):
                 _x = int(round(x / 32.0)) & 0x3fff; _y = int(round(y / 32.0)) & 0x3fff
                 _z = max(0, min(511, int(round((z or 0.0) / 16.0))))
@@ -51971,12 +52439,16 @@ def handle_post_auth(s, cmd, pl):
                 _pp = _p.__dict__.get('_pos_xy')
                 if _pp is None or getattr(_p, 'plane_type', None) is None:
                     continue
+                if _p is not s and not _mi13o(s.current_room, 'planes', getattr(_p, 'nation', None), _camp):
+                    continue                               # v968f13o (his own plane always: the map marks him by it)
                 _recs.append(_rec(_pp[0], _pp[1], _p.__dict__.get('_pos_z'), getattr(_p, 'nation', 0), _p.plane_type))
             for _on, _t in list(TANKS.items()):
                 if _t.get('room') != s.current_room or _t.get('dead'):
                     continue
                 if _camp is not None and _t.get('camp') != _camp:
                     continue
+                if not _mi13o(s.current_room, 'tanks', _t.get('camp'), _camp):
+                    continue                               # v968f13o
                 _recs.append(_rec(_t['pos'][0], _t['pos'][1], _t['pos'][2] if len(_t['pos']) > 2 else 0.0, _t.get('camp', 0), _t.get('class', 131)))
             # v946f5 [TRAINS ON THE BIG MAP] (user 10-20: 'there has to be a locomotive icon'): the
             # live trains go out under their locomotive class (141..145). v947f5 RE of the drawer
@@ -51996,6 +52468,8 @@ def handle_post_auth(s, cmd, pl):
                             continue
                         if _camp is not None and _tr.get('camp') != _camp:
                             continue
+                        if not _mi13o(s.current_room, 'trains', _tr.get('camp'), _camp):
+                            continue                       # v968f13o
                         (_tx, _ty, _tz), _seg = rail_point(_rails['roads'][_tr['road']], _tr['node'], _tr['dist'])
                         _recs.append(_rec(_tx, _ty, _tz, _tr.get('camp', 0),
                                           int(_tr.get('loco_class') or TRAIN_LOCO_BY_CAMP.get(_tr.get('camp', 0), 141))))
@@ -55034,6 +55508,7 @@ threading.Thread(
             'rotation_read_fn': rotation_read,                       # v968f10k: team rotation status
             'buildings_read_fn': buildings_read,                     # v968f12e: buildings dial
             'evs_parse_fn': evs_parse,                      # v958f5e: script library validation
+            'fleet_check_fn': fleet_script_check,           # v968f13n: map squares in a fleet script, checked at the save
             'version': VERSION}),                           # v798f5: shown on the live console
     daemon=True
 ).start()
