@@ -359,7 +359,7 @@ for _stream in (sys.stdout, sys.stderr):
 # what a session log is read against when reconstructing which code served a run - so it must never
 # drift from the docstring again. v286 shipped with the banner still hardcoded to 'v285', which made
 # a live log claim the wrong build and sent a diagnosis down the wrong path. Bump VERSION only.
-VERSION = 'v968f13o-stable'
+VERSION = 'v968f13q'
 
 HOST = "0.0.0.0"; PORT = 38999
 FA_EPOCH = 0x7C558180; STATUS_INDEX = 0x1FF
@@ -8654,6 +8654,16 @@ def build_lz_gamedef(blob, planeset=0, force_ffa=False, plane_camp=None, arena_s
                                  f'this arena\'s own settings are applied' + ('; Event.StartDelay 120 -> 0' if _r9v else ''))
     except Exception:
         logx('GAMEDEF212', 'event-table strip failed')
+    try:                                               # v968f13p: the map this arena is on (map rotation)
+        _srv13p = globals().get('maprot_served')
+        if _srv13p is not None and room_id is not None:
+            _o13p = gamedef_terrain_offset(d)
+            if _o13p is not None:
+                _t13p = _srv13p(room_id, home=int(d[_o13p]))
+                if _t13p and 1 <= int(_t13p) <= 99 and int(_t13p) != d[_o13p]:
+                    d[_o13p] = int(_t13p)
+    except Exception:
+        logx('MAPROT', 'terrain not written into the served GAME_DEF')
     # v210: FRESH CREATION-TIME STAMP - the real fix for the 'CRAP backward NET Time' freeze.
     # The GAME_DEF carries CreationTime (LE u32 ms @offset 5) and CreationTimeSeconds (LE u32 s
     # @offset 9). The client seeds its game clock as WORLD_TIME::Init ss=CreationTimeSeconds, then
@@ -11685,6 +11695,12 @@ def console_handler():
                     log('CONSOLE', _l)
             elif cmd == 'sea':                                      # v968f10w sea transport
                 for _l in sea_console(parts[1].split() if len(parts) > 1 else [], by='console'):
+                    log('CONSOLE', _l)
+            elif cmd == 'fieldgate':                                # v968f13q no repair away from a field
+                for _l in fieldgate_console(parts[1].split() if len(parts) > 1 else [], by='console'):
+                    log('CONSOLE', _l)
+            elif cmd == 'maprot':                                   # v968f13p map rotation
+                for _l in maprot_console(parts[1].split() if len(parts) > 1 else [], by='console'):
                     log('CONSOLE', _l)
             elif cmd == 'mapicons':                                 # v968f13o map icons per arena
                 for _l in mapicons_console(parts[1].split() if len(parts) > 1 else [], by='console'):
@@ -16366,6 +16382,10 @@ def build_arenalist(rooms):
         gamedef = bytes(r[6]) if len(r) > 6 and r[6] else b''
         pw_protected = bool(r[9]) if len(r) > 9 else False       # effective password state (DB flag)
         trn      = extract_terrain_from_gamedef(gamedef) & 0xFF    # param[0x39]; 1..99
+        try:                                                      # v968f13p: the map the arena is on now
+            trn = int((globals().get('maprot_served') or (lambda *_a, **_k: None))(r[0], home=trn) or trn) & 0xFF
+        except Exception:
+            pass
         planeset = 0                                              # desc+0x04; 0 = default Planes.txt
         # 12-byte record header - field->descriptor map PROVEN from FUN_004efda0
         # disassembly (the register loads feeding FUN_004ef130->FUN_004ed040):
@@ -18647,7 +18667,7 @@ def send_arenalist_with_gamedefs(s, rooms, label):
                 # pilots kept the old 212 until their lobby re-initialised).
                 try:
                     _sj = json.dumps(db_get_room_settings(r[0]) or {}, sort_keys=True)
-                    blob_key = (blob_key, hash(_sj), fly_gamedef_flag(r[0]), rotation_key(r[0]))     # v968f9h: + a host's Fly-button command; v968f10k: + team rotation
+                    blob_key = (blob_key, hash(_sj), fly_gamedef_flag(r[0]), rotation_key(r[0]), (globals().get('maprot_key') or (lambda _r: None))(r[0]))     # v968f9h: + a host's Fly-button command; v968f10k: + team rotation
                 except Exception:
                     pass
                 if sent_map.get(r[0]) == blob_key:
@@ -25738,6 +25758,8 @@ def fleet_script_for_room(rid):
     """The arena's own 'fleet_script' setting (JSON text) if valid, else the terrain file."""
     try:
         txt = (db_get_room_settings(rid) or {}).get('fleet_script')
+        if txt and str(txt).strip() and not (globals().get('maprot_on_home') or (lambda _r: True))(rid):
+            txt = None                                     # v968f13p: on another map of its rotation the MAP's own fleets file counts
         if txt and str(txt).strip():
             d = json.loads(txt) if isinstance(txt, str) else txt
             if isinstance(d, dict) and isinstance(d.get('groups'), list):
@@ -35754,7 +35776,374 @@ def room_system_msg(room_id, text, camp=None):
     log('SYSMSG', f'room {room_id}{"" if camp is None else f" camp {camp}"}: {text} -> {n}')
     return n
 
-def arena_reset(room_id, winner_camp=None, reason='', by='console', rotate=None):
+# --- v968f13p MAP ROTATION ------------------------------------------------------------------------------------------------------
+# Alon 12-16 15:49: 'Map (terrain) rotation, this is relevant for TC and NAW but this can be done for any arena basically. so when
+# a game is won (TC) and map (terrain) rotation is enabled it will pick the next map in a predefined list. So if my TC map list
+# has Terra Nova, Classic II and Classic III Snow on it, then it will rotate on game victory.'
+# HOW AN ARENA HAS ITS MAP: the terrain is ONE byte of the arena's stored GAME_DEF (param 0x39, extract_terrain_from_gamedef) and
+# the `terrain` column of its room, which every server-side reader goes by (_probe_terrain_for_room). A victory reset empties
+# the arena (msg 87: every client leaves to the lobby) and rebuilds its world from the GAME_DEF - the moment a map can change:
+#   * arena_reset decides the next map when the reset STARTS (maprot_on_reset - with the team rotation, same rule: only a reset
+#     with a winner, or the win check's draw, moves on; the plain Reset button does not). From then on the arena's GAME_DEF is
+#     SERVED with the new terrain (build_lz_gamedef, the arena list), so a pilot who clicks the arena again loads the new map.
+#   * when the arena is EMPTY the server follows (maprot_commit): the room's terrain column, its ownership key, the per-room
+#     things that lie on the old map (craters, missions, sea runs, U-boats, hunts); arena_reset_state then builds the new world
+#     as it builds any round. The stored GAME_DEF is never rewritten: it stays the arena's HOME map.
+# The map an arena is on is kept in arena_maps.json beside the server (as arena_rotation.json keeps the team rotation).
+# Arena settings (website): maprot_enabled, maprot_list = terrain numbers in order. A map on which the arena's countries would
+# not all have ground (or others would) is refused at the web save and skipped by the rotation, with the reason. Unticked: the
+# next reset takes the arena back to its home map. The arena's own fleet script belongs to its home map: on the other maps the
+# map's own fleets file is used. Console `maprot`.
+MAP_ROTATION_ENABLED = True
+MAPROT_FILE     = os.path.join(SERVER_DIR, 'arena_maps.json')
+_MAPROT         = {}           # room -> {'home': terrain of its GAME_DEF, 'now': terrain it is on, 'rounds': n, 'at': time}
+_MAPROT_PENDING = {}           # room -> terrain of the NEXT round (decided when a reset starts; the arena is still on the old one)
+_MAPROT_LOADED  = [False]
+_MAPROT_LOCK    = threading.RLock()
+
+def _maprot_load():
+    if _MAPROT_LOADED[0]:
+        return
+    _MAPROT_LOADED[0] = True
+    try:
+        with open(MAPROT_FILE, 'r', encoding='utf-8') as f:
+            rawd = json.load(f) or {}
+    except FileNotFoundError:
+        return
+    except Exception:
+        logx('MAPROT', 'arena_maps.json unreadable - every arena is on the map of its GAME_DEF')
+        return
+    for k, v in rawd.items():
+        try:
+            _MAPROT[int(k)] = {'home': int(v['home']), 'now': int(v['now']), 'rounds': int(v.get('rounds', 1)), 'at': float(v.get('at', 0.0))}
+        except Exception as _e:
+            log('MAPROT', f'arena_maps.json: entry for room {k!r} ignored ({_e})')
+    if _MAPROT:
+        log('MAPROT', 'map rotation in force: ' + '; '.join(f'room {r} on {maprot_name(st["now"])} (home {maprot_name(st["home"])})' for r, st in sorted(_MAPROT.items())))
+
+def _maprot_save():
+    try:
+        tmp = MAPROT_FILE + '.tmp'
+        with open(tmp, 'w', encoding='utf-8') as f:
+            json.dump({str(k): v for k, v in _MAPROT.items()}, f)
+        os.replace(tmp, MAPROT_FILE)
+    except Exception:
+        logx('MAPROT', 'arena_maps.json not written')
+
+def maprot_name(terrain):
+    try:
+        return f'{TERRAIN_NAMES.get(int(terrain)) or "terrain"} ({int(terrain)})'
+    except Exception:
+        return str(terrain)
+
+def gamedef_terrain_offset(d):
+    """Offset of the terrain byte (param 0x39) in a DECOMPRESSED GAME_DEF - the walk of extract_terrain_from_gamedef - or None."""
+    try:
+        if not d or len(d) < 14:
+            return None
+        p = 20 + d[13]
+        for _ in range(3):                                 # NAME, COMMENT, PASSWORD
+            p = d.index(0, p) + 1
+        p += 1
+        p = d.index(0, p) + 1                              # LobbyType
+        p += 4 + 32
+        return p if (p < len(d) and 1 <= d[p] <= 99) else None
+    except Exception:
+        return None
+
+def room_map_info(room_id):
+    """(home terrain = the one in the arena's stored GAME_DEF, terrain of the room's column) or (None, None)."""
+    try:
+        conn = sqlite3.connect(DB_PATH)
+        row = conn.execute("SELECT game_def_raw, terrain FROM rooms WHERE room_id=?", (room_id,)).fetchone()
+        conn.close()
+        if not row or not row[0]:
+            return None, None
+        return int(extract_terrain_from_gamedef(row[0])), (int(row[1]) if row[1] is not None else DEFAULT_TERRAIN)
+    except Exception:
+        return None, None
+
+def maprot_parse_list(v):
+    """'Terra Nova, Classic II, 51' / [49, 38, 51] -> ([49, 38, 51], [what could not be read])."""
+    toks = [str(x) for x in v] if isinstance(v, (list, tuple)) else [w for w in re.split(r'[,;\n\r|>]+', str(v or '')) if w.strip()]
+    key = lambda s_: re.sub(r'[^a-z0-9]', '', str(s_).lower())
+    by_name = {key(n): t_ for t_, n in TERRAIN_NAMES.items()}
+    ids = []; bad = []
+    for w in toks:
+        w = w.strip()
+        if not w:
+            continue
+        t_ = int(w) if w.isdigit() else by_name.get(key(w))
+        if t_ is None or t_ not in TERRAIN_NAMES:
+            bad.append(f'{w!r} is not a map (a terrain number or its name: ' + ', '.join(f'{n} = {i}' for i, n in sorted(TERRAIN_NAMES.items())) + ')')
+        elif not ids or ids[-1] != t_:
+            ids.append(int(t_))
+    return ids, bad
+
+def maprot_cfg(room_id):
+    """(ticked on the website, [terrain numbers in order]) of the arena."""
+    try:
+        st = db_get_room_settings(room_id) or {}
+    except Exception:
+        st = {}
+    on = str(st.get('maprot_enabled')).strip().lower() in ('1', 'true', 'on', 'yes')
+    ids, _bad = maprot_parse_list(st.get('maprot_list') or [])
+    return on, ids
+
+def maprot_teams(room_id, terrain):
+    """The countries that start with ground on this terrain under the arena's own territory table - None when not known."""
+    try:
+        _names, base, _cur = room_territory_base(room_id)
+        terr = SCENE_TERRITORY_BY_TERRAIN.get(int(terrain))
+        if base is None or not terr:
+            return None
+        return {int(base[int(x)]) for x in set(terr.values()) if x is not None and 0 <= int(x) < 8 and 0 <= int(base[int(x)]) <= 6}
+    except Exception:
+        return None
+
+def maprot_check(room_id, terrain):
+    """Why this arena cannot be played on that map, or None."""
+    try:
+        terrain = int(terrain)
+    except Exception:
+        return 'not a terrain number'
+    if terrain not in TERRAIN_NAMES:
+        return f'there is no map {terrain}'
+    home, _now = room_map_info(room_id)
+    if home is None:
+        return 'the arena has no stored GAME_DEF'
+    if terrain == home:
+        return None
+    a = maprot_teams(room_id, home); b = maprot_teams(room_id, terrain)
+    _tn = lambda cs: '/'.join(tc_camp_tag(c) for c in sorted(cs)) or 'nobody'
+    if a is not None and b is not None and a != b:
+        return (f'{maprot_name(terrain)} gives ground to {_tn(b)}, this arena is built for {_tn(a)} (its home map {maprot_name(home)}) - '
+                + ('a team would start with nothing' if a - b else 'countries that do not play here would hold scenes'))
+    if b is None and a is not None:
+        return f'{maprot_name(terrain)} has no scene table in mapdata (trn_tables) - the teams cannot be placed on it'
+    return None
+
+def maprot_check_list(room_id, value):
+    """For the website: ([terrain numbers], [errors], [notes]) of a map list for this arena. Never raises."""
+    try:
+        ids, errs = maprot_parse_list(value); notes = []
+        for t_ in ids:
+            why = maprot_check(int(room_id), t_)
+            if why:
+                errs.append(why)
+        if not errs and len(set(ids)) == 1:
+            notes.append('one map only - nothing rotates')
+        return ids, errs, notes
+    except Exception:
+        return [], [], []
+
+def maprot_key(room_id):
+    """What the served GAME_DEF depends on (part of the 212 cache key)."""
+    try:
+        if not MAP_ROTATION_ENABLED or room_id is None:
+            return None
+        with _MAPROT_LOCK:
+            _maprot_load()
+            st = _MAPROT.get(int(room_id)); p = _MAPROT_PENDING.get(int(room_id))
+            return (p, st['now'] if st else None) if (st or p) else None
+    except Exception:
+        return None
+
+def maprot_served(room_id, home=None):
+    """The terrain this arena's GAME_DEF goes out with, or None = the one it has. home: the terrain found in the stored GAME_DEF
+    (a rotation made from another home map - the arena was rebuilt on another terrain - is dropped)."""
+    if not MAP_ROTATION_ENABLED or room_id is None:
+        return None
+    try:
+        with _MAPROT_LOCK:
+            _maprot_load()
+            rid = int(room_id); st = _MAPROT.get(rid)
+            if st and home is not None and int(home) != st['home']:
+                _MAPROT.pop(rid, None); _MAPROT_PENDING.pop(rid, None); _maprot_save()
+                log('MAPROT', f'room {rid}: the arena\'s own map changed ({maprot_name(st["home"])} -> {maprot_name(home)}) - the map rotation made from the old one is dropped')
+                try:
+                    conn = sqlite3.connect(DB_PATH); conn.execute("UPDATE rooms SET terrain=? WHERE room_id=?", (int(home), rid)); conn.commit(); conn.close()
+                except Exception:
+                    pass
+                return None
+            p = _MAPROT_PENDING.get(rid)
+            if p:
+                return int(p)
+            return int(st['now']) if st else None
+    except Exception:
+        return None
+
+def maprot_on_home(room_id):
+    """Is the arena on the map of its own GAME_DEF? (what was written for that map - its fleet script - counts only there)"""
+    try:
+        if not MAP_ROTATION_ENABLED:
+            return True
+        with _MAPROT_LOCK:
+            _maprot_load()
+            st = _MAPROT.get(int(room_id))
+            return (not st) or st['now'] == st['home']
+    except Exception:
+        return True
+
+def maprot_next(room_id, ids, now):
+    """The next map of the list after `now` this arena can be played on, or None."""
+    if not ids:
+        return None
+    i = ids.index(now) if now in ids else -1
+    for k in range(1, len(ids) + 1):
+        cand = ids[(i + k) % len(ids)]
+        if cand == now:
+            continue
+        why = maprot_check(room_id, cand)
+        if why is None:
+            return cand
+        log('MAPROT', f'room {room_id}: {maprot_name(cand)} is skipped - {why}')
+    return None
+
+def maprot_on_reset(room_id, victory=False, by='', force=None):
+    """Called when an arena reset starts: decides the map of the next round. Returns the line for the pilots or None.
+    force: 'next' | 'home' | a terrain number or name (console `maprot <room> ..`)."""
+    if not MAP_ROTATION_ENABLED:
+        return None
+    with _MAPROT_LOCK:
+        _maprot_load()
+        rid = int(room_id); home, col = room_map_info(rid)
+        if home is None:
+            return None
+        st = _MAPROT.get(rid); now = st['now'] if st else home
+        on, ids = maprot_cfg(rid)
+        fw = None if force is None else str(force).strip().lower()
+        target = None
+        if fw in ('home', 'original', 'off', 'reset'):
+            target = home
+        elif fw == 'next':
+            target = maprot_next(rid, ids, now)
+            if target is None:
+                log('MAPROT', f'room {rid}: no next map - the list of the arena is {ids or "empty"}')
+        elif fw is not None:
+            _ids, _bad = maprot_parse_list(fw)
+            why = (_bad[0] if _bad else maprot_check(rid, _ids[0])) if (_bad or _ids) else 'no map named'
+            if why:
+                log('MAPROT', f'room {rid}: map {force!r} asked for by {by} is refused - {why}'); return None
+            target = _ids[0]
+        elif not on:
+            if now != home:
+                target = home
+                log('MAPROT', f'room {rid}: map rotation is not ticked for this arena - back to its home map at this reset')
+        elif victory:
+            target = maprot_next(rid, ids, now)
+        elif st:
+            log('MAPROT', f'room {rid}: reset without a winner - the map stays {maprot_name(now)}')
+        if target is None or int(target) == int(now):
+            _MAPROT_PENDING.pop(rid, None)
+            return None
+        _MAPROT_PENDING[rid] = int(target)
+        log('MAPROT', f'room {rid}: the next round is played on {maprot_name(target)} (now {maprot_name(now)}, home {maprot_name(home)}) - '
+                      + ('after the victory' if fw is None and on else f'asked for by {by}' if fw is not None else 'rotation switched off')
+                      + '; the GAME_DEF is served with it from now, the server follows when the arena is empty')
+        return f'Next round: the map changes to {str(TERRAIN_NAMES.get(int(target), "map " + str(target))).replace("_", " ")}.'
+
+def maprot_commit(room_id):
+    """The arena is empty: put it on the map decided at the start of the reset. True when the map changed."""
+    with _MAPROT_LOCK:
+        rid = int(room_id); target = _MAPROT_PENDING.pop(rid, None)
+        if target is None:
+            return False
+        try:
+            home, col = room_map_info(rid)
+            if home is None:
+                return False
+            st = _MAPROT.get(rid); old = st['now'] if st else home
+            still = [x for x in get_sessions_in_room(rid) if getattr(x, 'entered_game', False)]
+            if still:
+                log('MAPROT', f'room {rid}: {len(still)} pilot(s) still in the arena - the map stays {maprot_name(old)} this round')
+                return False
+            old_key = _ROOM_TKEY.pop(rid, None)
+            if old_key is not None:
+                ob = _tbase(old_key)
+                if old_key == ob:                          # this room held the terrain's plain key: hand it back clean
+                    if _TERRAIN_OWNER_ROOM.get(ob) == rid:
+                        _TERRAIN_OWNER_ROOM.pop(ob, None)
+                    if ob in SCENE_TERRITORY_BY_TERRAIN:
+                        SCENE_CAMP_BY_TERRAIN[ob] = dict(SCENE_TERRITORY_BY_TERRAIN[ob])
+                else:
+                    SCENE_CAMP_BY_TERRAIN.pop(old_key, None)
+                CAMP_NAMES_BY_TERRAIN.pop(old_key, None)
+            conn = sqlite3.connect(DB_PATH)
+            conn.execute("UPDATE rooms SET terrain=? WHERE room_id=?", (int(target), rid)); conn.commit(); conn.close()
+            if int(target) == int(home):
+                _MAPROT.pop(rid, None)
+            else:
+                _MAPROT[rid] = {'home': int(home), 'now': int(target), 'rounds': int((st or {}).get('rounds', 0)) + 1, 'at': time.time()}
+            _maprot_save()
+            # what lies on the old map
+            ROOM_CRATERS.pop(rid, None); MISSIONS.pop(rid, None); ROOM_TERRITORIES_APPLIED.pop(rid, None)
+            _ARENA_ACTION_CACHE.pop(rid, None)
+            for d_, k_ in ((SEARUNS, 'room'), (UBOATS, 'room'), (ASW_HUNTS, 'room')):
+                for key in [k for k, v in list(d_.items()) if isinstance(v, dict) and v.get(k_) == rid]:
+                    d_.pop(key, None)
+            new_key = _probe_terrain_for_room(rid)
+            log('MAPROT', f'room {rid}: MAP CHANGED {maprot_name(old)} -> {maprot_name(target)} (home {maprot_name(home)}); ownership key {old_key} -> {new_key}; '
+                          f'the world is built on the new map now [v968f13p]')
+            return True
+        except Exception:
+            logx('MAPROT', f'room {room_id}: the map change failed - the arena stays as it was')
+            return False
+
+def maprot_read(room_id):
+    """For the website: where the arena is and what it could rotate to."""
+    try:
+        with _MAPROT_LOCK:
+            _maprot_load()
+            rid = int(room_id); home, col = room_map_info(rid); st = _MAPROT.get(rid); on, ids = maprot_cfg(rid)
+            a = maprot_teams(rid, home) if home is not None else None
+            maps = []
+            for t_, n in sorted(TERRAIN_NAMES.items(), key=lambda kv: str(kv[1]).lower()):
+                maps.append({'id': int(t_), 'name': str(n), 'ok': maprot_check(rid, t_) is None})
+            return {'home': home, 'home_name': TERRAIN_NAMES.get(home, '?'), 'now': (st['now'] if st else home),
+                    'now_name': TERRAIN_NAMES.get(st['now'] if st else home, '?'), 'pending': _MAPROT_PENDING.get(rid),
+                    'rounds': (st or {}).get('rounds', 0), 'on': on, 'list': ids, 'list_names': [TERRAIN_NAMES.get(i, str(i)) for i in ids],
+                    'teams': '/'.join(tc_camp_tag(c) for c in sorted(a)) if a else '', 'maps': maps}
+    except Exception:
+        return {}
+
+def maprot_console(args, by='console'):
+    """maprot | maprot <room> | maprot <room> next|home|<map> | maprot on|off"""
+    global MAP_ROTATION_ENABLED
+    use = ['usage: maprot | maprot <room> | maprot <room> next|home|<map number or name>   (resets the arena now, onto that map) | maprot on|off']
+    if args and args[0].lower() in ('on', 'off'):
+        MAP_ROTATION_ENABLED = (args[0].lower() == 'on')
+        return [f'map rotation = {"ON" if MAP_ROTATION_ENABLED else "off - every arena is served and played on the map of its own GAME_DEF"}']
+    with _MAPROT_LOCK:
+        _maprot_load()
+        if not args:
+            return [f'map rotation = {"ON" if MAP_ROTATION_ENABLED else "off"}'] + \
+                   [f'  room {r}: on {maprot_name(st["now"])}, home {maprot_name(st["home"])}, {st["rounds"]} change(s)' for r, st in sorted(_MAPROT.items())] + \
+                   [f'  room {r}: next round on {maprot_name(p)}' for r, p in sorted(_MAPROT_PENDING.items())] + use
+        try:
+            rid = int(args[0], 0)
+        except ValueError:
+            return use
+        home, col = room_map_info(rid)
+        if home is None:
+            return [f'room {rid}: no such arena']
+        if len(args) == 1:
+            st = _MAPROT.get(rid); on, ids = maprot_cfg(rid); now = st['now'] if st else home
+            out = [f'room {rid}: on {maprot_name(now)}, home {maprot_name(home)}; rotation after a victory {"ON" if on else "off"}; list: '
+                   + (' > '.join(maprot_name(i) for i in ids) or '(empty)') + (f'; NEXT ROUND on {maprot_name(_MAPROT_PENDING[rid])}' if rid in _MAPROT_PENDING else '')]
+            for i in ids:
+                why = maprot_check(rid, i)
+                if why:
+                    out.append(f'  skipped: {why}')
+            if on and ids:
+                nx = maprot_next(rid, ids, now)
+                out.append(f'  after the next victory: {maprot_name(nx) if nx is not None else "no other map of the list can be played - the map stays"}')
+            return out
+    what = ' '.join(args[1:])
+    arena_reset(rid, winner_camp=None, reason=f'(maprot {what})', by=by, nextmap=what)
+    return [f'room {rid}: arena reset started - next map {what!r} (see the MAPROT log line; a map that cannot be played is refused and the arena is reset on its present map)']
+
+def arena_reset(room_id, winner_camp=None, reason='', by='console', rotate=None, nextmap=None):
     """Announce, count down, boot everyone, rebuild. Runs in its own thread.
     v968f10k: rotate = None (the arena's own rule: a reset with a winner rotates when ticked on the web) or a forced
     move 'clockwise' | 'anticlockwise' | 'random' | 'original' (console `rotate`)."""
@@ -35769,6 +36158,11 @@ def arena_reset(room_id, winner_camp=None, reason='', by='console', rotate=None)
             _rot10k = rotation_on_reset(room_id, victory=(winner_camp is not None or by == 'TC win check'), by=by, force=rotate)
         except Exception:
             logx('ROTATE', 'team rotation at reset failed - positions unchanged')
+        _map13p = None                                     # v968f13p: and the next round's MAP
+        try:
+            _map13p = maprot_on_reset(room_id, victory=(winner_camp is not None or by == 'TC win check'), by=by, force=nextmap)
+        except Exception:
+            logx('MAPROT', 'map rotation at reset failed - the map stays')
         if winner_camp is not None:
             tc_say(room_id, f'AI: {tc_camp_full(winner_camp)} has won!')
             room_system_msg(room_id, f'{tc_camp_full(winner_camp)} has won!')
@@ -35776,6 +36170,11 @@ def arena_reset(room_id, winner_camp=None, reason='', by='console', rotate=None)
         if _rot10k:
             try:
                 room_system_msg(room_id, _rot10k)
+            except Exception:
+                pass
+        if _map13p:
+            try:
+                tc_say(room_id, 'AI: ' + _map13p); room_system_msg(room_id, _map13p)
             except Exception:
                 pass
         tc_say(room_id, 'AI: Arena reset, please leave the arena.')
@@ -35802,6 +36201,10 @@ def arena_reset(room_id, winner_camp=None, reason='', by='console', rotate=None)
                 handle_leave_arena(s)
             except Exception:
                 logx('RESET', 'forced leave failed')
+        try:
+            maprot_commit(room_id)                         # v968f13p: the arena is empty - now the server changes map
+        except Exception:
+            logx('MAPROT', 'map change at reset failed')
         arena_reset_state(room_id)
         log('RESET', f'room {room_id}: reset complete (arena empty)')
         return
@@ -51929,6 +52332,92 @@ def _handle_ask_resources_59(s, pl):
     else:
         _grant_spawn_supply(s)
 
+# --- v968f13q NO REPAIR AWAY FROM A FIELD ------------------------------------------------------------------------------------------
+# Skyyr (live v968f13o-stable 'TC Classic III', relayed by Alon 12-16 19:59, client log messages04 + his film): 'crashlanding on a
+# steep slope/incline triggers an attempted repair sequence ... it attempts to repair the aircraft and results in damage being
+# repaired after crashlanding, while still remaining stuck in the crashlanding state ... damage peaks at 70% crashlanding, then
+# goes back down to 40% after several seconds, then goes back up to 70%.'
+# THE LOGS: his client asked for nothing (no msg 119 in that life after the one at his spawn field); 12 s before the crash-landing
+#   exit (16:44:45.9, MissExitCode 2) it RECEIVED msg 60 (16:44:33.9) and answered with its loadout (msg 73). The server at
+#   16:44:34.636: '__Skyyr__ poll grant verdict=parked obj=0x02c6 altitude 561..561 m over 12 sample(s)' -> 'TC FULL
+#   loadout-restore', the plane at (-30204, 68190), 4,884 m from the nearest scene of his side. So it is the SERVER's own
+#   ground-stop poll: a plane whose position has stood still for the settle time is 'parked' and gets repair, fuel and ammunition
+#   - wherever it stands. On flat ground a crash-landed plane ends its flight as soon as it has stopped; held on a slope it lies
+#   there for a while, the poll finds it 'parked' and repairs a wreck (the client then breaks it again: his 70 / 40 / 70 %).
+# ALL LIVE LOGS ON DISK (12-05..12-16): 6,818 poll grants in arenas with the economy. 6,794 of them within 1,500 m of a scene of
+#   the pilot's side, 2 at 1.58 km, 22 between 1.9 and 42.8 km (Skyyr 9, Shadow 3, Bama 3, others) - planes that had come to
+#   rest out in the country. The 613 grants the CLIENT asked for (msg 119): all within 2.5 km, 611 within 1.5 km.
+# RULE: the poll services a plane only AT A FIELD - within RESUPPLY_FIELD_M of a scene of the pilot's own side, within
+#   RESUPPLY_AIRFIELD_M of one with a runway, or on a carrier of his side. A map without scene positions is served as before.
+#   The request the client itself sends (msg 119) is not touched. Arenas WITHOUT the economy (dogfight) are left as they were:
+#   the logs hold no positions for their grants, so nothing shows that every start field there is a scene - `fieldgate arcade on`
+#   extends the rule to them (any scene counts there). Console `fieldgate`.
+RESUPPLY_FIELD_GATE = True
+RESUPPLY_FIELD_GATE_ARCADE = False
+RESUPPLY_FIELD_M    = 1500.0
+RESUPPLY_AIRFIELD_M = 2500.0
+RESUPPLY_CARRIER_M  = 400.0
+FIELD_GATE_STATS    = {'refused': 0}
+
+def resupply_at_field(s):
+    """(may the ground-stop poll service this plane where it stands, why). Never raises; in doubt: yes."""
+    try:
+        if not RESUPPLY_FIELD_GATE:
+            return True, 'gate off'
+        pos = s.__dict__.get('_pos_xy'); rid = getattr(s, 'current_room', None)
+        if not pos or rid is None:
+            return True, 'no position known'
+        x, y = float(pos[0]), float(pos[1])
+        tkey = _probe_terrain_for_room(rid); table = SCENE_CAMP_BY_TERRAIN.get(tkey) or {}
+        eco = bool(room_has_economy(rid)); camp = getattr(s, 'nation', None)
+        if not eco and not RESUPPLY_FIELD_GATE_ARCADE:
+            return True, 'an arena without the economy'
+        own = eco and camp is not None and 0 <= int(camp) <= 6
+        best = None; n = 0
+        for sidx, c in list(table.items()):
+            if c is None or (own and int(c) != int(camp)):
+                continue
+            sxy = tc_scene_xy(tkey, sidx)
+            if not sxy:
+                continue
+            n += 1
+            d = math.hypot(float(sxy[0]) - x, float(sxy[1]) - y)
+            if d <= RESUPPLY_FIELD_M:
+                return True, f'{d:.0f} m from scene {sidx}'
+            air = 'airfield' in str(scene_class_for(tkey, sidx) or '').lower()
+            if air and d <= RESUPPLY_AIRFIELD_M:
+                return True, f'{d:.0f} m from airfield scene {sidx}'
+            if best is None or d < best[0]:
+                best = (d, sidx)
+        if n == 0:
+            return True, 'no scene positions for this map'
+        for on, sh in list(SHIPS.items()):
+            if sh.get('room') == rid and sh.get('faf') and not sh.get('dead') and (not own or int(sh.get('camp', -1)) == int(camp)) \
+                    and math.hypot(sh['pos'][0] - x, sh['pos'][1] - y) <= RESUPPLY_CARRIER_M:
+                return True, f'on carrier 0x{on:04x}'
+        return False, (f'{best[0]:.0f} m from the nearest scene ' + ('of his side ' if own else '') + f'({best[1]}) at {tc_grid(x, y, tkey)}')
+    except Exception:
+        return True, 'check failed'
+
+def fieldgate_console(args, by='console'):
+    """fieldgate | fieldgate on|off | fieldgate <metres> [<airfield metres>]"""
+    global RESUPPLY_FIELD_GATE, RESUPPLY_FIELD_M, RESUPPLY_AIRFIELD_M, RESUPPLY_FIELD_GATE_ARCADE
+    try:
+        if args and args[0].lower() in ('on', 'off'):
+            RESUPPLY_FIELD_GATE = (args[0].lower() == 'on')
+        elif len(args) >= 2 and args[0].lower() == 'arcade' and args[1].lower() in ('on', 'off'):
+            RESUPPLY_FIELD_GATE_ARCADE = (args[1].lower() == 'on')
+        elif args:
+            RESUPPLY_FIELD_M = max(200.0, min(20000.0, float(args[0])))
+            RESUPPLY_AIRFIELD_M = max(RESUPPLY_FIELD_M, min(20000.0, float(args[1]))) if len(args) > 1 else max(RESUPPLY_FIELD_M, RESUPPLY_AIRFIELD_M)
+    except ValueError:
+        return ['usage: fieldgate | fieldgate on|off | fieldgate arcade on|off | fieldgate <metres> [<airfield metres>]']
+    return [f'field gate = {"ON" if RESUPPLY_FIELD_GATE else "off (a plane at rest is repaired wherever it stands, as before v968f13q)"}: the ground-stop poll repairs and '
+            f'rearms a plane only within {RESUPPLY_FIELD_M:g} m of a scene of its side, {RESUPPLY_AIRFIELD_M:g} m of one with a runway, or on its carrier - '
+            f'{FIELD_GATE_STATS["refused"]} stop(s) refused since the start. Arenas without the economy: '
+            + ('the same rule, any scene counts' if RESUPPLY_FIELD_GATE_ARCADE else 'as before (fieldgate arcade on extends it)')
+            + '. fieldgate on|off | fieldgate arcade on|off | fieldgate <metres> [<airfield metres>]']
+
 def _resupply_poll_loop():
     """v422f5: background poll driving the auto-resupply. The ground-stop decision itself lives
     in ground_stop_eligible() (fail-closed, ONE data path); this loop walks the sessions,
@@ -51981,6 +52470,14 @@ def _resupply_poll_loop():
                         if getattr(s, 'resupplied_this_stop', False):
                             s.resupplied_this_stop = False
                             s._grant_pos = None
+                    continue
+                _fg13q = (globals().get('resupply_at_field') or (lambda _s: (True, '')))(s)       # v968f13q: only at a field
+                if not _fg13q[0]:
+                    if s.__dict__.get('_field_refused_pos') != pos:
+                        s.__dict__['_field_refused_pos'] = pos
+                        FIELD_GATE_STATS['refused'] += 1
+                        log('RESUPPLY', f'{s.current_pilot} ground-stop ({why}) NOT serviced - {_fg13q[1]}: a plane that has come to rest '
+                                        f'away from a field is not repaired or rearmed [v968f13q]')
                     continue
                 if getattr(s, 'resupplied_this_stop', False):
                     if pos == getattr(s, '_grant_pos', None):
@@ -55509,6 +56006,8 @@ threading.Thread(
             'buildings_read_fn': buildings_read,                     # v968f12e: buildings dial
             'evs_parse_fn': evs_parse,                      # v958f5e: script library validation
             'fleet_check_fn': fleet_script_check,           # v968f13n: map squares in a fleet script, checked at the save
+            'maprot_read_fn': maprot_read,                  # v968f13p: map rotation - where the arena is, what it can rotate to
+            'maprot_check_fn': maprot_check_list,           # v968f13p: ... and the check of a map list at the save
             'version': VERSION}),                           # v798f5: shown on the live console
     daemon=True
 ).start()

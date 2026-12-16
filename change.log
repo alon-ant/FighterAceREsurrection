@@ -21757,3 +21757,129 @@ BANKED: v968f13o-stable   (user 12-16 15:26 local: "good, bank")   previous bank
     - a trooper's death makes the dropper's client send msg 115, which the server echoes ('Unknown Type 115' in his log, harmless).
     - from before, unchanged: the negative-score ruling; the AI host crash in ATTACKPLANEBYFIGHTERTASK; the first-pilot timeout;
       a second logged-in copy taking the session.
+
+2026-12-16 16:05  v968f13p (server.py 6b097efd2e9f, from v968f13o-stable c9e303d468f9) + web_server.py (j) c1b66d2d29fb (from (i) f084a598ae7f).
+  NOT BANKED, not deployed.
+  MAP ROTATION. Alon 12-16 15:49: 'New and probably the last thing needed for release: Map (terrain) rotation, this is relevant for
+    TC and NAW but this can be done for any arena basically. so when a game is won (TC) and map (terrain) rotation is enabled it
+    will pick the next map in a predefined list. So if my TC map list has Terra Nova, Classic II and Classic III Snow on it,
+    then it will rotate on game victory.'
+    HOW AN ARENA HAS ITS MAP: one byte of its stored GAME_DEF (param 0x39) and the `terrain` column of its room, which the server
+    side goes by. A victory reset already sends every pilot to the lobby (msg 87) and rebuilds the world from the GAME_DEF.
+    WHAT IS NEW:
+    - arena settings maprot_enabled + maprot_list (terrain numbers in order). When a reset with a winner STARTS (the win check,
+      or 'announce a winner first' - the same rule as the team rotation; the plain Reset button keeps the map) the next map of
+      the list is decided, the pilots are told ('Next round: the map changes to Terra Nova.') and from that moment the arena's
+      GAME_DEF and its line in the arena list are SERVED with the new terrain (build_lz_gamedef patches the byte; the 212 cache
+      key knows it). When the arena is EMPTY the server follows (maprot_commit, right before arena_reset_state): the room's
+      terrain column, its ownership key (the old terrain's table is handed back as the map ships it), craters / missions / sea
+      runs / U-boat books of the room. arena_reset_state then builds the new world like any round.
+    - the stored GAME_DEF is never rewritten: it is the arena's HOME map. The map an arena is on is kept in arena_maps.json
+      beside the server (like arena_rotation.json) and survives a restart. Unticked: the next reset takes the arena home.
+    - a map is usable when the SAME countries start with ground on it as on the home map, under the arena's own territory
+      table (maprot_check): Mediterrain / Terra Nova / Classic II / Classic III (Snow) and the other five-country maps go
+      together; Midway (US, JP) does not fit a five-country arena. Such a map is refused at the web save with the reason and
+      skipped by the rotation.
+    - the arena's own fleet script belongs to its home map: on the other maps the map's own fleets file is used.
+    - console `maprot` / `maprot <room>` / `maprot <room> next|home|<map>` (resets the arena now, onto that map) / `maprot on|off`.
+    - web (j): General tab, under Team rotation: 'Map rotation' - where the arena is, the tick, the
+      list by names or numbers, and which maps this arena can rotate to.
+    DECISIONS THAT ARE MINE: the trigger is the team rotation's (a reset with a winner or the win check's draw) - an arena with
+    no win condition (FFA) rotates by `maprot <room> next` only; the list is walked in order and round again; a map that does
+    not fit is skipped, not played.
+  FILES: _scratch/patch_13p.py, patch_web_1216j.py, test_13p.py, docs_13p.py; MODERATION.md (`maprot`); backups
+    server.py.bak_v968f13o-stable, web_server.py.bak_pre_1216j, change.log.bak_pre13p, MODERATION.md.bak_pre13p. test_10k's
+    literal for the 212 cache key follows the longer key (test only).
+  CHECKED: test_13p 52 / 0 on a COPY of the local Territorial Combat arena in a temporary database (the terrain byte of the real
+    GAME_DEF; build_lz_gamedef run as it stands: the packet carries terrain 49; lists by name; the three maps of his example
+    pass, Midway refused; victory -> Terra Nova -> Classic II -> home; pilots still inside; restart; unticked; one-map list;
+    skipped map; by hand; a rebuilt arena; `maprot off`; the web save run as it stands). The regression list as before, all
+    test_13*, the web tests on (j): pass.
+  NOT SEEN IN THE GAME: all of it - no client has entered an arena after a map change. To look at: that the client loads the new
+    terrain on re-entry and the lobby shows it; scenes, owners and the economy on the new map; trains and task groups.
+  KNOWN: an AI host is tied to the terrain of its own definition (ai_host_pick_room) - after a map change it is refused until it
+    is started with a definition for the new map. Whatever else in an arena is written for one map (an event script that names
+    scene numbers; the buildings dial) is not translated. The team rotation works out 'clockwise' on the map the round ENDS on.
+
+
+BANKED: v968f13p-stable   (user 12-16 19:59 local: "good! bank this.")   previous bank: v968f13o-stable (12-16 15:26)
+  SNAPSHOT: _scratch/bank/server.py.v968f13p (3635168 B, sha1 d33ffeee83e1...) + web_server.py.v968f13p (472545 B, sha1 c1b66d2d29fb...)
+    + MODERATION.md.v968f13p (sha1 58b71fab57a2...; new row `maprot`) + EVENTS.md / EVENT_SCRIPTING.md / NAVAL_SCRIPTING.md / ADDING_A_MAP.md /
+    fa_ip_backfill.py / fa_build_bld_classes.py / ai_pilot_names.txt / fa_fleets.py / fa_mapdata.py / fa_watermap.py / fa_logging.py /
+    fa_ship_watch.py .v968f13p + web_pages.v968f13p\ + event_scripts.v968f13p\ (all unchanged since the v968f13o bank; mapdata\ too).
+    The VERSION string v968f13p -> v968f13p-stable is the only difference to the server.py he ran at 19:46 (sha1 6b097efd2e9f, kept as
+    _scratch/server.py.bak_v968f13p); also _scratch/server.py.bak_v968f13p-stable. Compiled with Python 3.10.
+    server.py and web_server.py belong together. NO database change. NEW FILE at run time: arena_maps.json beside the server (the
+    map each rotated arena is on) - it travels with the database, like arena_rotation.json.
+  IN THIS BANK (since the v968f13o bank):
+    v968f13p + web (j)    map rotation: after a reset with a winner an arena with the tick is rebuilt on the next map of its list
+                          (served with the new terrain from the start of the reset, the server follows when the arena is empty;
+                          the stored GAME_DEF stays the home map); maps must give the same countries ground; `maprot`
+  SEEN BY ALON: 12-16 19:59 'good!'. His local run_20261216_194624 (v968f13p): room 49 'Territorial Combat 1', two victories -
+    19:52:09 next round on Classic_III_Snow, 19:52:27 MAP CHANGED Mediterrain -> Classic_III_Snow (ownership key 2 -> 51);
+    19:53:43 next round on North Africa, 19:54:00 MAP CHANGED -> North Africa (key 51 -> 11). arena_maps.json holds room 49 on 11.
+  NOT YET SEEN, as far as he said: a map change with SEVERAL pilots in the arena (one who comes back in before the others have
+    left), on the live server, with trains / task groups / an AI host on the arena, round the list back to the home map, the tick
+    taken off, a refused list at the web save. And from the v968f13o bank, unchanged, what is listed there.
+  KNOWN AND OPEN: as in the v968f13o bank (16 grid labels; the nine carrier losses of 12-15; `chute hits`), and of the map
+    rotation: an AI host is tied to the map of its own definition; an arena without a win condition rotates by `maprot <room> next`.
+
+2026-12-16 20:20  v968f13q (server.py ba9945ecbee5, from v968f13p-stable d33ffeee83e1). NOT BANKED, not deployed. web_server.py unchanged
+  ((j) c1b66d2d29fb).
+  NO REPAIR AWAY FROM A FIELD. Skyyr (live v968f13o-stable, 'TC Classic III'), relayed by Alon 12-16 19:59 with the client log
+    messages04 (pilot _SpUn_ / __Skyyr__) and a film: 'In all of the new maps ... crashlanding on a steep slope/incline triggers
+    an attempted repair sequence. It either delays the crashlanding long enough that it's viewed as a landing, or the incline
+    itself is viewed as landing ... it attempts to repair the aircraft and results in damage being repaired after crashlanding,
+    while still remaining stuck in the crashlanding state ... damage peaks at 70% crashlanding, then goes back down to 40% after
+    several seconds, then goes back up to 70%. Depending on the map and severity of the incline, this can loop multiple times.'
+    FOUND:
+    - his client log (UTC): the life of 16:42:43. One msg 119 (his own request) 7 s after the spawn AT his field, serviced.
+      Then nothing asked - and at 16:44:33.888 'in 60'8' (the server's supply / repair grant), answered by his loadout (msg 73);
+      16:44:45.918 ExitEvent MissExitCode=2 'You have crash landed'. The repair came 12 s before the game ended the crash-landing.
+    - the live server log (run_20261216_133922, fetched with the log key as he said on 12-16 09:03): 16:44:34.636 '__Skyyr__ poll
+      grant verdict=parked obj=0x02c6 altitude 561..561 m over 12 sample(s)', then 'local draw camp 3 from [(57, '?', 4884)]
+      (pilot at -30204,68190 = 31,AX)' and 'ground-stop ... TC FULL loadout-restore'. The SERVER's own ground-stop poll: a plane
+      whose position stands still for the settle time is 'parked' and gets repair, fuel and ammunition - wherever it stands;
+      here 4.9 km from the nearest scene of his side, on a hillside at 561 m. On flat ground the game ends a crash-landing as
+      soon as the plane has stopped; held on a slope the wreck lies there, the poll repairs it, the game breaks it again.
+    - every live log on disk (12-05..12-16): 6,818 poll grants in arenas with the economy - 6,794 within 1,500 m of a scene of
+      the pilot's side, 2 at 1.58 km, 22 from 1.9 to 42.8 km (planes at rest out in the country). The 613 grants a client asked
+      for itself (msg 119): 611 within 1.5 km, all within 2.5 km.
+    FIX: resupply_at_field - the poll services a plane only within 1,500 m of a scene of the pilot's own side, within 2,500 m
+      of one with a runway, or on a carrier of his side (400 m). Refused: one RESUPPLY log line per stop ('NOT serviced - ...
+      m from the nearest scene of his side'), nothing is sent, the plane is not marked as serviced (it is serviced when it
+      comes to rest at a field). A map without scene positions, a plane without a known position: as before. The client's own
+      request (msg 119) is not touched. Console `fieldgate` / `on|off` / `<metres> [<airfield metres>]` / `arcade on|off`.
+    DECISIONS THAT ARE MINE: arenas WITHOUT the economy (dogfight) are left as they were - their grants carry no position in
+      the logs, so nothing shows that every start field there is a scene; `fieldgate arcade on` extends the rule to them. And
+      the distances (1.5 / 2.5 km) are the ones the logs give, not a rule of the game.
+  FILES: _scratch/patch_13q.py, test_13q.py, docs_13q.py; logs1216/run_20261216_133922.log; MODERATION.md (`fieldgate`); backups
+    server.py.bak_v968f13p-stable, change.log.bak_pre13q, MODERATION.md.bak_pre13q.
+  CHECKED: test_13q 25 / 0 (his case; every limit; enemy field; carrier; one pass of the real poll loop: the plane at its field
+    serviced, the one in the country not, one log line, serviced later at a field; console; msg 119 untouched). The real
+    functions on Classic III: the spot of the grant is refused, a plane 1.27 km off the centre of each of its 30 runway
+    scenes is at a field. Regression as before. NOTE: test_13g (2 checks), 9x, 9y and 10k fail on this machine SINCE 19:54 - on
+    v968f13o-stable and v968f13p-stable just the same: they read room 49 of the local fa_server.db, which Alon's map-rotation
+    test left on North Africa (served terrain 11 instead of 2). `maprot 49 home` puts it back.
+  NOT SEEN IN THE GAME: all of it. What remains by design: a crash-landed plane that stops WITHIN 1.5 km of a friendly scene is
+    still 'parked' to the poll - the server cannot tell a wreck from a landed plane by its position.
+
+2026-12-16 20:45  NOTE, no build - CARS AFTER THE LEAD CAR (open). Taurus (live v968f13o-stable, room 241), relayed by Alon 20:14 with
+  his client log messages59: 'Cannot shoot cars after killing the lead car with the AA gun. They do take damage from other objects
+  exploding nearby. IE: Ammo storage exploded near them after I hit it. That explosion killed 2 cars.'
+  WHAT THE TWO LOGS SHOW (client clock = server + 10.7 s): convoy 5 (AA Car 0x010a, Furgons 0x010f / 0x0110; on his game 260, 291,
+    292 since the cell crossing of 16:02:14-37). 16:03:43.1 / 43.6 two hit reports on the AA car (32 + 191) - destroyed, lethal
+    msg 51 + decoy 0x0235 (his 565), cyan line. 16:03:44.1 / 44.7 two more reports: hits on the DECOY (167, 74 - ignored, logged
+    as TANKHIT 'not one of ours'). After that his game sent NO hit report until 16:05:58.67, when one report carried both Furgons
+    (15 and 26: a bomb's blast, the Tent died in the same moment) - booked. The Furgons had been rotated to fresh numbers at
+    16:05:28 / 35 (next cell). Both drove on, unloaded at 16:06:07 and went home; neither was killed in this log.
+    So nothing reached the server that it did not book: for 2 min 14 s after the kill his game reported no hit on the lorries.
+    Whether he fired at them in that time the logs cannot say (a miss leaves no line).
+  RULED OUT with every live log on disk (_scratch/carhit_scan*.py): 'after any kill the other cars of the convoy cannot be hit'
+    (117 single-car gun hits on a mate after a kill, same cell, no rotation in between); 'the cars made after the killed one in
+    that cell drop out of the game's hit list when its wreck goes' (6 such hits 22 s and more after the kill). The server sent the
+    lorries nothing between the kill and the next cell (no re-create, no HP-0 frame: car_frame_hp is per car).
+  NOT KNOWN: the cause. TO PIN IT (local, 5 minutes): `convoy run <room> <camp>`, kill the AA car with guns, wait 25 s (the wreck
+    is gone), strafe a lorry - 'You have hit' lines or not; then `convoy recreate 5` (every car re-made in place every 5 s) and
+    strafe again. Hits only after the re-create = the game's own hit filing (the October chapter); then the cure is to re-make
+    the surviving cars for the pilots in range after a kill.

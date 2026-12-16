@@ -3934,6 +3934,43 @@ class WebInterfaceHandler(BaseHTTPRequestHandler):
                    'are ordered by number, not by their place on the map.</p>' if (_rot_lines and not _rot_st.get('geometry', True)) else '')
                 + ('<p class="muted" style="max-width:640px;">Fewer than two countries start with territory on this map - nothing to rotate.</p>'
                    if (_rot_lines and int(_rot_st.get('teams', 0) or 0) < 2) else ''))
+            # MAP ROTATION (v968f13p): after a victory the arena moves on to the next map of its list.
+            # settings maprot_enabled (1) + maprot_list ([terrain numbers]); the server keeps which map the arena is on.
+            _mr = {}
+            try:
+                if SRV.get('maprot_read'):
+                    _mr = SRV['maprot_read'](room_id) or {}
+            except Exception:
+                _mr = {}
+            _mr_on = str(overrides.get('maprot_enabled', '') or '').strip().lower() in ('1', 'true', 'on', 'yes')
+            _mr_nm = {int(m.get('id')): str(m.get('name')) for m in (_mr.get('maps') or [])}
+            _mr_ids = [i for i in (overrides.get('maprot_list') or []) if isinstance(i, int)]
+            _mr_txt = ', '.join(_mr_nm.get(i, str(i)) for i in _mr_ids)
+            _mr_fit = [m for m in (_mr.get('maps') or []) if m.get('ok')]
+            _mr_not = [m for m in (_mr.get('maps') or []) if not m.get('ok')]
+            winmode_html += (
+                '<h3>Map rotation</h3>'
+                '<p style="color:#888; font-size:0.85em; max-width:640px;">After a victory the arena is rebuilt on the <b>next map of the list</b> '
+                'below, in order, and round again from the first. The pilots are told in the arena, leave to the lobby with the reset as always, '
+                'and load the new map when they come back in. Only a reset <strong>with a winner</strong> moves on (the win condition above, or '
+                '<em>announce a winner first</em>); the plain Reset button keeps the map. Untick the box and the next reset takes the arena back '
+                'to the map it was built on. Works together with the team rotation. The arena&#39;s own naval task-group script belongs to its '
+                'home map: on the other maps each map&#39;s own script is used. Console: <code>maprot &lt;room&gt;</code>, and '
+                '<code>maprot &lt;room&gt; next</code> to change the map now.</p>'
+                + ('<p style="max-width:640px;">This arena is on <b>' + hesc(str(_mr.get('now_name', '?'))) + '</b>'
+                   + ((' (built on ' + hesc(str(_mr.get('home_name', '?'))) + ')') if _mr.get('now') != _mr.get('home') else ' (the map it was built on)')
+                   + ((' &mdash; <b>next round: ' + hesc(_mr_nm.get(int(_mr['pending']), str(_mr['pending']))) + '</b>') if _mr.get('pending') else '')
+                   + ((' &mdash; teams with ground: ' + hesc(str(_mr.get('teams')))) if _mr.get('teams') else '') + '.</p>' if _mr else
+                   '<p class="muted" style="max-width:640px;">The map the arena is on is shown here once the game server runs v968f13p or later.</p>')
+                + '<label style="display:block; margin:12px 0;"><input type="checkbox" name="s_maprot_enabled" value="1"'
+                + (' checked' if _mr_on else '') + '> Change the map after a victory</label>'
+                '<label style="display:block; margin:12px 0;">Maps, in order (names or numbers, separated by commas)<br>'
+                '<input type="text" name="s_maprot_list" value="' + hesc(_mr_txt) + '" placeholder="Terra Nova, Classic_II, Classic_III_Snow" '
+                'style="padding:7px; margin-top:3px; width:100%; max-width:640px;"></label>'
+                + ('<p class="muted" style="max-width:640px; font-size:0.85em;"><b>Maps this arena can rotate to</b> (the same countries start '
+                   'with ground as on its own map): ' + hesc(', '.join(str(m.get('name')) for m in _mr_fit)) + '.'
+                   + (' <b>Not these</b> (a team would start with nothing, or countries that do not play here would hold scenes): '
+                      + hesc(', '.join(str(m.get('name')) for m in _mr_not)) + '.' if _mr_not else '') + '</p>' if _mr.get('maps') else ''))
             # RUNWAY CRATERS (v686f5): per-arena CratersVanishDelay (minutes) / CratersVanishNumber
             _cvd = overrides.get('craters_vanish_min', '')
             _cvn = overrides.get('craters_vanish_max', '')
@@ -6082,6 +6119,22 @@ tick();setInterval(tick,5000);
             _wm = qs.get('s_tc_win_mode', [''])[0].strip().lower()          # v640f5
             if _wm in ('off', 'all', 'eliminated', 'wipeout', 'carrier', 'carrier_sunk'):       # v968f12g: the two carrier-battle rules
                 settings['tc_win_mode'] = 'eliminated' if _wm == 'wipeout' else _wm   # v933f5
+            _mrt = qs.get('s_maprot_list', [''])[0].strip()                  # v968f13p: map rotation after a victory
+            if _mrt:
+                _mck = SRV.get('maprot_check')
+                if _mck:
+                    _mids, _merr, _mnote = _mck(rid, _mrt)
+                    if _merr:
+                        self.send_html("<h2 style='color:red;'>Map list not saved</h2><ul>" + ''.join('<li>' + hesc(str(_e)) + '</li>' for _e in _merr)
+                                       + "</ul><p>Correct the list and save again (the other settings were not saved either).</p>"
+                                       f"<a href='/admin/arena_settings?room_id={rid}'>&larr; Back to the arena</a>")
+                        return
+                else:
+                    _mids = [int(_w) for _w in _mrt.replace(';', ',').split(',') if _w.strip().isdigit()]
+                if _mids:
+                    settings['maprot_list'] = [int(_i) for _i in _mids]
+            if qs.get('s_maprot_enabled', [''])[0].strip() and settings.get('maprot_list'):
+                settings['maprot_enabled'] = 1
             if qs.get('s_rot_enabled', [''])[0].strip():                     # v968f10k: team rotation after a victory
                 settings['rot_enabled'] = 1
             _rm = qs.get('s_rot_mode', [''])[0].strip().lower()
@@ -6534,7 +6587,9 @@ def start_web_server(db_path, get_ticket_fn, gen_ticket_fn, log_fn, settings_rea
                      server_py=None, version=None, push_lobby_news_fn=None, plane_roster_fn=None,
                      reality_read_fn=None, radar_read_fn=None, tournament_read_fn=None,
                      evs_parse_fn=None, online_players_fn=None, physics_read_fn=None, rotation_read_fn=None,
-                     buildings_read_fn=None, fleet_check_fn=None):
+                     buildings_read_fn=None, fleet_check_fn=None, maprot_read_fn=None, maprot_check_fn=None):
+    SRV['maprot_read'] = maprot_read_fn              # v968f13p: (room id) -> where the arena is / what it can rotate to
+    SRV['maprot_check'] = maprot_check_fn            # v968f13p: (room id, list text) -> (terrain numbers, errors, notes)
     SRV['fleet_check'] = fleet_check_fn              # v968f13n: (room id, script dict) -> (errors, notes)
     SRV['buildings_read'] = buildings_read_fn        # v968f12e: buildings dial
     SRV['physics_read'] = physics_read_fn            # v968f10i: realism-factor sliders
