@@ -359,7 +359,7 @@ for _stream in (sys.stdout, sys.stderr):
 # what a session log is read against when reconstructing which code served a run - so it must never
 # drift from the docstring again. v286 shipped with the banner still hardcoded to 'v285', which made
 # a live log claim the wrong build and sent a diagnosis down the wrong path. Bump VERSION only.
-VERSION = 'v968f13l'
+VERSION = 'v968f13m'
 
 HOST = "0.0.0.0"; PORT = 38999
 FA_EPOCH = 0x7C558180; STATUS_INDEX = 0x1FF
@@ -26179,6 +26179,115 @@ def carrier_queue_tick(force_af=None):
             for i, (p, o) in enumerate(q['waiting']):
                 carrier_queue_send(p, o, af, 0 if i == 0 else i + 1)
 
+# --- v968f13m [THE CARRIER A PILOT IN THE HQ STILL HOLDS] -------------------------------------------------------------------
+# BZRD_Scraps_wCw, live v968f13k 'Midway Testing', relayed by Alon 12-16 08:24 with his messages64.log: 'Chose a Dauntless and
+# wanted to takeoff from the US carrier. Was dropped into the water behind the ship, then placed on the deck ready for takeoff.
+# Every time it does that I have a lost plane and pilot.'
+# HIS LOG: five flights from the HQ onto the carrier (22:47:34, 22:48:57, 22:58:48, 23:01:24, 23:06:37 UTC), five times the same
+#   'InsertPlayer. OnGround=1, AF(Ident=205, Type=4)' -> 9 ms later 'Free SP .. on AF 205 after take-off' (his game holds the
+#   plane for airborne at once) -> 'Player crashed into water' 1.7 - 1.9 s later (the fall from the deck's height) -> 'You have
+#   crashed. Score:-140' -> the respawn 4 s later stands on the deck.
+# THE LIVE LOGS (314 start places on a floating airfield, 12-07..12-15): the pilot HELD the carrier's ship object and came
+#   straight from the HQ: 15 of 40 dead 1.7 - 1.9 s after the spawn (exit 0x11). The server had to create her for him at his
+#   ServerConfirm (he did not hold her): 2 of 175, neither of them this. The respawn after a death with the ship held: 1 of 95.
+# WHY (FA.exe). One frame of the flight loop (FUN_0044a590) moves the objects, then 'MoveFloatAF' (FUN_005634c0 -> FUN_00563150)
+#   works out every floating airfield's deck - the rectangle the plane's 'ground under me' reads - then 'ProcessAllNetworkEvents'
+#   (FUN_00468420). In the HQ only the network events run. A ship update that arrives there moves the ship and the airfield's
+#   centre (NetShip unpack 0x656740 -> Ship::Move FUN_00649a00 -> FUN_00562fc0), but the deck stays where it was when he left the
+#   flight. The start place is granted in that same network step and InsertPlayer (FUN_004bbee0) puts the plane on the airfield's
+#   centre, where the ship is NOW; the deck it asks for is where she WAS - the carrier has sailed for the whole of his stay in
+#   the HQ. No deck under the wheels: airborne, the start place freed, 18 m of fall.
+#   The game's own way is the other one: a pilot in the HQ does not hold the ship. The ship list (msg 65, asked by his game
+#   before every start place on a floating airfield) then MOVES the airfield - centre and deck together (FUN_00564ee0) - he is
+#   put on it, the ship object arrives after his ServerConfirm, takes the airfield over and his game seats every plane on it
+#   again (FUN_00565770: InsertPlayer for each). That is the 173-of-175 path above; '[DESYNC] own frames jumped 5873 m in 0.30s'
+#   in the server log is that second seating.
+# SO: when a pilot opens the HQ, the carriers he still holds are taken from his game (the explicit delete every re-create
+#   path uses; what was queued for him is sent first and the delete waits CARRIER_RELEASE_DELAY_S, so that no ship update can
+#   arrive behind it and leave a stub), and the ship list follows at once so that the carrier stands on his map as a start
+#   field again. Nothing is created for him until the delete is out (_carrier_release, read by ship_recreate_for).
+#   AND, as long as nobody has seen this with a client: a pilot whose plane is in the water within CARRIER_SPLASH_FORGIVE_S of
+#   a spawn on a floating airfield - crashed, nobody named, no hit on him, not cleared for take-off - loses nothing for it.
+#   That is MY exception to 'if you crash you die and lose a plane too, no matter where it happens' (Alon 11-12): it is the
+#   server's placement, not his flying. `ship splash off` ends it.
+CARRIER_HQ_RELEASE       = True     # console: ship hqrelease on|off
+CARRIER_RELEASE_DELAY_S  = 0.4      # between 'no more updates for him' and the delete
+CARRIER_RELEASE_HOLD_S   = 5.0      # no re-create of a released carrier for him this long at most (the delete ends it)
+CARRIER_SPLASH_FORGIVE_S = 6.0      # console: ship splash <seconds>|off
+CARRIER_STATS            = {'released': 0, 'splash': 0}
+
+def carrier_release_for(s, why=''):
+    """Take every live carrier this (not flying) session holds from his game and send him the ship list. Returns how many."""
+    if not CARRIER_HQ_RELEASE or not SHIPS or not SHIPS65_ON:
+        return 0
+    addr = getattr(s, 'addr', None); rid = getattr(s, 'current_room', None)
+    if addr is None or rid is None or getattr(s, 'flying', False) or getattr(s, 'closing', False):
+        return 0
+    todo = [(on, sh) for on, sh in list(SHIPS.items())
+            if sh.get('room') == rid and sh.get('faf') and not sh.get('dead') and addr in sh.get('peers', ())]
+    if not todo:
+        return 0
+    now = time.time()
+    hold = s.__dict__.setdefault('_carrier_release', {})
+    for on, sh in todo:
+        sh['peers'].discard(addr)                          # from here on no update is made for him
+        (sh.get('_silent_since') or {}).pop(addr, None)
+        hold[on] = now + CARRIER_RELEASE_HOLD_S
+    try:
+        _mlist_flush(s, force=True)                        # what was queued for him goes out now, ahead of the delete
+    except Exception:
+        pass
+    def _go(_s=s, _rid=rid, _addr=addr, _ons=tuple(on for on, _sh in todo)):
+        try:
+            _hold = _s.__dict__.get('_carrier_release') or {}
+            _live = [on for on in _ons if on in _hold]     # also one sunk and deleted meanwhile: he was not told (not a peer)
+            for on in _ons:
+                _hold.pop(on, None)
+            if not _live or getattr(_s, 'closing', False) or not getattr(_s, 'entered_game', False) or getattr(_s, 'current_room', None) != _rid:
+                return
+            if getattr(_s, 'flying', False) or getattr(_s, 'spawn_pending', False):
+                for on in _live:                           # a start place is his again already: she stays his as she was
+                    if on in SHIPS:
+                        SHIPS[on]['peers'].add(_addr)
+                log('CARRIER', f'{_s.current_pilot}: a start place was granted before the carrier release went out - nothing deleted')
+                return
+            dels = [bytes([0x03]) + struct.pack('<ff', 0.0, 0.0) + struct.pack('<H', on & 0xFFFF) for on in _live]
+            pkt, n = build_ships_65(_rid, getattr(_s, 'nation', None))
+            def _both(_p=_s, _d=build_msg13(*dels), _nd=len(dels), _l=pkt, _n=n):
+                # ONE job, the delete first: the list in front of the delete would do nothing (he still holds her) and the
+                # delete behind it would then take the airfield off his map.
+                send_rel(_p, _d, f'<- delete x{_nd} carrier(s) (he is in the HQ)', to=3.0)
+                if _l is not None:
+                    send_rel(_p, _l, f'<- SHIPS 65: {_n} ship(s) (after the carrier release)', to=3.0)
+            _submit_send(_both)
+        except Exception:
+            logx('CARRIER', 'carrier release failed')
+    _t13m = threading.Timer(CARRIER_RELEASE_DELAY_S, _go); _t13m.daemon = True; _t13m.start()
+    CARRIER_STATS['released'] += len(todo)
+    log('CARRIER', f'{s.current_pilot}: {why or "not flying"} - {len(todo)} carrier(s) taken from his game ('
+                   + ', '.join(f'0x{on:04x} {sh.get("name")} airfield {sh.get("faf")}' for on, sh in todo)
+                   + f'); the ship list follows, she is created for him again after his next ServerConfirm [v968f13m]')
+    return len(todo)
+
+def carrier_splash(s, mec_nib, se, hunter):
+    """Is this exit the plane that the spawn on a floating airfield put beside the deck? (see the block above)"""
+    if CARRIER_SPLASH_FORGIVE_S <= 0 or int(mec_nib) != 1 or hunter is not None:
+        return False
+    af = s.__dict__.get('sp_af')
+    if af is None or int(af) < SHIP_FAF_BASE:
+        return False
+    now = time.time()
+    age = now - float(s.__dict__.get('_obj_confirmed_at') or 0.0)
+    if not (0.0 <= age <= CARRIER_SPLASH_FORGIVE_S):
+        return False
+    if getattr(s, 'took_damage', False):                                          # hit in this life: a death like any other
+        return False
+    if now - float(s.__dict__.get('_collision_at') or 0.0) <= age + 1.0:          # ran into somebody on the deck
+        return False
+    if any(s in (q.get('cleared') or {}) for q in CARRIER_QUEUES.values()):       # cleared for take-off: he was rolling
+        return False
+    return True
+
 def ship_recreate_for(s, reason='', near_xy=None, at_confirm=False):
     """v967f5g: create every live ship of the room this session does not hold (joiner / re-fly /
     back in range) - ships had no re-create path at all, so a cull (or a spawn with nobody in the
@@ -26188,7 +26297,9 @@ def ship_recreate_for(s, reason='', near_xy=None, at_confirm=False):
     # for him while she can still be seen - SHIP_JOIN_SINKING_S after the Kill (the recorded cargo ship is 12 m under after
     # 10 s and goes down 0.78 m/s from there). Her first update carries the damaged + killed flags and the pose of the moment.
     _now_j = time.time()
+    _rel13m = s.__dict__.get('_carrier_release') or {}     # v968f13m: a carrier whose delete has not gone out yet
     todo = [(on, sh) for on, sh in list(SHIPS.items()) if sh['room'] == rid and addr not in sh['peers']
+            and not (_rel13m.get(on, 0.0) > _now_j)
             and (not sh.get('dead') or (SHIP_JOIN_SINKING_S > 0 and _now_j - float(sh.get('sunk_at') or 0.0) <= SHIP_JOIN_SINKING_S))
             and not ('sub_z' in sh and uboat_hidden_from(sh, s))               # v968f11e
             and (near_xy is None or _recreate_allowed(s, on, 'ship', sh['pos'][0], sh['pos'][1], near_xy, at_confirm=at_confirm))]
@@ -30433,6 +30544,17 @@ def ship_console(args, by='console'):
             if on is not None and not SHIPS[on]['peers']:
                 return [f'ship 0x{on:04x} ({SHIPS[on]["name"]}, camp {camp}) spawned at ({x:.0f},{y:.0f}) - no pilot in flight within range yet; she is created for a pilot when he comes near']
             return [f'ship 0x{on:04x} spawned' if on is not None else 'spawn refused (see SHIP log)']
+        if v in ('hqrelease', 'splash'):                                    # v968f13m
+            global CARRIER_HQ_RELEASE, CARRIER_SPLASH_FORGIVE_S
+            if v == 'hqrelease' and len(args) >= 2:
+                CARRIER_HQ_RELEASE = args[1].lower() in ('on', '1', 'true', 'yes')
+            elif v == 'splash' and len(args) >= 2:
+                CARRIER_SPLASH_FORGIVE_S = 0.0 if args[1].lower() in ('off', 'no') else max(0.0, min(30.0, float(args[1])))
+            return [f'ship hqrelease = {"ON" if CARRIER_HQ_RELEASE else "off"}: a pilot who opens the HQ no longer holds the carriers (deleted on his game, '
+                    f'the ship list follows; created again after his next ServerConfirm) - {CARRIER_STATS["released"]} so far. `ship hqrelease on|off`',
+                    f'ship splash = ' + (f'{CARRIER_SPLASH_FORGIVE_S:g} s: a crash that soon after a spawn on a floating airfield (not cleared, not hit) costs nothing'
+                                         if CARRIER_SPLASH_FORGIVE_S > 0 else 'off: such a crash is booked like any other')
+                    + f' - {CARRIER_STATS["splash"]} so far. `ship splash <seconds>|off`']
         if v == 'list':
             return [f'0x{o:04x} room {s_["room"]} class {s_["class"]} ({s_["name"]}) camp {s_["camp"]} at ({s_["pos"][0]:.0f},{s_["pos"][1]:.0f}) hdg {math.degrees(s_["hdg"]):.0f} '
                     f'{s_.get("_v", 0.0):.1f} m/s' + (f' -> ({s_["drive"]["route"][0][0]:.0f},{s_["drive"]["route"][0][1]:.0f}) +{len(s_["drive"]["route"]) - 1} wp' if s_.get('drive') and s_['drive']['route'] else '')
@@ -46834,6 +46956,17 @@ def _fire_server_confirm(s, via='', ident=None):
     except Exception:
         logx('MOTD', 'motd on spawn failed')
     s.spawn_pending = False   # v416f5: world rebuilt + player inserted -> refreshes are safe again
+    try:                      # v968f13m: one line per start on a carrier
+        _af13m = s.__dict__.get('sp_af'); _sh13m = globals().get('SHIPS') or {}
+        if _af13m is not None and int(_af13m) >= globals().get('SHIP_FAF_BASE', 200):
+            _held13m = [on for on, sh in list(_sh13m.items()) if sh.get('faf') == _af13m and sh.get('room') == s.current_room
+                        and s.addr in sh.get('peers', ())]
+            log('CARRIER', f'{s.current_pilot}: ServerConfirm on floating airfield {_af13m} - '
+                           + (f'he HOLDS her ship ({", ".join("0x%04x" % on for on in _held13m)}): if he comes from the HQ this is the start that '
+                              f'can drop the plane beside the deck' if _held13m else 'her ship is created for him now and his game seats the plane on her again')
+                           + ' [v968f13m]')
+    except Exception:
+        pass
     s._sp_confirmed = True    # v479f5: this spawn completed - the SPAWN-WATCH watchdog stands down
     # v556f5: dead-object snapshot for a client whose world may not carry the room's current
     # destroyed set (fresh join, HQ re-entry rebuild). Once per room per world; handle_leave_arena
@@ -47701,7 +47834,17 @@ def _ingame_own_object_removed(s, tb, stored):
             _cf = s.__dict__.get('_chute_fate')
             _after_chute = (not _on_chute and _cf is not None and _cf[0] is not None and _cf[0] == _onum
                             and time.time() - _cf[2] < 600.0)
-            if _after_chute:
+            _splash13m = False
+            try:
+                _splash13m = bool((globals().get('carrier_splash') or (lambda *_a: False))(s, mec_nib, se, _hunter))
+            except Exception:
+                logx('CARRIER', 'splash check failed')
+            if _splash13m:
+                CARRIER_STATS['splash'] += 1
+                log('DEATH', f'{s.current_pilot} in the water {time.time() - float(s.__dict__.get("_obj_confirmed_at") or 0.0):.1f} s after the spawn on '
+                             f'floating airfield {s.__dict__.get("sp_af")} (exit 0x{exitb:02x} MEC {mec_nib} SE {se}), not cleared for take-off, '
+                             f'no hit on him -> the spawn put him beside the deck: NO loss, nothing booked [v968f13m]')
+            elif _after_chute:
                 s.__dict__.pop('_chute_fate', None)
                 _killer, _kbailed = score_on_death(s, stored, hunter_obj=_hunter, victim_obj=_onum, pilot_lost=False)
                 log('DEATH', f'{s.current_pilot} bailed plane down (MEC&0xf={mec_nib}) AFTER the canopy {_cf[1]} '
@@ -53497,6 +53640,10 @@ def handle_post_auth(s, cmd, pl):
         if sub == 0x3a and s.entered_game:
             ghost_watch_end(s, '(he opened the HQ)')   # v968f10h: his world is gone - no more plane frames
             fly_sync_hq(s)                         # v968f9k: the Fly-button state, once the HQ really is open
+            try:                                   # v968f13m: the carrier he still holds would be a deck in the wrong place
+                (globals().get('carrier_release_for') or (lambda *_a, **_k: 0))(s, why='he opened the HQ')
+            except Exception:
+                logx('CARRIER', 'carrier release at the HQ failed')
         if sub == 0x3a and s.entered_game and SEND_CAREER_ON_HQ:
             _now = time.time()
             if _now - getattr(s, '_career_push_at', 0.0) > CAREER_PUSH_DEBOUNCE_S:

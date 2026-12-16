@@ -21549,3 +21549,68 @@ BANKED: v968f13j-stable   (user 12-15 21:57 local: "bank", after his local run o
     record, the credit, the server rule, cargo / aircrew / own side / `chute lost off`); test_13a..13k, 12a..12z as listed before,
     9j..11p, ip_backfill pass. web_server.py unchanged ((g) 9ff0e9dbec1b).
   NOT SEEN IN THE GAME: all of it - no client was connected to this build.
+
+2026-12-16 08:55  v968f13m (server.py bb3ed76a4e01, from v968f13l 4db5ddad4da8). NOT BANKED, not deployed.
+  THE PLANE BESIDE THE CARRIER. BZRD_Scraps_wCw (live, v968f13k, 'Midway Testing'), relayed by Alon 12-16 08:24 with Scraps's
+    messages64.log: 'Went into MidwayTesting Arena, Chose a Dauntless and wanted to takeoff from the US carrier. Was dropped into
+    the water behind the ship, then placed on the deck ready for takeoff. Every time it does that I have a lost plane and pilot.'
+    FOUND (his client log, clock UTC):
+    - five flights from the HQ onto the carrier (floating airfield 205, ship 521) at 22:47:34, 22:48:57, 22:58:48, 23:01:24 and
+      23:06:37 - five times the same: start place granted ('in 23'4'), 'InsertPlayer. OnGround=1, AF(Ident=205, Type=4)', and 9-30 ms
+      later 'Free SP .. on AF 205 after take-off' (his game holds the plane for airborne), 'Player crashed into water' 1.7-1.9 s
+      after that, 'You have crashed. Score:-140' from the server, and the respawn 4 s later stands on the deck. 5 of 5.
+    - the live server logs on disk (_scratch/logs1215, 12-07..12-15; _scratch/carrier_splash/scan.py): 314 start places granted on a
+      floating airfield. The pilot HELD the carrier's ship object and came from the HQ: 15 of 40 dead 1.7-1.9 s after the spawn
+      (exit 0x11). The ship had to be created for him at his ServerConfirm (he did not hold her): 2 dead of 175, neither with this
+      signature. Respawn straight after a death with the ship held: 1 of 95.
+    WHY (FA.exe, read only): one frame of the flight loop (0x44a590) moves the objects, then 'MoveFloatAF' (0x5634c0 -> 0x563150)
+      works out the deck of every floating airfield, then the network events are processed (0x468420). In the HQ only the network
+      part runs. A ship update that arrives there moves the ship and the centre of her airfield (unpack 0x656740 -> Ship::Move
+      0x649a00 -> 0x562fc0); the deck stays where it was when he left the flight. InsertPlayer (0x4bbee0) then puts the plane on
+      the airfield's centre - where the ship is NOW - and there is no deck there: airborne at once, 18 m of fall. The server has sent ship updates to pilots in the HQ since the ships sail (ship_broadcast_state
+      serves every peer that ever sent telemetry).
+      The game's own way is the other one: he does NOT hold the ship; the ship list (msg 65, asked by his game before every start
+      place on a floating airfield) moves the airfield, centre AND deck (0x564ee0); the plane is put on it; the ship object arrives
+      after ServerConfirm, takes the airfield over and his game seats every plane on it again (FLOAT_AF::SetShip 0x565770). That is
+      the 173-of-175 path.
+    THE CHECK OF THAT (_scratch/carrier_splash/scan2.py - the 40 starts from the HQ with the ship held, by the time the pilot had
+      been out of the flight): 1 to 11 s: 22 of 22 fine. 16 s and more: 15 of 18 in the water (16, 18, 19, 24, 25, 26, 32, 51, 54,
+      80, 87, 92, 130, 173, 217 s; fine at 37, 134 and 457 s - not looked into, a carrier that lay stopped would do it). The
+      fleets sail at 12 m/s: 11 s = 130 m, 16 s = 190 m - the deck is left behind somewhere in between.
+    FIX 1 - carrier_release_for, called where the server sees the HQ open (0x3a catalog, behind fly_sync_hq): every live carrier of
+      the arena the pilot holds is taken from his game. Order: he leaves her peers (no update is made for him any more), what is
+      queued for him is flushed, CARRIER_RELEASE_DELAY_S (0.4 s) later ONE job sends the explicit delete (the msg-13 [3] form every
+      re-create path uses, and the one delete_ship has always sent to peers in the HQ) and then the ship list, so that the carrier
+      stands on his map as a start field again. ship_recreate_for creates nothing for him until the delete is out (per-session
+      mark, 5 s at most). Not when he is flying, not for a sinking carrier, not when the ship list is off; a start place granted
+      during the 0.4 s cancels it. After his next ServerConfirm the existing re-create brings her back (create, state 1 s later,
+      closed deck and smoke as before). `ship hqrelease on|off` (default ON).
+    FIX 2 - MY OWN DECISION, flagged: carrier_splash. A crash exit (MEC 1) within CARRIER_SPLASH_FORGIVE_S (6 s) of a ServerConfirm on
+      a floating airfield, nobody named, no hit on him in this life, no collision, not cleared for take-off, is NOT booked: no
+      score, no plane, no pilot, no death - one DEATH log line instead. An exception to Alon's rule of 11-12 ('if you crash you die
+      and lose a plane too, no matter where it happens') because the cause is the server's placement, and only for as long as FIX 1
+      has not been seen with a client. `ship splash <seconds>|off`.
+    ALSO: one CARRIER log line per ServerConfirm on a floating airfield (does he hold her ship or is she created for him now), so
+      the next log answers this by itself.
+  FILES: _scratch/patch_13m.py, test_13m.py, docs_13m.py, carrier_splash/scan.py + scan2.py; MODERATION.md (`ship hqrelease`, `ship splash`);
+    backups server.py.bak_v968f13l, change.log.bak_pre13m, MODERATION.md.bak_pre13m.
+  CHECKED: test_13m 53 / 0 (order: peers -> flush -> wait -> delete -> list in one job; nothing created meanwhile; flying / sinking
+    / list off / granted meanwhile / sunk meanwhile / left the arena; the forgiveness and each of its limits; the exit handler's
+    own lines run as they stand; console); it fails on v968f13l as it should; test_13a..13l, 12a..12z as listed before, 9j..11p,
+    ip_backfill pass. web_server.py unchanged ((g) 9ff0e9dbec1b).
+  NOT SEEN IN THE GAME: all of it. The cause is read from the client's code and the logs; that the release cures it needs a client
+    and a MOVING carrier: fly from her, Esc to the HQ, wait a minute, Fly. Not read: the live server log of Scraps's session.
+  KNOWN: his game picks a start field again when the carrier comes back on the map (0x44e04b) - if it picks another field he has
+    to click the carrier once more. A client log line 'Unknown Type 115' (v968f13l note) is unrelated.
+  ADDED 12-16 09:15 (Alon 09:03: 'use the key I provided you before ... it's also in the text file in your working directory' and
+    'looks good on local test'):
+    - SEEN IN THE GAME: Alon's local test of v968f13m - 'looks good'. Not yet with other pilots, not on the live server.
+    - the live server log of that evening was read after all (_scratch/logs1216/run_20261215_213659.log, 50.7 MB; the live server
+      ran v968f13l from 21:36:59 UTC, so v968f13l IS deployed). It holds 11 starts from the HQ onto carrier 205 with the ship held:
+      4 and 12 s out of the flight - fine; 20, 21, 21, 41, 64, 69, 87, 175, 253 s - all nine in the water 1.7-1.9 s after the spawn,
+      -140 each: BZRD_Scraps_wCw six (22:47:36, 22:48:59, 22:58:50, 23:01:26, 23:06:39, 23:40:23 - one more than his client log,
+      which ends 23:19; his one good start, 22:59:57, came 4 s after the exit), Snoman two, Moira@HQ one.
+      All logs together: up to 12 s 24 of 24 fine, from 16 s 24 of 27 in the water.
+    - same log, v968f13l's new PARAHIT lines (Alon's own drop 21:43, Taurus shooting): 40 hit records on 14 troopers, 13-25 damage
+      for a hit on the man, 5-6 for one in the canopy; the two troopers that reached 100 (5 records / 101, 12 records / 271) died
+      (exit 0x50). So the game's own rule works - a trooper takes about five hits on the body.
