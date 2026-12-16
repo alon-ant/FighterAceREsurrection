@@ -21699,3 +21699,61 @@ BANKED: v968f13j-stable   (user 12-15 21:57 local: "bank", after his local run o
     identically there). Web tests 1213 / b / c, 1214b, 1215, 1215f pass on (i).
   NOT SEEN IN THE GAME: all of it. To be looked at with a client: that an icon left out of msg 26 really is gone from the
     in-flight map at the next refresh (and comes back when switched on), and what the HQ map shows of a hidden ship.
+
+
+BANKED: v968f13o-stable   (user 12-16 15:26 local: "good, bank")   previous bank: v968f13j-stable (12-15 21:57)
+  SNAPSHOT: _scratch/bank/server.py.v968f13o (3613401 B, sha1 c9e303d468f9...) + web_server.py.v968f13o (467382 B, sha1 f084a598ae7f...)
+    + MODERATION.md.v968f13o (sha1 c9f6c9b936c4...; new rows: `##Flag` / `##EventScores` / `event flag`, `chute hits`, `ship hqrelease` /
+    `ship splash`, `navy grid` / `ship grid`, `mapicons`) + EVENTS.md / EVENT_SCRIPTING.md .v968f13o (changed: Kill The Flag)
+    + NAVAL_SCRIPTING.md.v968f13o (NEW) + event_scripts.v968f13o\ (NEW in a bank: Battle of Midway, Fox hunt, KTF - Kill The Flag)
+    + web_pages.v968f13o\ / ADDING_A_MAP.md / fa_ip_backfill.py / fa_build_bld_classes.py / ai_pilot_names.txt / fa_fleets.py /
+    fa_mapdata.py / fa_watermap.py / fa_logging.py / fa_ship_watch.py .v968f13o (all unchanged since the last bank; mapdata\ unchanged
+    too - no file in it is newer than the v968f13j bank).
+    The VERSION string v968f13o -> v968f13o-stable is the only difference to the server.py he had at 15:10 (sha1 5535a4f2f66f, kept as
+    _scratch/server.py.bak_v968f13o); also _scratch/server.py.bak_v968f13o-stable. Compiled with Python 3.10.
+    server.py and web_server.py belong together (the arena page's fleet-script check and its map-icon table are answered by this
+    server; either file starts with an older partner, without those two things). NO database change in this bank.
+  IN THIS BANK (since the v968f13j bank):
+    v968f13k + web (g)    event scripts: Kill The Flag from the poster - flag pilots with their own points (15 / 5 / 3 / 0), rounds
+                          with a clock, teams that switch sides, a board kept between the rounds; ##Flag, ##Flags, ##EventScores,
+                          console `event flag`; event_scripts\KTF - Kill The Flag.json; eight new message templates in the builder
+    v968f13l              troop chutes under fire: every hit on a dropped trooper is written down with its damage (PARAHIT), the
+                          shooter of a trooper who dies gets +50 and a line, an optional server rule `chute hits <n>` (OFF). And the
+                          msg-28 / msg-29 gate no longer takes other messages for damage frames (103 in the live logs: kill
+                          reports whose hunter number ends 0x1c / 0x1d, crater records, paratroop requests)
+    v968f13m              the plane dropped beside the carrier (Scraps): a pilot who opens the HQ no longer holds the carriers - they
+                          are taken from his game and the ship list follows, the carrier is created for him again after his next
+                          start (`ship hqrelease`); a crash within 6 s of a start on a carrier, not hit and not cleared, costs
+                          nothing (`ship splash`, MY decision, against the 11-12 crash rule for this one case); CARRIER log lines
+    v968f13n + web (h)    map squares in naval scripts and on the ship console ("61,BM", mixed with metres and ##marks; middle of
+                          the square, or its best sea room; all land / not on the map = refused and said); `navy grid`, `ship grid`,
+                          the web save checks a script on the arena's map; NAVAL_SCRIPTING.md. And the grid labels now follow each
+                          map's OWN size (they were 32 / 48 / 64 squares off on every map that is not 262 km): 106 of 122 callers
+    v968f13o + web (i)    map icons per arena, each kind by itself: shown to everybody / own team only / hidden, for tank columns,
+                          paratroops, road vehicles, trains, ships and ship groups, U-boats, carriers (never hidden from their
+                          own team), friendly planes on the big map; `mapicons`
+  SEEN BY ALON, as far as he said and the logs show:
+    v968f13k: 12-15 23:09 'pushed to online server and will report back.' - no report since.
+    v968f13l: he said nothing of it, but the live server ran v968f13l from 12-15 21:36:59 UTC (run_20261215_213659): his own drop at
+      21:43 with Taurus shooting - 40 hit records on 14 troopers, 13-25 a hit on the man, 5-6 in the canopy, the two that reached
+      100 died. The same log: nine planes dropped beside carrier 205 (Scraps 6, Snoman 2, Moira@HQ 1), all after 20 s or more in
+      the HQ - v968f13m is not on the live server as far as that log goes.
+    v968f13m: 12-16 09:03 'looks good on local test.'
+    v968f13n: 12-16 14:57 'good works well!'
+    v968f13o: 12-16 15:26 'good, bank' - what he looked at he did not say.
+  NOT YET SEEN IN THE GAME, as far as he said: a Kill The Flag event with pilots (rounds, the switch, the final line); `chute hits`
+    as a server rule; the carrier release with OTHER pilots and on the live server, the 'in the water ... NO loss' case, a carrier
+    that vanishes from the HQ map (the thing to watch; `ship hqrelease off`); a square typed on a map that is NOT 262 km and ##pos
+    there (NAW, North Cape, Five Towers) against the game's map; a fleet script refused at the web save; the map icons with two
+    pilots on opposite sides ('own team only'), an icon going and coming back within a map refresh, the HQ ship list with hidden
+    ships. And from the last bank, unchanged: the weather and the per-type scores with more than one pilot, as listed there.
+  KNOWN AND OPEN:
+    - 16 grid labels (tank / paratroop / convoy lines, the admin console, two log lines) still use the fixed 262 km size - right
+      on those maps, wrong on the others as before; offered, waiting for his word.
+    - the nine carrier losses of 12-15 are still booked (Scraps -840 and six planes / pilots, Snoman two, Moira@HQ one); offered,
+      waiting for his word.
+    - `chute hits` on or off, and at what number: by the log the game's own rule works (about five hits on the man), so it stays off.
+    - an object a pilot holds on his game is his to see whatever the map-icon settings say; enemy planes are the client's radar.
+    - a trooper's death makes the dropper's client send msg 115, which the server echoes ('Unknown Type 115' in his log, harmless).
+    - from before, unchanged: the negative-score ruling; the AI host crash in ATTACKPLANEBYFIGHTERTASK; the first-pilot timeout;
+      a second logged-in copy taking the session.
