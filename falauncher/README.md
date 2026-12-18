@@ -113,6 +113,28 @@ puts the switch right after `/NET /Name:<pid>` and is remembered as `Japanese=1`
 
 The server speaks English to everybody; a pilot's name is Latin letters and digits in either language.
 
+## Fly offline (v6.0, L-FIX-18)
+
+A native push button, the fourth row of the strip under the login page (it is part of the launcher's own
+window, not of the web page, so it is there whatever the login page shows - also when the server cannot
+be reached):
+
+    [ Fly offline / オフライン  (start the game without logging in) ]
+
+It starts the same client exe a login would start - the local game folder (`GameDir`, or `InstallTarget`),
+`FA42D.EXE` when *Debug mode* is ticked, otherwise the release client - with a bare command line: no
+`/NET`, no `/Name:<pid>`, nothing of `LaunchArgs`. That is how the game runs offline. No ticket is
+fetched and the server is not contacted. The one switch that still goes on the line is `/Japan` when the
+*Japanese* box is ticked (the game's language, not an online parameter). After the start the launcher
+closes, as after an online start.
+
+- Refused with a message while the game is being installed, and when no client exe is in the game folder.
+- `launcher_stage.txt` shows it: `O1: FLY OFFLINE - ...`, `O2: cmd = <exe>   [no /NET, no /Name, no
+  LaunchArgs]`, `O3: the game is started offline - the launcher closes`.
+- The window is 34 px taller for the new row. It is centred in the work area (the screen without the
+  taskbar) and never taller than it, so on a 768-line screen the button stays above the taskbar and the
+  login page gives way instead.
+
 ## Releasing a launcher build (sign, publish, manifest)
 
 `release_launcher.bat <version> "notes shown to pilots" [nosign]` does the whole release on this PC:

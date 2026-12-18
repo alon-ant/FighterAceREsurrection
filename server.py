@@ -359,7 +359,7 @@ for _stream in (sys.stdout, sys.stderr):
 # what a session log is read against when reconstructing which code served a run - so it must never
 # drift from the docstring again. v286 shipped with the banner still hardcoded to 'v285', which made
 # a live log claim the wrong build and sent a diagnosis down the wrong path. Bump VERSION only.
-VERSION = 'v968f13q'
+VERSION = 'v968f13u'
 
 HOST = "0.0.0.0"; PORT = 38999
 FA_EPOCH = 0x7C558180; STATUS_INDEX = 0x1FF
@@ -4665,6 +4665,70 @@ def _score_pre_split(conn, name):
     except sqlite3.OperationalError:
         return (0, 0, 0)
 
+# --- v968f13s [THE TOTAL ADDS UP] ---------------------------------------------------------------------------------------------
+# Taurus on the live server after the release reset (relayed by Alon 12-18 22:34 with three pictures of the ladder): 'Total tab
+# is not totaling all scores. Looks like my Kills and deaths are all there, but fighter scoring is empty. It looks like FFA score
+# is not added in totals.' His Dogfighting set: fighter 6600; his TC set: bomber 21200; the Total showed 0 / 21200 - the TC set,
+# his best - with his ace and six kills added up. That was the rule of v968f13i (Alon 12-15: 'Total = best of the three for rank
+# and scores; the other numbers add up'), read by a pilot as a fault. Alon's ruling now: 'Add up, rank from the sum'.
+#   Total fighter score = the three fighter scores added, Total bomber score = the three bomber scores added,
+#   Total rank          = rank_for_score(those points together) - so it can be HIGHER than his rank in any one game type, and
+#                         whatever goes by the Total rank follows it (the rank limit of an arena, `rankguns`).
+#   A game type's own points, rank, aces and counters are untouched: in an arena the game still shows the set of that type.
+#   A record from before the split (pilots_pre_split: empty after the release reset; a Total typed by hand in the web editor
+#   makes one) stands as before while it is MORE than the three added, and its rank is a floor.
+# The database: score_total_rule_finish, at the end of the start-up, sets every pilot's Total by the rule in force ONCE
+#   (score_meta 'total_rule'); after that db_apply_score_delta keeps it at every point booked. SCORE_TOTAL_SUM = False and a
+#   restart put the v968f13i rule and its Totals back.
+SCORE_TOTAL_SUM = True
+
+def score_total_by_rule(types, pre=(0, 0, 0)):
+    """The Total of a pilot. types = (fighter score, bomber score, rank) of each of his game types, pre = the same of his
+    record from before the split. Returns (fighter score, bomber score, rank)."""
+    types = [(int(t_[0] or 0), int(t_[1] or 0), int(t_[2] or 0)) for t_ in types] or [(0, 0, 0)]
+    pf, pb, pr = (int(v or 0) for v in pre)
+    if SCORE_TOTAL_SUM:
+        tf = sum(t_[0] for t_ in types); tb = sum(t_[1] for t_ in types)
+    else:
+        best = types[0]
+        for t_ in types[1:]:
+            if t_[0] + t_[1] > best[0] + best[1]:
+                best = t_
+        tf, tb = best[0], best[1]
+    if pf + pb > tf + tb:
+        tf, tb = pf, pb
+    rk = max([t_[2] for t_ in types] + [pr])
+    _rfs = globals().get('rank_for_score')                   # defined far below: there at every call but one made while the script loads
+    if SCORE_TOTAL_SUM and _rfs:
+        rk = max(rk, _rfs(tf + tb))
+    return (tf, tb, min(max(rk, 0), 12))
+
+def score_total_rule_finish():
+    """At the end of the start-up: a database whose Totals were written by another rule than the one in force has every
+    pilot's Total set by the rule in force - once (score_meta 'total_rule'). Returns the pilots changed; None = nothing due."""
+    rule = 'sum' if SCORE_TOTAL_SUM else 'best'
+    try:
+        conn = sqlite3.connect(DB_PATH)
+        try:
+            conn.execute("CREATE TABLE IF NOT EXISTS score_meta (k TEXT PRIMARY KEY, v TEXT)")
+            r = conn.execute("SELECT v FROM score_meta WHERE k='total_rule'").fetchone()
+            if r and r[0] == rule:
+                return None
+            if 'rank_ffa' not in {c[1] for c in conn.execute("PRAGMA table_info(pilots)").fetchall()}:
+                return None                                  # init_db has not run on this database yet
+            _np = conn.execute("SELECT COUNT(*) FROM pilots").fetchone()[0]
+            n = score_total_refresh(None, conn=conn)
+            conn.execute("INSERT OR REPLACE INTO score_meta (k, v) VALUES ('total_rule', ?)", (rule,))
+            conn.commit()
+        finally:
+            conn.close()
+        log('DB', f'the Total of every pilot by the rule in force (' + ('the three game types added up, the rank from the added points'
+                  if SCORE_TOTAL_SUM else 'the best of the three game types') + f'): {n} of {_np} pilot(s) changed [v968f13s]')
+        return n
+    except Exception as _e:
+        log('DB', f'the Totals were not set by the rule in force: {_e!r} [v968f13s]')
+        return None
+
 def score_total_refresh(name=None, ranks_from_scores=False, conn=None):
     """Set the TOTAL of one pilot (or of all): rank = the highest of his three, score / bomber_score = those of the type
     with the most points - his career from before the split (pilots_pre_split) counting as a fourth until the release reset.
@@ -4680,14 +4744,14 @@ def score_total_refresh(name=None, ranks_from_scores=False, conn=None):
         q = ("SELECT pilot_name, " + ", ".join(f"COALESCE(score_{t_},0), COALESCE(bscore_{t_},0), COALESCE(rank_{t_},0)" for t_ in SCORE_TYPES)
              + ", COALESCE(score,0), COALESCE(bomber_score,0), COALESCE(rank,0) FROM pilots" + (" WHERE pilot_name=?" if name else ""))
         for row in conn.execute(q, (name,) if name else ()).fetchall():
-            sets = {}; ranks = []; best = None
+            sets = {}; ranks = []; best = None; _ty = []
             for i, t_ in enumerate(SCORE_TYPES):
                 f, b, rk = (int(v or 0) for v in row[1 + 3 * i:4 + 3 * i])
                 if ranks_from_scores:
                     nr = rank_for_score(f + b)
                     if nr != rk:
                         sets[f'rank_{t_}'] = nr; rk = nr
-                ranks.append(rk)
+                ranks.append(rk); _ty.append((f, b, rk))
                 if best is None or f + b > best[0]:
                     best = (f + b, f, b)
             _pf, _pb, _pr = _score_pre_split(conn, row[0])
@@ -4695,6 +4759,9 @@ def score_total_refresh(name=None, ranks_from_scores=False, conn=None):
                 best = (_pf + _pb, _pf, _pb)
             ranks.append(_pr)
             want = (best[1], best[2], max(ranks))
+            _rule = globals().get('score_total_by_rule')             # v968f13s: the three added up, the rank from the sum
+            if _rule:
+                want = _rule(_ty, (_pf, _pb, _pr))
             if tuple(int(v or 0) for v in row[-3:]) != want:
                 sets.update(score=want[0], bomber_score=want[1], rank=want[2])
             if sets:
@@ -4759,7 +4826,7 @@ def score_split_finish():
                 conn.close()
             _SCORE_SPLIT_DONE = True
             log('DB', f'scores split per game type: {_np} pilot(s); {n} got the rank of their game types set from the points each type holds '
-                      f'(the Total: best of the three, the career from before counting until the release reset) [v968f13j]')
+                      f'(the Total: by the rule in force, the career from before counting until the release reset) [v968f13j]')
             return True
         except Exception as _e:
             log('DB', f'score split (ranks of the game types) failed: {_e!r}')
@@ -4795,7 +4862,9 @@ def score_type_text(name):
             out.append(f'  before the split:   rank {_pr} ({_rn(_pr)}), fighter {_pf} + bomber {_pb} = {_pf + _pb} - counts for the Total until the release reset')
     except Exception:
         pass
-    out.append('  (Total: rank and scores = the best of the three; the counters and aces add up, with what he had before the split)')
+    out.append('  (Total: the scores of the three added up and the rank those points give; the counters and aces add up too. A record from before the split stands while it is more than the three together)'
+               if globals().get('SCORE_TOTAL_SUM') else
+               '  (Total: rank and scores = the best of the three; the counters and aces add up, with what he had before the split)')
     return out
 
 def db_credit_kill(killer_name, victim_name, points, victim_is_bomber=False, lost_to_ai=False,
@@ -10870,7 +10939,7 @@ def console_handler():
                 _sa = (parts[1].strip() if len(parts) > 1 else '')
                 if not _sa:
                     log('CONSOLE', 'usage: scoretype <pilot>  - rank, aces, points and counters of the pilot in Dogfighting, Territorial Combat and '
-                                   'Events, and his Total (rank and scores = the best of the three, the rest added up)')
+                                   'Events, and his Total (everything added up; the rank from the added points)')
                 else:
                     for _l in score_type_text(_sa):
                         log('CONSOLE', _l)
@@ -11470,6 +11539,15 @@ def console_handler():
                         for _camp in sorted(set((SCENE_CAMP_BY_TERRAIN.get(_trn) or {}).values())):
                             if _camp <= 7:
                                 log('CONSOLE', f'  room {_rid} camp {_camp}: units {camp_units_state(_rid, _camp)}')
+                elif _a[0] == 'paratrigger':                      # v968f13u
+                    if len(_a) > 1 and _a[1].lower() in ('on', 'off'):
+                        globals()['TC_PARA_TRIGGER'] = (_a[1].lower() == 'on')
+                    elif len(_a) > 1:
+                        log('CONSOLE', 'usage: tc paratrigger [on|off]')
+                    log('CONSOLE', f'tc: a kill by a pilot\'s paratroops that takes an armed scene to {TC_ATTACK_PERCENT}% triggers it in his name '
+                                   f'(bonus, tank column, lines): {"ON" if TC_PARA_TRIGGER else "off (only a kill by a plane triggers, as before v968f13u)"}; '
+                                   f'so far {TC_PARA_TRIGGER_STATS["triggers"]} trigger(s), {TC_PARA_TRIGGER_STATS["no_pilot"]} time(s) no trigger because '
+                                   f'the pilot had left or changed sides')
                 elif _a[0] == 'reset':
                     TRIGGERS.clear(); _TC_DISARMED.clear(); log('CONSOLE', 'tc: trigger lockouts and disarmed scenes cleared')
                 elif _a[0] == 'aichan':
@@ -23339,6 +23417,52 @@ def bomb_splash_on_cars(s, body):
     return hits
 
 CAR_KILL_BLOCK_NET_S = 2.0      # v968f11k: a car-kill stat block that found no kill entry to ride behind goes out alone after this
+# --- v968f13r [THE REST OF THE CONVOY AFTER A KILL] -----------------------------------------------------------------------------
+# Taurus (live v968f13o-stable, room 241 'TC Classic III', 12-16), relayed by Alon 12-16 20:14 with messages59 and 12-17 18:46
+# with his film: 'Cannot shoot cars after killing the lead car with the AA gun. They do take damage from other objects exploding
+# nearby.' Alon on the log finding (his game reported no hit on the lorries for 2 min 14 s after the kill): 'that is the bug!'
+# WHAT IS KNOWN: the server booked everything his game reported - the two reports on the AA car (kill), two on the kill-line
+#   decoy, then nothing until a bomb's blast reached both lorries 2 min 14 s later, 30 s after they had been made again for him at
+#   the next cell crossing. So his GAME did not register gun hits on the two lorries while they were the copies it held when the
+#   lead car died - the client-side hit filing of the October chapter (a car is filed for hit tests where and when its copy is
+#   made; a FRESH copy is hittable from its first frame, which is what the number rotation at every cell crossing is for).
+# WHAT IS NOT KNOWN: which step of the kill does it on his game (the lethal record, the decoy made and deleted on the wreck's
+#   spot, the wreck's own removal 15-20 s later). The logs rule out that it happens at every kill (117 gun hits on a convoy mate
+#   after a kill, same copy) - so this is a cure of the symptom, by the proven means:
+# After a car of a convoy is killed, the live cars of that convoy are marked stale for every client that holds them - once
+#   CAR_REFILE_DELAYS_S[0] after the kill (the decoy is gone by then) and once more after the wreck has been removed. The
+#   existing cell check then gives every pilot within its range a fresh copy at the next car tick: number rotation, new copy
+#   first, old one deleted after the overlap - no blink, at most CAR_ROTATE_MAX_PER_10S per pilot per 10 s. Console
+#   `convoy refile on|off`.
+CAR_REFILE_AFTER_KILL = True
+CAR_REFILE_DELAYS_S   = (2.0, CAR_WRECK_S + 1.5)
+CAR_REFILE_STATS      = {'kills': 0, 'cars': 0}
+
+def car_refile_mates(onum, why=''):
+    """Mark the live cars of the convoy of car `onum` stale for every client that holds them (car_cell_check re-makes them
+    for the pilots in range at its next tick). Returns how many cars were marked."""
+    if not CAR_REFILE_AFTER_KILL:
+        return 0
+    cv = next((v for v in list(CONVOYS.values()) if onum in (v.get('vehicles') or [])), None)
+    if cv is None:
+        return 0
+    marked = []
+    for on in list(cv.get('vehicles') or []):
+        c = CARS.get(on)
+        if on == onum or c is None or c.get('dead'):
+            continue
+        cells = c.setdefault('cell_at', {}); m = 0
+        for a in list(c.get('peers') or ()):
+            if cells.get(a) is not None:
+                cells[a] = ('refile', onum); m += 1
+        if m:
+            marked.append(f'{c.get("name")} 0x{on:04x} ({m} client(s))')
+    if marked:
+        CAR_REFILE_STATS['cars'] += len(marked)
+        log('CAR', f'after the loss of 0x{onum:04x} {why}: ' + ', '.join(marked) + ' marked for a fresh copy - every pilot in range '
+                   f'gets it at the next car tick (number rotation, the line reads "crossed into cell") [v968f13r]')
+    return len(marked)
+
 def car_killed(onum, killer, reason=''):
     """Book the kill and delete the car with a 12-byte KILL ENTRY (same shape as a tank kill:
     [id][0x53][hunter tail]) so every client prints the cyan 'has destroyed' line."""
@@ -23362,6 +23486,15 @@ def car_killed(onum, killer, reason=''):
         convoy_on_car_lost(c, kname)                                       # v964f5
     except Exception:
         logx('CONVOY', 'convoy loss note failed')
+    try:                                                                   # v968f13r: the rest of the convoy gets fresh copies
+        _rf13r = globals().get('car_refile_mates')
+        if _rf13r is not None and globals().get('CAR_REFILE_AFTER_KILL'):
+            globals()['CAR_REFILE_STATS']['kills'] += 1
+            for _k13r, _d13r in enumerate(globals().get('CAR_REFILE_DELAYS_S') or ()):
+                _t13r = threading.Timer(float(_d13r), _rf13r, args=(onum,), kwargs={'why': '(the kill)' if _k13r == 0 else '(its wreck is gone)'})
+                _t13r.daemon = True; _t13r.start()
+    except Exception:
+        logx('CAR', 'convoy re-file after the kill failed')
     _owed25c = {'want': False, 'done': False, 'until': 0.0}      # v968f11k: his stat block rides behind the kill entry
     if killer is not None and kname:
         evs_on_object(c.get('room'), killer, 'car', f'destroyed a {c["name"]}')
@@ -24702,6 +24835,13 @@ def convoy_console(args, by='console'):
             else:
                 CAR_CELL_RECREATE = True; CAR_CELL_M = max(128.0, float(args[1]))
             return [f'car cell re-create = {"%.0f m cells" % CAR_CELL_M if CAR_CELL_RECREATE else "off"} ({_perf.get("car_cell_recreate", 0)} re-creates, {_perf.get("car_cell_rotate", 0)} rotations so far)']
+        if v == 'refile':                                           # v968f13r
+            global CAR_REFILE_AFTER_KILL
+            if len(args) >= 2 and args[1].lower() in ('on', 'off'):
+                CAR_REFILE_AFTER_KILL = (args[1].lower() == 'on')
+            return [f'convoy refile = {"ON" if CAR_REFILE_AFTER_KILL else "off"}: after a car of a convoy is killed the other cars of that convoy are made again for the pilots '
+                    f'in range ({CAR_REFILE_DELAYS_S[0]:g} s after the kill and {CAR_REFILE_DELAYS_S[1]:g} s after it, when the wreck is gone) - '
+                    f'{CAR_REFILE_STATS["kills"]} kill(s), {CAR_REFILE_STATS["cars"]} car(s) marked since the start. convoy refile on|off']
         if v == 'rotate' and len(args) >= 2:                        # v968f6r
             global CAR_ROTATE_ON_CROSS, CAR_ROTATE_OVERLAP_S
             if args[1].lower() in ('off', '0'):
@@ -25754,11 +25894,34 @@ FLEET_STATION_GAIN = 0.12     # m/s of speed per m of along-track station error
 FLEET_STATION_NEAR = 60.0     # inside this the escort steers the leader's heading, not the slot
 FLEET_FORM_SLEW    = 0.006    # rad/s the formation axis may rotate (~0.35 deg/s: a 90 deg turn re-forms in ~4 min)
 
+# --- v968f13t [NO TASK GROUPS, ON EVERY MAP] -----------------------------------------------------------------------------------
+# Relayed by Alon 12-18 23:07 (live v968f13q, room 266 'Territorial Conquest', home Terra Nova, rotation Terra Nova / Classic_II /
+# Mountains / Kursk / Volcano / Mediterrain): 'Map Rotation Bug: ... disabling the task forces is not working now. This line no
+# longer prevents ships from spawning. {"enabled": false, "groups": []}'. The live log: the line was saved at 00:44:39 (12-17)
+# while the arena was on Mediterrain - the groups of mapdata/fleets_trn02.json stayed at sea; on Terra Nova (12-17 20:54 to
+# 12-18 12:12) no group was raised; on Classic_II (12-18 13:21) all five were, '(script: mapdata/fleets_trn38.json)'.
+# CAUSE: v968f13p. An arena's fleet script is written in positions of ITS map, so on another map of its rotation the script is
+#   set aside and the map's own file used - the WHOLE script, the switch-off line included. But 'this arena has no task groups'
+#   says nothing about a map.
+# NOW: on another map of the rotation an arena script that lets NOTHING sail (fleet_groups_on(script) == []: "enabled": false,
+#   an empty "groups", or every group switched off) still counts - no task groups there either. A script WITH groups to sail
+#   is set aside there as before (the map's own file). Everything that asks for the arena's script gets the same answer: the
+#   raising at an entry and by the scheduler, the web save (which takes groups that are at sea off it), the TC carrier rule.
+# Console `navy script <room>` names the source. FLEET_OFF_EVERY_MAP = False: as v968f13p.
+FLEET_OFF_EVERY_MAP = True
+
 def fleet_script_for_room(rid):
     """The arena's own 'fleet_script' setting (JSON text) if valid, else the terrain file."""
     try:
         txt = (db_get_room_settings(rid) or {}).get('fleet_script')
         if txt and str(txt).strip() and not (globals().get('maprot_on_home') or (lambda _r: True))(rid):
+            if globals().get('FLEET_OFF_EVERY_MAP'):       # v968f13t: 'no task groups in this arena' is not about a map
+                try:
+                    _d13t = json.loads(txt) if isinstance(txt, str) else txt
+                    if isinstance(_d13t, dict) and isinstance(_d13t.get('groups'), list) and not fleet_groups_on(_d13t):
+                        return {'enabled': False, 'groups': []}, 'arena setting: no task groups - holds on every map of its rotation'
+                except Exception:
+                    pass                                   # not readable: the map's own file, as on the home map
             txt = None                                     # v968f13p: on another map of its rotation the MAP's own fleets file counts
         if txt and str(txt).strip():
             d = json.loads(txt) if isinstance(txt, str) else txt
@@ -32942,6 +33105,70 @@ def tc_scene_objects(room_id, terrain, sidx):
         out.append((obj, oi, float(o['x']), float(o['y']), valuable))
     return out
 
+# --- v968f13u [HIS TROOPS CAN TRIGGER A SCENE] ----------------------------------------------------------------------------------
+# Skyyr, relayed by Alon 12-18 23:19: 'when dropping paratroops onto a scene with less than 60% damage; if the troops damage the
+# scene to or above 60%, no trigger is awarded or created ... for dropping the troops and capturing, yes; but not the [points]
+# usually associated with a trigger and then a capture.' The live log (run_20261216_183107, room 263 scene 17, 12-17 19:31): his
+# stick's kills took a Tank Factory to 64 / 70 / 75% (three guns, +100 each), the stick captured it (+2000) - no trigger line, no
+# +500, no tank column. CAUSE: a trigger was looked for only after a kill by a PLANE (tc_check_scene_trigger, from the
+# ground-damage path); a kill by the troops (tc_ai_destroy_object) never asked. When infantry was written it could not take a
+# scene past 30% at all; since v736f5 the scene's guns are theirs to kill whatever the damage, so a scene with many guns goes
+# past 60% by troops alone.
+# Alon's ruling (asked): 'A is correct [his troops' kill triggers the scene like his own bomb: +500, the tank column, the lines,
+#   the scene disarmed until repaired below 25%] but currently troops get to capture the scene at 50% damage or more so only
+#   trigger if they get the scene to 60% or more, tanks and all.'
+# SO: after every kill by an ATTACKING stick the same check runs that runs after a plane's kill, in the name of the pilot who
+#   dropped the stick - the same line (TC_ATTACK_PERCENT, 60), the same re-arm rule, the same 120 s after a capture, the same
+#   'about to be triggered' warning to the owners from 40%. Below 60% nothing is triggered: a capture by troops at 50-59% is a
+#   capture without a trigger, as before. The pilot must be in the arena and still fly for the country of his stick (the
+#   trigger is his: his bonus, his country's tanks); if he is not, there is no trigger and the log says so once - the next kill
+#   by a plane triggers the scene as it always did. Tanks' fire is not touched. Console `tc paratrigger on|off`.
+TC_PARA_TRIGGER       = True
+TC_PARA_TRIGGER_STATS = {'triggers': 0, 'no_pilot': 0}
+_TC_PARA_TRIG_NOTED   = {}          # (room, scene, stick) -> time: 'no trigger because ...' is logged once
+
+def tc_para_trigger_check(room_id, sidx, by, pilot=None, sess=None):
+    """A stick's fire has just destroyed an object of scene `sidx` (`by` = 'stick <id>'): the trigger check of a plane's kill,
+    in the name of the pilot who dropped the stick. Returns True when this kill triggered the scene."""
+    if not TC_PARA_TRIGGER or not TC_TRIGGERS or room_id is None or sidx is None or int(sidx) < 0:
+        return False
+    key = (room_id, int(sidx))
+    st = next((s_ for s_ in list(STICKS.values()) if s_.get('room') == room_id and str(by) == f'stick {s_.get("id")}'), None)
+    if st is None or st.get('purpose') != 'attack':
+        return False
+    pilot = st.get('by') or pilot
+    if sess is None or getattr(sess, 'current_pilot', None) != pilot:
+        sess = next((x for x in get_sessions_in_room(room_id) if pilot and getattr(x, 'current_pilot', None) == pilot), None)
+    why = None
+    if not pilot:
+        why = 'the stick has no pilot (a console drop)'
+    elif sess is None:
+        why = f'{pilot} is not in the arena any more'
+    elif getattr(sess, 'nation', None) != st.get('camp'):
+        why = f'{pilot} flies for another country now (camp {getattr(sess, "nation", None)}, the stick is camp {st.get("camp")})'
+    if why:
+        try:
+            pct = int(round(trn_scene_damage_frac(room_id, sidx) * 100.0))
+        except Exception:
+            return False
+        nk = (room_id, int(sidx), st.get('id'))
+        if pct >= TC_ATTACK_PERCENT and key not in _TC_DISARMED and nk not in _TC_PARA_TRIG_NOTED:
+            if len(_TC_PARA_TRIG_NOTED) > 400:
+                _TC_PARA_TRIG_NOTED.clear()
+            _TC_PARA_TRIG_NOTED[nk] = time.time(); TC_PARA_TRIGGER_STATS['no_pilot'] += 1
+            log('TC', f'room {room_id}: scene {sidx} at {pct}% by the fire of {by} - NO trigger: {why}; the next kill by a plane '
+                      f'triggers it [v968f13u]')
+        return False
+    before = TRIGGERS.get(key)
+    tc_check_scene_trigger(room_id, sidx, sess)
+    tr = TRIGGERS.get(key)
+    if tr is not None and tr is not before and not tr.get('para') and tr.get('by') == pilot:
+        tr['by_troops'] = st.get('id'); TC_PARA_TRIGGER_STATS['triggers'] += 1
+        log('TC', f'room {room_id}: scene {sidx} was taken to the trigger line by the paratroops of {pilot} ({by}) - triggered in '
+                  f'his name, as by his own bomb [v968f13u]')
+        return True
+    return False
+
 def tc_ai_destroy_object(room_id, obj, oi, by='', credit_pilot=None):
     """Kill a scene object by AI fire: registry + msg-30 destroy form to everyone, SCENE_HP.
     v607f5: credit_pilot (the pilot who dropped the paratroops) is booked the object's points
@@ -33015,6 +33242,13 @@ def tc_ai_destroy_object(room_id, obj, oi, by='', credit_pilot=None):
             logx('SUPPLY', 'building loss (tank fire) failed')
         if trn_scene_complete(room_id, sc):
             supply_on_scene_destroyed(room_id, sc)
+        if _inf:                                                    # v968f13u: his troops' kill can trigger the scene, in his name
+            try:
+                _pt13u = globals().get('tc_para_trigger_check')
+                if _pt13u is not None:
+                    _pt13u(room_id, sc, by, credit_pilot, _ksess)
+            except Exception:
+                logx('TC', 'paratroop trigger check failed')
         tc_check_defend(room_id, sc, reason='(tank fire)')          # v587f5
     # (v939f5: the paratroop credit moved above the 36 so the line carries the new total)
 
@@ -41456,6 +41690,7 @@ def web_scoring_reference():
             'Trigger Scene Bonus': TRIGGER_SCENE_BONUS_2004,
             'Capture Scene Bonus': CAPTURE_SCENE_BONUS_2004,
         },
+        'total_rule': 'sum' if SCORE_TOTAL_SUM else 'best',           # v968f13s: how a pilot's Total is made of his three game types
         'modes': {'events_table': EVENTS_VALUE_TABLE,
                   'custom_scores': bool(CUSTOM_ARENAS_SCORE),
                   'authoritative': bool(PLANE_VALUES_AUTHORITATIVE)},
@@ -41564,6 +41799,7 @@ def db_apply_score_delta(name, delta, bomber=False, mode=None):
     bomber_score = those of the type with the most points (his career from before the split counts
     as a fourth until the release reset, _score_pre_split). Without a game type nothing is booked
     (an arena that does not score names none).
+    v968f13s: the Total is score_total_by_rule's - the three types ADDED UP, the rank from the added points.
     Returns (the type's new total, its new rank, its old rank) so the caller can log a promotion.
     """
     if not name:
@@ -41607,6 +41843,9 @@ def db_apply_score_delta(name, delta, bomber=False, mode=None):
     if _pf + _pb > _tf + _tb:
         _tf, _tb = _pf, _pb
     _tr = max(_tr, _pr)
+    _rule = globals().get('score_total_by_rule')             # v968f13s: the Total = the three added up, its rank from the sum
+    if _rule:
+        _tf, _tb, _tr = _rule([st[t_] for t_ in SCORE_TYPES], (_pf, _pb, _pr))
     conn.execute(f"UPDATE pilots SET score_{mode}=?, bscore_{mode}=?, rank_{mode}=?, score=?, bomber_score=?, rank=? WHERE pilot_name=?",
                  (f_score, b_score, new_rank, _tf, _tb, _tr, name))
     conn.commit(); conn.close()
@@ -56091,6 +56330,7 @@ threading.Thread(target=_chute_keepalive_loop, daemon=True).start()   # v803f5: 
 threading.Thread(target=_stats_online_loop, daemon=True).start()      # v891f5: online-time sampler for the leaderboards
 threading.Thread(target=_obj_repair_loop, daemon=True).start()    # v556f5: ground-object repair clock
 score_split_finish()                                                # v968f13j: ranks of the game types, once per database (needs rank_for_score)
+score_total_rule_finish()                                           # v968f13s: the Totals by the rule in force, once per database
 _load_tank_consts()                                                 # v560f5: tank telemetry scales
 car_classes_load()                                                  # v963f5: NetCar probe class list
 ship_classes_load()                                                 # v967f5: NetShip probe class list

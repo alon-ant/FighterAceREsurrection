@@ -1007,6 +1007,52 @@ def score_pre_set(conn, pilot, rank, score, bomber_score):
                  "ON CONFLICT(pilot_name) DO UPDATE SET rank=excluded.rank, score=excluded.score, bomber_score=excluded.bomber_score, saved_at=excluded.saved_at",
                  (pilot, int(rank), int(score), int(bomber_score), time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime())))
 
+# 2026-12-18 (k) [THE TOTAL ADDS UP] (server v968f13s; Taurus, relayed by Alon: 'Total tab is not totaling all scores'; Alon's
+# ruling: 'Add up, rank from the sum'). The Total's fighter and bomber score = the three game types added, its rank = what those
+# points together give on the rank ladder. The rule in force is the GAME SERVER's: it names it in the scoring reference this
+# file reads already ('total_rule': 'sum'); a server from before v968f13s names none and gets the rule it has - the best of the
+# three. So the web editor always writes a Total the way the game server would.
+def score_total_rule_name():
+    """'sum' (the three game types added up, v968f13s) or 'best' (the best of the three, v968f13i..r) - the game server's."""
+    try:
+        return 'sum' if (_scoring_ref() or {}).get('total_rule') == 'sum' else 'best'
+    except Exception:
+        return 'best'
+
+def score_rank_idx_for(points):
+    """The rank index 0..12 that these points give on the game server's ladder; None when the ladder is not to be had."""
+    try:
+        idx = 0
+        for r in (_scoring_ref() or {})['ranks']:
+            if int(points) >= int(r['lo']):
+                idx = max(idx, int(r['idx']))
+        return min(max(idx, 0), 12)
+    except Exception:
+        return None
+
+def score_total_rule(types, pre=None):
+    """A pilot's Total by the game server's rule (its score_total_by_rule). types = [(fighter, bomber, rank)] of his game
+    types, pre = the same of his record from before the split, or None. Returns (fighter score, bomber score, rank)."""
+    types = [(int(a or 0), int(b or 0), int(c or 0)) for a, b, c in types] or [(0, 0, 0)]
+    pf, pb, pr = (int(v or 0) for v in (pre or (0, 0, 0)))
+    summed = score_total_rule_name() == 'sum'
+    if summed:
+        tf = sum(x[0] for x in types); tb = sum(x[1] for x in types)
+    else:
+        best = types[0]
+        for c in types[1:]:
+            if c[0] + c[1] > best[0] + best[1]:
+                best = c
+        tf, tb = best[0], best[1]
+    if pf + pb > tf + tb:
+        tf, tb = pf, pb
+    rk = max([x[2] for x in types] + [pr])
+    if summed:
+        _ri = score_rank_idx_for(tf + tb)
+        if _ri is not None:
+            rk = max(rk, _ri)
+    return (tf, tb, min(max(rk, 0), 12))
+
 def score_total_refresh_sql(conn, pilot):
     """Set one pilot's Total from his three game types (and his pre-split record): rank = the highest, score / bomber_score =
     those of the candidate with the most points. The same rule as the game server's score_total_refresh. Returns the Total or None."""
@@ -1018,15 +1064,10 @@ def score_total_refresh_sql(conn, pilot):
     if not row:
         return None
     cands = [(int(row[3 * i] or 0), int(row[3 * i + 1] or 0), int(row[3 * i + 2] or 0)) for i in range(len(SCORE_TYPES))]
+    pre = None
     if _table_cols(conn, 'pilots_pre_split'):
         pre = conn.execute("SELECT COALESCE(score,0), COALESCE(bomber_score,0), COALESCE(rank,0) FROM pilots_pre_split WHERE pilot_name=?", (pilot,)).fetchone()
-        if pre:
-            cands.append((int(pre[0] or 0), int(pre[1] or 0), int(pre[2] or 0)))
-    best = cands[0]
-    for c in cands[1:]:
-        if c[0] + c[1] > best[0] + best[1]:
-            best = c
-    tot = (best[0], best[1], max(c[2] for c in cands))
+    tot = score_total_rule(cands, pre)                               # 2026-12-18 (k): by the game server's rule (v968f13s: added up)
     conn.execute("UPDATE pilots SET score=?, bomber_score=?, rank=? WHERE pilot_name=?", tot + (pilot,))
     return tot
 
@@ -2637,6 +2678,11 @@ class WebInterfaceHandler(BaseHTTPRequestHandler):
                                 + '<table id="' + tid + '"><thead><tr>' + ths + '</tr></thead>'
                                 + '<tbody>' + body + '</tbody></table></div>')
 
+            _total_txt = ("Total is all three added up: the scores, kills, deaths and aces of Dogfighting, Territorial Combat "
+                          "and Events together, with the rank those points give - so a Total rank can be higher than the rank "
+                          "in any one game type." if score_total_rule_name() == 'sum' else
+                          "Total is a pilot's best: the rank and scores of his best game type, with kills, deaths "
+                          "and aces of all three added up.")                # 2026-12-18 (k)
             content = f"""
                 <div class="nav"><a href="/">&larr; Back to Dashboard</a> |
                     <a href="/leaders" style="color:#198754;">Leaders of the Week</a> |
@@ -2649,8 +2695,7 @@ class WebInterfaceHandler(BaseHTTPRequestHandler):
                     you were <em>flying</em> when you earned them. Dogfighting (Nations at War and
                     Free For All), Territorial Combat and Events are scored separately: each has its own
                     points, rank and aces, and in an arena the game shows the set of that arena's type.
-                    Total is a pilot's best: the rank and scores of his best game type, with kills, deaths
-                    and aces of all three added up.</p>
+                    {_total_txt}</p>
                     <div style="padding: 15px;">
                         <input type="text" id="searchInput" placeholder="Search by pilot name..." style="width: 100%; padding: 10px; margin: 0; box-sizing: border-box; border: 1px solid #ccc; border-radius: 4px;">
                     </div>
@@ -3245,9 +3290,10 @@ class WebInterfaceHandler(BaseHTTPRequestHandler):
                     kill/death.</p>
                     <p style="color:#666; font-size:0.9em;"><strong>Scores are kept per game type</strong> (server v968f13i). In an arena
                     the game shows the set of that arena's type - the three groups at the bottom. The groups above them are the
-                    <strong>Total</strong>: its rank and two scores are the best of the three types and are set by the server; the
-                    counters add up. A Total rank or score typed here is kept as the pilot's record from before the split and counts
-                    until one of his game types passes it or the scores are reset.</p>
+                    <strong>Total</strong>: its two scores are the three types added up and its rank is what those points give
+                    (server v968f13s; before it: the best of the three) - set by the server; the counters add up. A Total rank or
+                    score typed here is kept as the pilot's record from before the split and counts while it is more than his
+                    game types together, or until the scores are reset.</p>
                     <form method="POST" action="/admin/edit_pilot">
                         <input type="hidden" name="pilot" value="{pname_esc}">
                         {_grp('Overall Scores',
@@ -3955,7 +4001,9 @@ class WebInterfaceHandler(BaseHTTPRequestHandler):
                 'and load the new map when they come back in. Only a reset <strong>with a winner</strong> moves on (the win condition above, or '
                 '<em>announce a winner first</em>); the plain Reset button keeps the map. Untick the box and the next reset takes the arena back '
                 'to the map it was built on. Works together with the team rotation. The arena&#39;s own naval task-group script belongs to its '
-                'home map: on the other maps each map&#39;s own script is used. Console: <code>maprot &lt;room&gt;</code>, and '
+                'home map: on the other maps each map&#39;s own script is used - except a script that switches the task groups off '
+                '(<code>{&quot;enabled&quot;: false, &quot;groups&quot;: []}</code>), which holds on every map (server v968f13t). '   # 2026-12-18 (l)
+                'Console: <code>maprot &lt;room&gt;</code>, and '
                 '<code>maprot &lt;room&gt; next</code> to change the map now.</p>'
                 + ('<p style="max-width:640px;">This arena is on <b>' + hesc(str(_mr.get('now_name', '?'))) + '</b>'
                    + ((' (built on ' + hesc(str(_mr.get('home_name', '?'))) + ')') if _mr.get('now') != _mr.get('home') else ' (the map it was built on)')
@@ -4600,7 +4648,8 @@ class WebInterfaceHandler(BaseHTTPRequestHandler):
                 </div>
                 <div class="card" style="padding:0;">
                     <div style="padding:15px 15px 0;"><h2 style="margin:0;">Ranks</h2>
-                    <p style="color:#666; font-size:0.9em;">Rank comes from career score. The
+                    <p style="color:#666; font-size:0.9em;">Rank comes from score: the rank of a game type from the
+                    points of that game type, the Total rank from the points of all three together. The
                     percentage is how much of a loss's base cost a pilot of that rank actually
                     pays (points GAINED are never reduced).</p></div>
                     <table>

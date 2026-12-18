@@ -21883,3 +21883,199 @@ BANKED: v968f13p-stable   (user 12-16 19:59 local: "good! bank this.")   previou
     is gone), strafe a lorry - 'You have hit' lines or not; then `convoy recreate 5` (every car re-made in place every 5 s) and
     strafe again. Hits only after the re-create = the game's own hit filing (the October chapter); then the cure is to re-make
     the surviving cars for the pilots in range after a kill.
+
+2026-12-17 19:10  v968f13r (server.py aae9a4907b00, from v968f13q ba9945ecbee5). NOT BANKED, not deployed. web_server.py unchanged
+  ((j) c1b66d2d29fb).
+  THE REST OF THE CONVOY AFTER A KILL (the note of 12-16 20:45 above). Alon 12-17 18:46, on the finding 'his game reported nothing
+    for 2 minutes 14 seconds. No hit on either lorry reached the server in that time': 'that is the bug!' - with Taurus's film
+    (US_TaurusHQ_F4U-4_TC_Classic_III_261216_1104.Fa3; not decoded here - the film format is read for its text lines only, and
+    those are the client log's).
+    SO: his game did not register gun hits on the two lorries while they were the copies it held when the lead car died; the
+    copies made at the next cell crossing took a bomb's blast 30 s later. Two more ideas were tested on the logs and dropped:
+    the distance at which a copy is made (cars made for a pilot at 2.6-2.8 km are hit later as often as those made at 1 km:
+    430 of 7,885 against 84 of 1,834); a frame missing at the build (his AA car copy was built the same way and was hit).
+    WHICH step of the kill does it on the client is NOT known. Cure of the symptom, by the means the October chapter proved (a
+    fresh copy is hittable from its first frame):
+    car_refile_mates - after a car of a convoy is killed the live cars of that convoy are marked stale for every client that
+    holds them, 2 s after the kill (the kill-line decoy is gone) and again 1.5 s after the wreck is removed (21.5 s). The
+    existing cell check then makes them again for every pilot within its range at the next car tick - the number rotation of
+    every cell crossing: new copy first, old one deleted after the overlap, no blink, at most 4 per pilot per 10 s (the rest a
+    tick later). A pilot out of range stays marked and gets the fresh copy when he comes in. One CAR log line per marking; the
+    rotation itself logs as 'crossed into cell'. Console `convoy refile` / `on|off`.
+  FILES: _scratch/patch_13r.py, test_13r.py, docs_13r.py, carhit_scan.py .. carhit_scan4.py; MODERATION.md (`convoy refile`);
+    backups server.py.bak_v968f13q, change.log.bak_pre13r, MODERATION.md.bak_pre13r.
+  CHECKED: test_13r 17 / 0 (the live lorries of the convoy marked, the dead car and another convoy's lorry not; the real
+    car_cell_check then rotates them for the pilot in range and leaves the far one marked; old copy deleted after the overlap;
+    nothing on the following ticks; switch; car_killed sets both re-files). Regression: test_13a..13q, 12l..12z, 10e..10w,
+    11c / 11k / 11p, 9j / 9k / 9r pass.
+  NOT SEEN IN THE GAME: all of it - and whether it cures what Taurus saw is exactly what a client has to show: kill the AA car
+    of a convoy with guns, then strafe the lorries. If they still take no gun hits, the kill is not what un-files them and the
+    next thing to try is `convoy recreate 5` during the attack (see the note above).
+
+2026-12-18 22:55  v968f13s (server.py 20c39e0f468c, from v968f13r aae9a4907b00) + web_server.py (k) 700995956292 (from (j)
+  c1b66d2d29fb). NOT BANKED, not deployed. THE TOTAL ADDS UP.
+  REPORT (Taurus on the live server after the release reset, relayed by Alon 22:34 with three pictures of the ladder): 'Scoring bug:
+    It may be a known issue. Total tab is not totaling all scores. Looks like my Kills and deaths are all there, but fighter
+    scoring is empty. It looks like FFA score is not added in totals.' His boards: Dogfighting fighter 6600, 1 ace, 6 kills;
+    Territorial Combat bomber 21200; Total 0 / 21200, 1 ace, 6 kills.
+  FINDING: no fault - the rule of v968f13i (Alon 12-15: 'Total = best of the three for rank and scores; the other numbers add
+    up'). His TC set (21200) is his best, so the Total showed the TC scores and left the 6600 out; aces and kills are added.
+  RULING (Alon 12-18, asked which it should be): 'Add up, rank from the sum'.
+  WHAT CHANGED
+    server.py: score_total_by_rule(types, pre) is the one place that makes a Total: fighter score = the three fighter scores
+      added, bomber score = the three bomber scores added, rank = rank_for_score(those points together). db_apply_score_delta
+      (every point booked) and score_total_refresh use it. A record from before the split (pilots_pre_split - empty after the
+      release reset; a Total typed by hand in the web editor makes one) stands while it is MORE than the three added, and its
+      rank is a floor, as before. Nothing else moves: a game type's own points, rank, aces, counters; what an arena shows; what
+      a kill is worth and a loss costs by rank (the rank of the arena's type).
+      score_total_rule_finish, at the end of the start-up (after score_split_finish): once per database (score_meta
+      'total_rule' = 'sum') every pilot's Total is set by the rule - log line 'the Total of every pilot by the rule in force
+      (...): N of M pilot(s) changed'. SCORE_TOTAL_SUM = False + restart puts the v968f13i rule and its Totals back (tested).
+      web_scoring_reference() names the rule ('total_rule': 'sum') for the web server. Console `scoretype <pilot>` says so.
+    web_server.py (k): score_total_rule / score_total_rule_name / score_rank_idx_for - the pilot editor writes a Total by the
+      GAME SERVER's rule (read from the scoring reference; a game server from before v968f13s names none -> best of the three,
+      so (k) with an older server behaves as (j)). Texts: the ladder ('Total is all three added up ...'), Edit Pilot Stats, the
+      Ranks card of /scoring. The ladder's Total tab reads the Total columns as before - they now hold the sums.
+  CONSEQUENCES TO KNOW
+    - The Total rank can be HIGHER than the pilot's rank in any one game type (30000 in Dogfighting + 30000 in TC: rank 3 in
+      both, Total rank 4). Whatever goes by the Total rank follows it: the rank limit of an arena (`rankguns`, the rookie
+      arena's hot guns - account_top_rank), and what a pilot outside a scoring arena reads.
+    - Nobody is lowered by the change: the sum is never less than the best of the three, a rank set by hand stays a floor.
+    - A LOSS in any game type now shows in the Total at once (before: only when it was in his best type).
+  CHECKED: _scratch/test_13s.py 35 / 0 (the rule; Taurus's numbers; the start-up pass on a database written by the old rule - 2
+    of 5 changed, his ace and kills untouched, second start nothing, False and back; points booked incl. losses, the hand-typed
+    record, no game type; what an arena shows; rankguns; 1500 random gains and losses with the rule checked every 25, and the
+    booking and the refresh agreeing at the end). _scratch/test_web_1218k.py 23 / 0 (web and game server make the same Total of
+    the same sets; the ladder before and after the start-up pass; the editor; an older game server; /scoring). The test fails on
+    v968f13r as it should. On a copy of the local fa_server.db: 1 of 9 pilots changed (the one whose game types together had
+    passed his record from before), nobody lower, second start nothing.
+    Regression: test_13a..13r, 12a..12z, 11b..11z, 10a..10z, 9j..9z, the web tests 1205 / 1213 / b / c / 1214b / 1215 / 1215f as on
+    v968f13r (the same old failures: 10f 10l 10n 10o 10p, 9n 9q 9u 9v, and 13g / 13p / 10k / 9x / 9y for room 49 being on North
+    Africa locally). test_13i: 47 of 55 - its 8 other checks state the best-of rule ('the Total is now the TC scores', 'Total
+    untouched' by a loss in another type ...); with SCORE_TOTAL_SUM = False the same file gives 55 of 55.
+  DEPLOY: server.py and web_server.py together, one restart. First start: look for the log line above; then the ladder's Total
+    tab. No database step by hand; a backup of the database before the first start is the usual care (the pass writes only the
+    three Total columns score / bomber_score / rank of `pilots`).
+  NOT SEEN IN THE GAME / on the live data.
+
+
+BANKED: v968f13s-stable   (user 12-18 23:07 local: "bank it.")   previous bank: v968f13p-stable (12-16 19:59)
+  SNAPSHOT: _scratch/bank/server.py.v968f13s (3652425 B, sha1 0207efa24bf4...) + web_server.py.v968f13s (475358 B, sha1 700995956292...; (k))
+    + MODERATION.md.v968f13s (sha1 48d0d634b0ea...; new rows `fieldgate`, `convoy refile`, the `scoretype` row rewritten) + EVENTS.md /
+    EVENT_SCRIPTING.md / NAVAL_SCRIPTING.md / ADDING_A_MAP.md / fa_ip_backfill.py / fa_build_bld_classes.py / ai_pilot_names.txt /
+    fa_fleets.py / fa_mapdata.py / fa_watermap.py / fa_logging.py / fa_ship_watch.py .v968f13s + web_pages.v968f13s\ +
+    event_scripts.v968f13s\ (all unchanged since the v968f13p bank; mapdata\ too).
+    The VERSION string v968f13s -> v968f13s-stable is the only difference to the server.py of 22:55 (sha1 20c39e0f468c, kept as
+    _scratch/server.py.bak_v968f13s); also _scratch/server.py.bak_v968f13s-stable. Compiled with Python 3.10.
+    server.py and web_server.py belong together. DATABASE: no new column or table; on its FIRST start this build sets every
+    pilot's Total (pilots.score / bomber_score / rank) by the new rule, once (score_meta 'total_rule').
+  IN THIS BANK (since the v968f13p bank):
+    v968f13q              field gate: the ground-stop repair / resupply only at a field of the pilot's side (1500 m of a scene,
+                          2500 m of one with a runway) or on his carrier - a crash-landing on a slope is no longer repaired
+                          (Skyyr); economy arenas; `fieldgate`
+    v968f13r              after a car of a convoy is killed the other cars of that convoy are made again for the pilots near
+                          them, 2 s after the kill and once more after the wreck is gone (Taurus: 'Cannot shoot cars after
+                          killing the lead car'); a cure of the symptom, the cause on the client is not known; `convoy refile`
+    v968f13s + web (k)    the Total = the three game types ADDED UP, its rank from the added points (Taurus: 'Total tab is not
+                          totaling all scores'; Alon: 'Add up, rank from the sum'); the web follows the game server's rule
+  SEEN BY ALON: v968f13q is what the live server has run since 12-16 18:31 UTC (run_20261216_183107). v968f13r, local, 12-18 22:34:
+    'killed 2 cars.' v968f13s: banked on his word at 23:07; no test of his reported.
+  NOT YET SEEN, as far as he said: Skyyr's answer on the slope repair; the convoy cure on the live server (Taurus's game is the
+    one that showed it); the Totals on the live data after the first start (log line 'the Total of every pilot by the rule in
+    force ...: N of M pilot(s) changed', then the ladder's Total tab); a Total rank above the rank of every game type against the
+    rank limit of the rookie arena. And from the v968f13p bank, unchanged, what is listed there.
+  KNOWN AND OPEN: as in the v968f13p bank, and NEW (reported with this bank, 12-18 23:07, live room 266): on another map of its
+    rotation an arena's fleet script is not used at all - so the line that switches the task groups off
+    ({"enabled": false, "groups": []}) holds only on the arena's home map. Not in this bank; next build.
+
+2026-12-18 23:20  v968f13t (server.py 82b06fe22a57, from v968f13s-stable 0207efa24bf4) + web_server.py (l) bb80f3bb94df (from (k)
+  700995956292; one sentence of text). NOT BANKED, not deployed. AN ARENA'S 'NO TASK GROUPS' HOLDS ON EVERY MAP OF ITS ROTATION.
+  REPORT (relayed by Alon 23:07 with a client log, messages62): 'Map Rotation Bug: Everything seems to be working on map rotations
+    and holding settings. However, disabling the task forces is not working now. This line no longer prevents ships from
+    spawning. {"enabled": false, "groups": []}'
+  THE LIVE LOG (run_20261216_183107, v968f13q; copy in _scratch/logs1218): room 266 'Territorial Conquest', home Terra Nova (49),
+    rotation Terra Nova / Classic_II / Mountains / Kursk / Volcano / Mediterrain. 12-16 21:53:36 MAP CHANGED -> Mediterrain. 12-17
+    00:44:39 the web save with 'fleet_script': '{"enabled": false, "groups": []}' - no FLEET line follows it, the groups of
+    mapdata/fleets_trn02.json stayed at sea (the client log: US carrier, battleship, cruiser created for him at 00:58:22). 12-17
+    20:54:39 MAP CHANGED -> Terra Nova: no group raised for room 266 until 12-18 12:12 (the line works on the home map).
+    12-18 12:12:59 MAP CHANGED -> Classic_II; 13:21:46 all groups raised '(script: mapdata/fleets_trn38.json)'.
+  CAUSE: v968f13p (map rotation). fleet_script_for_room sets the arena's own script aside on every map but its home map,
+    because a script is written in positions of one map - the whole script, the switch-off line included.
+  FIX: on another map of its rotation an arena script that lets NOTHING sail (fleet_groups_on(script) == []: "enabled": false,
+    an empty "groups", every group "enabled": false) counts as on the home map: no task groups. The source reads 'arena
+    setting: no task groups - holds on every map of its rotation' (`navy script <room>`, the FLEET lines). A script WITH a
+    group to sail is set aside there as before (the map's own file). Because every reader asks the same function, the raising
+    at an entry and by the scheduler, the web save (fleets_on_settings_changed takes the groups at sea off it - also when the
+    line is saved while the arena is away from home, which did nothing before), the TC carrier rule and the front stations
+    all follow. FLEET_OFF_EVERY_MAP = False: as v968f13p. web (l): the Map rotation text says so.
+  NOT TOUCHED: sea runs (supply ships, tank lift) and U-boats - they have their own switches and no arena script; an arena
+    script with groups on a rotated map.
+  CHECKED: _scratch/test_13t.py 30 / 0 (four arenas: home / away / never rotated / away on Mediterrain; the line and three
+    other ways to write 'nothing sails'; what must not change - a script with groups, a mixed one, unreadable settings, the
+    setting taken away, the switch False, `maprot off`; the web save takes a group of three ships at sea off it and leaves
+    another arena's alone; entry, scheduler, TC carrier rule, front station, console). On the bank it fails 13 of 29.
+    test_13p 52 / 0 run on a temp copy of the database with room 49 put back on Mediterrain (the local room is on North Africa
+    since the 12-16 rotation test, which makes the file skip otherwise). Regression: 13a..13s, 12d / e / f / y / z, 11u..11z, the
+    web tests 1213 / b / c / 1214b / 1215 / 1215f / 1218k as on v968f13s-stable.
+  ON THE LIVE SERVER after the deploy: room 266 holds the line already. Its groups now at sea go when the settings of the arena
+    are saved once more (any save), or at its next map change / reset; no new group is raised from the first pilot entry on.
+  NOT SEEN IN THE GAME.
+
+
+BANKED: v968f13t-stable   (user 12-18 23:19 local: "it checks out. bank it.")   previous bank: v968f13s-stable (12-18 23:07)
+  SNAPSHOT: _scratch/bank/server.py.v968f13t (3654711 B, sha1 fc2ae7aeaacc...) + web_server.py.v968f13t (475579 B, sha1 bb80f3bb94df...; (l))
+    + MODERATION.md.v968f13t (sha1 1e00a96357e7...; the `maprot` row: task groups on a rotated map) + NAVAL_SCRIPTING.md.v968f13t (sha1
+    c163b520e32c...; 'No task groups in an arena', 'Map rotation') + EVENTS.md / EVENT_SCRIPTING.md / ADDING_A_MAP.md / fa_ip_backfill.py /
+    fa_build_bld_classes.py / ai_pilot_names.txt / fa_fleets.py / fa_mapdata.py / fa_watermap.py / fa_logging.py / fa_ship_watch.py
+    .v968f13t + web_pages.v968f13t\ + event_scripts.v968f13t\ (unchanged since the v968f13s bank; mapdata\ too).
+    The VERSION string v968f13t -> v968f13t-stable is the only difference to the server.py of 23:20 (sha1 82b06fe22a57, kept as
+    _scratch/server.py.bak_v968f13t); also _scratch/server.py.bak_v968f13t-stable. Compiled with Python 3.10.
+    server.py and web_server.py belong together. DATABASE: as the v968f13s bank (first start: the Totals by the new rule, once).
+  IN THIS BANK (since the v968f13s bank):
+    v968f13t + web (l)    an arena fleet script that lets nothing sail ({"enabled": false, "groups": []}) holds on every map of
+                          the arena's rotation, and saving it takes the groups at sea off it there too (live room 266)
+  SEEN BY ALON: 12-18 23:19 'it checks out.' (what he ran he did not say.)
+  NOT YET SEEN, as far as he said: on the live server - room 266 on a map that is not Terra Nova with the line in force. And from
+    the v968f13s bank, unchanged, what is listed there (the Totals on the live data, the convoy cure for Taurus, Skyyr on the
+    slope repair).
+  KNOWN AND OPEN: as in the v968f13s bank (its NEW item is closed by this build).
+
+2026-12-18 23:45  v968f13u (server.py a453bd12b8e9, from v968f13t-stable fc2ae7aeaacc). NOT BANKED, not deployed. web_server.py
+  unchanged ((l) bb80f3bb94df). A PILOT'S PARATROOPS CAN TRIGGER A SCENE.
+  REPORT (Skyyr, relayed by Alon 23:19): 'Not sure if a bug or working as intended, but when dropping paratroops onto a scene with
+    less than 60% damage; if the troops damage the scene to or above 60%, no trigger is awarded or created.' Asked by Alon whether
+    he got points for the capture: 'for dropping the troops and capturing, yes; but not the 2000 usually associated with a
+    trigger and then a capture. the other issue is this: if you drop troops on a base under 60%, then the troops bring the base
+    above 60%, and then the troops die - there's no trigger and it can't be triggered at all now until it falls back to 25%'.
+  THE LIVE LOG (run_20261216_183107, v968f13q):
+    - room 263 scene 17 'Tank Factory', 12-17 19:31-19:33: his stick killed three guns - scene 64 / 70 / 75%, +100 each - and
+      captured it, '+2000 = captured scene 17'. No TRIGGERED line, no '+500 = triggered scene', no tank column. Confirmed.
+      (The amounts: a trigger is +500, a capture +2000.)
+    - 'cannot be triggered until 25%': not found for an ARMED scene. Twice (room 263 scenes 58 and 105) troops took an armed
+      scene past 60% and the next kill by a plane triggered it within the minute. What his own evening shows (room 266 scene 33,
+      12-18): he triggered it himself at 17:22 (61%), it was repaired to 41% - never below 25% - and his 17:40 drop then worked on
+      a DISARMED scene: no trigger whatever the troops did. That is the re-arm rule of v949f5 (asked for by players 10-21), and
+      it stays.
+  CAUSE: a trigger was looked for only after a kill by a plane (tc_check_scene_trigger, called from the ground-damage path).
+    A kill by troops (tc_ai_destroy_object) never asked. When the infantry was written it could not take a scene past 30%;
+    since v736f5 the scene's guns are theirs to kill at any damage, so a scene with many guns goes past 60% by troops alone.
+  RULING (Alon 23:3x, asked whether troops should trigger - 'yes, like his own bomb' / 'yes, but no tank column' / 'no'):
+    'A is correct but currently troops get to capture the scene at 50% damage or more so only trigger if they get the scene to
+    60% or more, tanks and all.'
+  WHAT CHANGED: tc_para_trigger_check, called from tc_ai_destroy_object after every kill by an ATTACKING stick, runs the plane's
+    own check in the name of the pilot who dropped the stick: at 60% (TC_ATTACK_PERCENT, the rounded percent the map shows) an
+    armed scene is triggered - +500 to him, the attack column of his country, his 'You have triggered' line, the room and AI
+    lines, the scene disarmed until repaired below 25%. Everything that holds a trigger back holds it back here too (disarmed
+    scene, the 120 s after a capture, triggers off). Below 60% nothing: a capture by troops at 50-59% is a capture without a
+    trigger, as before. From 40% the owners get the 'about to be triggered' warning, as after a plane's kill.
+    The pilot must be in the arena and still fly for the country of his stick; if not, no trigger, one log line ('NO trigger:
+    ...'), and the next kill by a plane triggers the scene as it always did. Tanks' fire is not touched. The trigger does not
+    hang on the kill-credit switch for troops. Console `tc paratrigger [on|off]` (state and counts).
+  CHECKED: _scratch/test_13u.py 28 / 0, with the real tc_ai_destroy_object / tc_check_scene_trigger / tc_trigger_scene (57% no
+    trigger + warning; 64% trigger, +500 once, column of his country, lines, disarmed; 70 / 75% nothing more; 44 / 50 / 57 /
+    59.4% nothing, 59.6% triggered; disarmed scene; 30 s after a capture; a defending stick; pilot gone - one log line - then a
+    plane triggers; pilot on another side; tanks' fire; kill credit off; `tc paratrigger off`; triggers off). On the bank 14 of
+    28 fail. Regression: the files of 13a..13t, 12a..12z, 11b..11z, 10a..10z that pass on the bank, and 9j / 9k / 9l / 9m / 9r, pass.
+  NOT SEEN IN THE GAME. To see it: drop troops on an enemy scene with guns that stands under 60% and has not been triggered or
+    captured since it was last under 25%; when a gun they kill takes it to 60% the log has 'TRIGGERED by <pilot>' and 'was
+    taken to the trigger line by the paratroops of <pilot>', the pilot gets +500 and his country's tanks roll.

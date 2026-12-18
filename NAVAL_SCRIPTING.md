@@ -77,6 +77,10 @@ A square is 2 km across. For a spot that must be exact (a harbour mouth, a narro
 
 A group needs `spawn` or `patrol`.
 
+**No task groups in an arena:** write `{"enabled": false, "groups": []}` as the arena's fleet script. Saving it takes the groups that are at sea off it.
+
+**Map rotation:** an arena's own script is written for its home map. On the other maps of its rotation each map's own file (`mapdata/fleets_trnNN.json`) is used instead - except a script that lets nothing sail (the line above, an empty `groups`, or every group `"enabled": false`), which holds on every map (v968f13t).
+
 ## 5. Console helpers
 
 | Command | What it shows / does |

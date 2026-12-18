@@ -459,6 +459,32 @@
 //     the choice not surviving a restart.
 //     Revert by: delete the L-FIX-17 blocks (config key, helpers, checkbox,
 //     the launch line) and put STRIP_H back to 48.
+// 2026-12-19: launcher v6.0 - L-FIX-18: 'Fly offline'. Alon 12-18: 'I now
+//     need a fly offline button (a hard button not a web button that will
+//     launch the exe with no parameters for online play)'. A native push
+//     button, fourth row of the strip under the login page:
+//         [ Fly offline  (start the game without logging in) ]
+//     It starts the same client exe the login would start (the local game
+//     folder; FA42D.EXE when 'Debug mode' is ticked) with NO /NET, NO
+//     /Name:<pid> and NONE of LaunchArgs - the bare exe, which is how the
+//     game runs offline. No ticket is fetched, no login is needed, the
+//     server is not contacted. The one switch that still goes on the line
+//     is /Japan when the Japanese box is ticked: it is the game's language,
+//     not an online parameter. After the start the launcher closes, as it
+//     does after an online start. Refused with a message: while the game is
+//     being installed, or when no client exe is in the game folder; ignored
+//     while a login / launch is already under way.
+//     Falsify by: /NET, /Name or anything of LaunchArgs in the 'O2: cmd ='
+//     line of launcher_stage.txt; the game asking for a ticket / showing the
+//     online arena list after this button; the button starting another exe
+//     than the login does with the same boxes ticked.
+//     The strip grows by 34 px (STRIP_H 70 -> 104), so the window does too;
+//     it is now centred in the work area (the screen without the taskbar)
+//     and never taller than it, so the button cannot sit behind the taskbar
+//     of a 768-line screen - there the login page gives way instead.
+//     Revert by: delete the L-FIX-18 blocks (LaunchGameOffline, the button,
+//     its WM_SIZE / WM_COMMAND lines, the work-area lines in wWinMain) and
+//     put STRIP_H back to 70.
 // ============================================================================
 
 #ifndef UNICODE
@@ -554,8 +580,8 @@ struct Config {
 };
 // L-FIX-14: the compiled version - the ONLY place to bump on a release. The
 // manifest's version= is compared against this numerically (dotted parts).
-static const wchar_t* LAUNCHER_VERSION = L"5.9";
-static const wchar_t* LAUNCHER_FIXTAG  = L"L-FIX-17";
+static const wchar_t* LAUNCHER_VERSION = L"6.0";
+static const wchar_t* LAUNCHER_FIXTAG  = L"L-FIX-18";
 static std::wstring MakeAbsolute(const std::wstring& url);   // fwd (L-FIX-5 uses it early)
 static bool GameExeExistsIn(const std::wstring& dir);        // fwd (L-FIX-13 uses it in LaunchGame)
 
@@ -728,8 +754,12 @@ static HWND          g_savePwChk = nullptr;
 // L-FIX-17: three rows now - 'Save password', 'Japanese', 'Debug mode'.
 static HWND          g_japanChk = nullptr;
 #define IDC_JAPANESE   2003
+// L-FIX-18: a fourth row - the 'Fly offline' push button under the three boxes.
+static HWND          g_offlineBtn = nullptr;
+#define IDC_FLYOFFLINE 2004
 #define STRIP_ROW      22
-#define STRIP_H        70
+#define STRIP_BTN      28          // height of the button; its row is STRIP_BTN + 6
+#define STRIP_H        104         // 3 + 3 * STRIP_ROW + 2 + STRIP_BTN + 5
 #define WM_DO_DOWNLOAD (WM_APP + 1)
 #define WM_DO_NAVIGATE (WM_APP + 2)
 #define NAV_RETRY_TIMER 1001
@@ -2750,6 +2780,59 @@ static bool LaunchGame(const std::wstring& pid, std::wstring& err,
     return true;
 }
 
+// L-FIX-18: 'Fly offline' - the client started by itself: the same exe the login
+// would start (same folder rule, same Debug mode rule as LaunchGame), and a
+// command line with no /NET, no /Name:<pid> and nothing of LaunchArgs. Only
+// /Japan goes on it when the Japanese box is ticked (the game's language).
+static bool LaunchGameOffline(std::wstring& err) {
+    std::wstring gameDir = g_cfg.gameDir;
+    if (!GameExeExistsIn(gameDir) && !g_cfg.installTarget.empty() && GameExeExistsIn(g_cfg.installTarget))
+        gameDir = g_cfg.installTarget;
+    std::wstring client;
+    {
+        std::vector<std::wstring> cands;
+        if (g_cfg.debugMode) cands = { L"FA42D.EXE", g_cfg.clientExe, L"FA42R.EXE", L"FA.EXE" };
+        else                 cands = { (g_cfg.clientExe == L"FA42D.EXE" ? L"FA42R.EXE" : g_cfg.clientExe), L"FA42R.EXE", L"FA.EXE", L"FA42B.EXE" };
+        for (auto& c : cands) {
+            if (c.empty()) continue;
+            if (FileExists(gameDir + L"\\" + c)) { client = gameDir + L"\\" + c; break; }
+        }
+    }
+    if (client.empty()) {
+        Stage(L"O1: fly offline - no client exe in the game folder");
+        err = L"Fly offline: the game was not found in\n" +
+              (gameDir.empty() ? std::wstring(L"(no game folder in launcher.ini)") : gameDir) +
+              L"\n\nInstall the game first (the launcher offers it when it starts), "
+              L"or set GameDir= in launcher.ini.";
+        return false;
+    }
+    Stage(g_cfg.debugMode ? L"O1: FLY OFFLINE - debug client (FA42D.EXE) from the local game folder"
+                          : L"O1: FLY OFFLINE - release client from the local game folder");
+    std::wstring exeForCmd = client;          // L-FIX-3: the 8.3 path, so no quotes are needed
+    {
+        wchar_t sp[MAX_PATH * 2];
+        DWORD n = GetShortPathNameW(client.c_str(), sp, MAX_PATH * 2);
+        if (n > 0 && n < MAX_PATH * 2) exeForCmd = sp;
+    }
+    std::wstring jp = g_cfg.japanese ? L" /Japan" : L"";
+    std::wstring cmd = (exeForCmd.find(L' ') == std::wstring::npos) ? exeForCmd + jp
+                                                                    : L"\"" + client + L"\"" + jp;
+    Stage((L"O2: cmd = " + cmd + L"   [no /NET, no /Name, no LaunchArgs]").c_str());
+
+    STARTUPINFOW si; ZeroMemory(&si, sizeof si); si.cb = sizeof si;
+    PROCESS_INFORMATION pi; ZeroMemory(&pi, sizeof pi);
+    std::vector<wchar_t> buf(cmd.begin(), cmd.end()); buf.push_back(0);
+    if (!CreateProcessW(client.c_str(), buf.data(), nullptr, nullptr, FALSE, 0, nullptr,
+                        gameDir.c_str(), &si, &pi)) {
+        wchar_t b2[128]; swprintf(b2, 128, L"CreateProcess failed (error %lu):\n", GetLastError());
+        err = std::wstring(b2) + cmd; return false;
+    }
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+    Stage(L"O3: the game is started offline - the launcher closes");
+    return true;
+}
+
 // Resolve a possibly-relative navigation URL against the login URL's origin so
 // URLDownloadToFile always gets an absolute URL (e.g. "/download" -> "http://host/download").
 static std::wstring MakeAbsolute(const std::wstring& url) {
@@ -3363,6 +3446,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (g_savePwChk) MoveWindow(g_savePwChk, 8, (int)HIWORD(lp) - STRIP_H + 3, LOWORD(lp) - 16, STRIP_ROW - 2, TRUE);   // L-FIX-15
         if (g_japanChk) MoveWindow(g_japanChk, 8, (int)HIWORD(lp) - STRIP_H + 3 + STRIP_ROW, LOWORD(lp) - 16, STRIP_ROW - 2, TRUE);   // L-FIX-17
         if (g_debugChk) MoveWindow(g_debugChk, 8, (int)HIWORD(lp) - STRIP_H + 3 + 2 * STRIP_ROW, LOWORD(lp) - 16, STRIP_ROW - 2, TRUE);
+        if (g_offlineBtn) MoveWindow(g_offlineBtn, 8, (int)HIWORD(lp) - STRIP_H + 3 + 3 * STRIP_ROW + 2, LOWORD(lp) - 16, STRIP_BTN, TRUE);   // L-FIX-18
         return 0;
     case WM_COMMAND:
         if (LOWORD(wp) == IDC_SAVEPW && HIWORD(wp) == BN_CLICKED) {
@@ -3403,6 +3487,26 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 IOleWindow* ow = nullptr;
                 if (SUCCEEDED(g_web->QueryInterface(IID_IOleWindow, (void**)&ow)) && ow) {
                     HWND hb = nullptr; ow->GetWindow(&hb); if (hb) SetFocus(hb); ow->Release();
+                }
+            }
+        }
+        if (LOWORD(wp) == IDC_FLYOFFLINE && HIWORD(wp) == BN_CLICKED) {
+            // L-FIX-18: start the client by itself - no ticket, no /NET
+            if (g_launched || g_handling) {
+                Stage(L"O0: Fly offline clicked while a login / launch is under way - ignored");
+            } else if (g_instState == INST_RUNNING) {
+                Stage(L"O0: Fly offline clicked during the installation - refused");
+                ShowError(L"The game is being installed right now.\n\n"
+                          L"Fly offline is available as soon as the installation has finished.");
+            } else {
+                std::wstring err;
+                if (!LaunchGameOffline(err)) {
+                    ShowError(err);
+                } else {
+                    g_launched = true;
+                    if (g_offlineBtn) EnableWindow(g_offlineBtn, FALSE);
+                    StopAria2(1500);
+                    PostMessageW(hwnd, WM_CLOSE, 0, 0);
                 }
             }
         }
@@ -3561,9 +3665,18 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR lpCmdLine, int nCmd) {
     wc.lpszClassName = L"FALauncherWnd";
     RegisterClassW(&wc);
 
-    int W = g_cfg.windowW, H = g_cfg.windowH + STRIP_H;   // L-FIX-13/15/17: room for the three-row checkbox strip
-    int sx = (GetSystemMetrics(SM_CXSCREEN) - W) / 2;
-    int sy = (GetSystemMetrics(SM_CYSCREEN) - H) / 2;
+    int W = g_cfg.windowW, H = g_cfg.windowH + STRIP_H;   // L-FIX-13/15/17/18: room for the strip - three boxes and the Fly offline button
+    // L-FIX-18: the strip is 34 px taller now and the button is its LAST row - on a 768-line screen the
+    // window (710 -> 744 px) would put it behind the taskbar. So the window is centred in the WORK AREA
+    // (the screen without the taskbar) and never made taller than it; then only the page area gives way.
+    RECT wa;
+    if (!SystemParametersInfoW(SPI_GETWORKAREA, 0, &wa, 0)) {
+        wa.left = 0; wa.top = 0; wa.right = GetSystemMetrics(SM_CXSCREEN); wa.bottom = GetSystemMetrics(SM_CYSCREEN);
+    }
+    if (H > wa.bottom - wa.top) H = wa.bottom - wa.top;
+    if (W > wa.right - wa.left) W = wa.right - wa.left;
+    int sx = wa.left + ((wa.right - wa.left) - W) / 2;
+    int sy = wa.top + ((wa.bottom - wa.top) - H) / 2;
     g_mainWnd = CreateWindowW(L"FALauncherWnd", L"FA Secure Launcher",
                               WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
                               sx, sy, W, H, nullptr, nullptr, hInst, nullptr);
@@ -3600,6 +3713,14 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR lpCmdLine, int nCmd) {
             SendMessageW(g_japanChk, BM_SETCHECK, g_cfg.japanese ? BST_CHECKED : BST_UNCHECKED, 0);
         }
         if (g_cfg.japaneseSet) Stage(g_cfg.japanese ? L"C: Japanese ON from ini (/Japan)" : L"C: Japanese off");
+        // L-FIX-18: 'Fly offline' push button, fourth row of the strip - a native control, not part of
+        // the login page. The katakana (U+30AA U+30D5 U+30E9 U+30A4 U+30F3 = 'offline') is for the
+        // Japanese pilots, like the kanji on the box above.
+        g_offlineBtn = CreateWindowW(L"BUTTON", L"Fly offline / \u30AA\u30D5\u30E9\u30A4\u30F3  (start the game without logging in)",
+                                     WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
+                                     8, rc.bottom - STRIP_H + 3 + 3 * STRIP_ROW + 2, rc.right - 16, STRIP_BTN,
+                                     g_mainWnd, (HMENU)IDC_FLYOFFLINE, hInst, nullptr);
+        if (g_offlineBtn) SendMessageW(g_offlineBtn, WM_SETFONT, (WPARAM)GetStockObject(DEFAULT_GUI_FONT), TRUE);
     }
 
     // Realise the window BEFORE hosting the control: the WebBrowser control's
